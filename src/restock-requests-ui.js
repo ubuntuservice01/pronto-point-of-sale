@@ -1,0 +1,49 @@
+import {esc} from './supabase-shop-core.js';
+
+const labels={
+ pending:'A aguardar aprovação',in_transit:'Em trânsito',received:'Recebido',
+ rejected:'Recusado',cancelled:'Expedição cancelada'
+};
+const requestTime=new Intl.DateTimeFormat('pt-MZ',{
+ dateStyle:'short',timeStyle:'short',timeZone:'Africa/Maputo'
+});
+
+export function renderRestockRequests({snapshot,products,role}){
+ const header='<section class="shop-box"><h3>Pedidos de reposição</h3>'+
+  '<p class="shop-help">Peça stock a outra filial. O armazém aprova e expede. A confirmação da recepção é feita em Transferências.</p>'+
+  (role==='cashier'?'':'<button type="button" data-shop-view="transfers">Abrir transferências</button>')+'</section>';
+ if(!snapshot)return header+'<section class="shop-box"><p class="shop-help">Actualize para consultar os pedidos deste balcão.</p></section>';
+ const {sources,requests}=snapshot;
+ const option=(item,name)=>'<option value="'+esc(item.id)+'">'+esc(name)+'</option>';
+ const requestForm=sources.length&&products.length?
+  '<form data-shop-form="restock_request" class="shop-form">'+
+  '<label>Armazém ou filial de origem<select name="source_branch_id" required><option value="">Seleccione</option>'+
+  sources.map(b=>option(b,b.name)).join('')+'</select></label>'+
+  '<label>Produto<select name="product_id" required><option value="">Seleccione</option>'+
+  products.map(p=>option(p,p.name+' · '+p.code+' ('+p.stock+' '+p.unit+' no balcão)')).join('')+'</select></label>'+
+  '<label>Quantidade<input name="quantity" inputmode="decimal" required autocomplete="off"></label>'+
+  '<button class="shop-submit" type="submit">Enviar pedido</button></form>':
+  '<p class="shop-help">Para pedir reposição, este balcão precisa de ter produtos cadastrados e outra filial activa na empresa.</p>';
+ const history=requests.map(r=>{
+  const pending=r.status==='pending';
+  const approval=pending&&r.can_dispatch?
+   '<form data-shop-form="restock_dispatch" class="shop-form">'+
+   '<input type="hidden" name="request_id" value="'+esc(r.id)+'">'+
+   '<button type="submit">Aprovar e expedir</button></form>':
+   pending&&r.can_reject?'<p class="shop-help">A expedição exige acesso à filial de destino.</p>':'';
+  const rejection=pending&&r.can_reject?'<details><summary>Recusar pedido</summary>'+
+   '<form data-shop-form="restock_reject" class="shop-form">'+
+   '<input type="hidden" name="request_id" value="'+esc(r.id)+'">'+
+   '<label>Motivo<input name="reason" required minlength="3" maxlength="250"></label>'+
+   '<button type="submit">Confirmar recusa</button></form></details>':'';
+  return '<article class="credit-debt-item"><strong>'+esc(r.product_name)+' · '+esc(r.quantity)+' '+esc(r.unit)+'</strong>'+
+   '<span class="credit-tag">'+esc(labels[r.status]||r.status)+'</span>'+
+   '<p>'+esc(r.source_name)+' → '+esc(r.target_name)+' · '+esc(requestTime.format(new Date(r.created_at)))+'</p>'+
+   (r.rejection_reason?'<p>Motivo da recusa · '+esc(r.rejection_reason)+'</p>':'')+
+   (r.transfer_id?'<p>Transferência '+esc(r.transfer_id.slice(0,8))+'</p>':'')+
+   approval+rejection+'</article>';
+ }).join('');
+ return header+'<div class="shop-two"><section class="shop-box"><h3>Pedir reposição</h3>'+requestForm+
+  '</section><section class="shop-box"><h3>Pedidos deste balcão</h3>'+
+  (history||'<p class="shop-help">Ainda não há pedidos de reposição.</p>')+'</section></div>';
+}
