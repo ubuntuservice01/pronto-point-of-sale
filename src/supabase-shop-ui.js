@@ -1,3 +1,4 @@
+import {renderShiftHandover} from './shift-handover-ui.js';
 import {renderCashManagement,ownOpenSession} from './supabase-cash-ui.js';
 import {esc,MONEY,UNIT_OPTIONS,PAYMENT_METHODS,cartTotal,toCents,allowsFractionalSale,saleQuantityLabel} from './supabase-shop-core.js';
 import {renderCreditView,creditCheckoutFields} from './supabase-credit-ui.js';
@@ -190,7 +191,7 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',today='',cashState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao'}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao'}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -346,7 +347,10 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    field('unit_cost','Custo por unidade (MT, opcional)','','type="number" min="0" step="0.01"')+
    '<button class="shop-submit" type="submit">Registar entrada de stock</button></form>',grant.businessType==='pharmacy'?'Lote e validade são obrigatórios. Não é permitido receber medicamentos vencidos; o servidor valida os dados.':'Cria um lote e um movimento de entrada, sem alterar vendas anteriores.')+'</div>';
  }else if(view==='cash'){
-  body=renderCashManagement({cash:cashState,account,role:grant.role,pendingOffline});
+  body=section('Troca de operador','<button type="button" data-shop-view="shift_handover">Passagem de turno</button>')+
+   renderCashManagement({cash:cashState,account,role:grant.role,pendingOffline});
+ }else if(view==='shift_handover'&&['owner','manager','cashier'].includes(grant.role)){
+  body=renderShiftHandover({snapshot:shiftHandover,catalog:data.products,role:grant.role,userId:account.userId});
  }else if(view==='audit'&&grant.role==='owner'){
   body=renderAuditView({audit,search:auditSearch});
  }else if(view==='team'&&grant.role==='owner'){
