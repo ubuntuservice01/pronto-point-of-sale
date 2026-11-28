@@ -1,3 +1,4 @@
+import {canOpenShopView,SHOP_NAVIGATION_ROLES} from '../src/shop-navigation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -88,7 +89,7 @@ test('SQL does not expose arbitrary audit payload or allow non-owner reads',()=>
  assert.doesNotMatch(sql,/'payload',e\.payload/);
  const ui=readFileSync(new URL('../src/supabase-shop-ui.js',import.meta.url),'utf8');
  assert.match(ui,/renderAuditView/);
- assert.match(ui,/audit:\['owner'\]/);
+ for(const [role] of SHOP_NAVIGATION_ROLES) assert.equal(canOpenShopView('audit',role,'general'),role==='owner');
 });
 test('Audit backstop identifies actor from auth, records vetted changes and protects the raw ledger',()=>{
  const sql=readFileSync(new URL('../supabase/migrations/20261025200000_audit_mutation_backstop.sql',import.meta.url),'utf8');

@@ -1,3 +1,4 @@
+import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices} from './shop-navigation.js';
 import {BUSINESS_MODULES,BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
 import {renderStockUsage} from './stock-usage-ui.js';
@@ -89,6 +90,7 @@ export const OWNER_SETTINGS_TABS=Object.freeze([
  ['personalizacao','Personalização','Identidade e marca'],
  ['documentos','Documentos','PDF e Excel'],
  ['modulos','Módulos do negócio','Menu da equipa'],
+ ['navegacao','Ecrã inicial e atalhos','Preferências por perfil'],
  ['caixa','Caixa e pagamentos','Regras da filial'],
  ['equipa','Equipa e acessos','Utilizadores'],
  ['filiais','Filiais','Estabelecimentos'],
@@ -96,7 +98,29 @@ export const OWNER_SETTINGS_TABS=Object.freeze([
  ['seguranca','Segurança e conta','PIN e sessões'],
  ['dados','Dados e backup','Histórico e exportações']
 ]);
-export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules}={}){
+function renderShopNavigationSettings({businessType,enabledModules,navigationPreferences,navigationRole}){
+ const heading='<section class="shop-box"><h3>Ecrã inicial e atalhos por perfil</h3>'+
+  '<p class="shop-help">Escolha a página que abre quando o colaborador entra no negócio e até três atalhos para o seu perfil. As escolhas aplicam-se a todas as filiais.</p>';
+ if(!navigationPreferences){
+  return heading+'<p role="status">Não foi possível carregar as preferências. Sincronize os dados e tente novamente.</p></section>';
+ }
+ const current=navigationPreferences.find(row=>row.role===navigationRole);
+ const options=(choices,selected,placeholder)=>'<option value="">'+placeholder+'</option>'+
+  choices.map(([view,label])=>'<option value="'+view+'"'+(view===selected?' selected':'')+'>'+
+   esc(label+(showBusinessMenuItem(view,enabledModules)?'':' (oculto no menu)'))+'</option>').join('');
+ const startChoices=shopNavigationChoices(navigationRole,businessType);
+ const shortcutChoices=shopNavigationChoices(navigationRole,businessType,{shortcuts:true});
+ return heading+'<form id="shop-navigation-form" class="shop-form">'+
+  '<label>Perfil<select id="shop-navigation-role">'+SHOP_NAVIGATION_ROLES.map(([role,label])=>
+   '<option value="'+role+'"'+(role===navigationRole?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
+  '<label>Ecrã inicial<select name="start_view">'+options(startChoices,current?.startView,'Ecrã padrão do perfil')+'</select></label>'+
+  '<fieldset class="shop-shortcut-fields"><legend>Atalhos</legend>'+
+  [0,1,2].map(index=>'<label>Atalho '+(index+1)+'<select name="shortcut_view">'+
+   options(shortcutChoices,current?.shortcutViews[index],'Escolher um atalho')+'</select></label>').join('')+
+  '</fieldset><p class="shop-help">Deixe os três atalhos vazios para usar os atalhos padrão. As opções ocultas em Módulos do negócio voltam a aparecer quando o módulo é mostrado.</p>'+
+  '<button type="submit" class="shop-submit">Guardar preferências</button></form></section>';
+}
+export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier'}={}){
  const active=OWNER_SETTINGS_TABS.some(([key])=>key===selected)?selected:'personalizacao';
  const choose=(key,label)=>'<button type="button" data-shop-settings-section="'+key+'">'+esc(label)+' →</button>';
  const linked=(title,description,target,label)=>showBusinessMenuItem(target,enabledModules)?'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
@@ -125,6 +149,8 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
      (enabledModules===null||enabledModules.includes(module.id)?' checked':'')+'><span><strong>'+esc(module.label)+
      '</strong><small>'+esc(module.description)+'</small></span></label>').join('')+
     '</fieldset><button type="submit" class="shop-submit">Guardar módulos</button></form>')+'</section>';
+ }else if(active==='navegacao'){
+  body=renderShopNavigationSettings({businessType,enabledModules,navigationPreferences,navigationRole});
  }else if(active==='documentos'){
   body='<section class="shop-box"><h3>Modelos, cabeçalhos e rodapés</h3>'+
    '<p class="shop-help">Os documentos usam a identidade guardada em Personalização. Os modelos disponíveis são Moderno, Clássico e Compacto, com logótipo, endereço, contactos, cores e mensagem de rodapé.</p>'+
@@ -211,11 +237,11 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
- const nav=[['sell','Vender'],['products','Produtos e stock'],['cash','Caixa'],['history','Vendas recentes'],['customers','Clientes'],['debts','Gestão de dívidas'],['suppliers','Fornecedores'],['purchases','Compras'],['expenses','Despesas'],['held','Vendas em espera'],['returns','Devoluções'],['pharmacy','Receitas médicas'],['trace','Rastreabilidade'],['inventory','Inventário'],['stock_check','Conferência física'],['alerts','Alertas'],['shopping_list','Lista de compras'],['reports','Relatórios'],['team','Colaboradores'],['settings','Definições'],['audit','Auditoria'],['branches','Filiais'],['transfers','Transferências'],['restock','Reposição de stock'],['stock_usage','Perdas e ofertas'],['restaurant','Mesas e comandas'],['kitchen','Cozinha'],['counter','Pedidos do balcão']].filter(([key])=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],team:['owner'],settings:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier'],restaurant:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],kitchen:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],counter:grant.businessType==='pharmacy'?[]:['owner','manager','cashier']})[key].includes(grant.role)&&showBusinessMenuItem(key,enabledModules));
+ const nav=shopNavigation(grant.role,grant.businessType,enabledModules);
  const canViewAlerts=nav.some(([key])=>key==='alerts');
  const notificationData=canViewAlerts?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays):{total:0,items:[]};
  const notificationCount=notificationData.total;
@@ -229,13 +255,24 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  const allowedQuick=quickKeys.filter(key=>nav.some(item=>item[0]===key));
  const leading=['products','cash','history','inventory','alerts','customers','reports'].filter(key=>allowedQuick.includes(key)).slice(0,2);
  const trailing=['reports','history','inventory','alerts','customers','products','cash'].filter(key=>allowedQuick.includes(key)&&!leading.includes(key)).slice(0,1);
- const mobileKeys=allowedQuick.includes('sell')?[...leading,'sell',...trailing]:allowedQuick.slice(0,4);
+ const customKeys=(navigationPreferences?.find(row=>row.role===grant.role)?.shortcutViews||[])
+  .filter(key=>key!=='sell'&&nav.some(([view])=>view===key));
+ const canSell=allowedQuick.includes('sell');
+ const mobileKeys=customKeys.length
+  ?(canSell?[...customKeys.slice(0,2),'sell',...customKeys.slice(2)]:customKeys)
+  :(canSell?[...leading,'sell',...trailing]:allowedQuick.slice(0,4));
+ const mobileName=key=>({products:'Produtos',history:'Vendas',team:'Equipa',restaurant:'Comandas',
+  counter:'Pedidos',stock_check:'Conferência',shopping_list:'Lista',restock:'Reposição',stock_usage:'Perdas',
+  held:'Em espera',pharmacy:'Receitas',trace:'Rastreio',debts:'Dívidas'})[key]||nav.find(([view])=>view===key)?.[1];
+ const shortcutIcon=key=>icon(['stock_check','restock','stock_usage','trace'].includes(key)?'inventory':key);
+ const desktopShortcuts=customKeys.length?'<nav class="shop-desktop-shortcuts" aria-label="Atalhos do perfil">'+
+  customKeys.map(key=>'<button type="button" data-shop-view="'+key+'"'+(view===key?' aria-current="page"':'')+'>'+
+   shortcutIcon(key)+esc(nav.find(([id])=>id===key)[1])+'</button>').join('')+'</nav>':'';
  const bottomNav=mobileKeys.map(key=>{
-  const name={sell:'Vender',products:'Produtos',cash:'Caixa',reports:'Relatórios',inventory:'Inventário',history:'Vendas',
-   alerts:'Alertas',customers:'Clientes',team:'Equipa',purchases:'Compras'}[key];
+  const name=esc(mobileName(key));
   return '<button type="button" data-shop-view="'+key+'"'+(key==='sell'?' class="shop-bottom-sell"':'')+
    (view===key?' aria-current="page"':'')+' aria-label="'+name+'"><span class="shop-bottom-icon" aria-hidden="true">'+
-   icon(key)+'</span><small>'+name+'</small></button>';
+   shortcutIcon(key)+'</span><small>'+name+'</small></button>';
  }).join('');
  const notificationRows=notificationData.items.slice(0,5).map(item=>
   '<li class="shop-notification-item shop-notification-'+item.kind+'"><strong>'+esc(item.title)+'</strong><span>'+esc(item.detail)+'</span></li>').join('');
@@ -314,7 +351,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  }else if(view==='counter_summary'&&grant.role==='owner'){
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
-  body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline,enabledModules});
+  body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline,enabledModules,navigationPreferences,navigationRole});
  }else if(view==='branding'&&grant.role==='owner'){
   body=renderDocumentBrandingSettings({branding,logoUrl,businessName:grant.name});
  }else if(view==='counter'){
@@ -448,6 +485,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   '<small>'+(cashierMode&&view==='sell'?'Voltar ao modo normal':'Abrir venda rápida com leitor de códigos')+'</small></span>'+
   '<span class="shop-mobile-cashier-arrow" aria-hidden="true">›</span></button>':'')+
 
+ desktopShortcuts+
  (trialStatus?.is_trial===true?'<div class="pronto-trial-banner" role="status"><strong>🎁 Teste gratuito</strong><span>'+(
   trialStatus.expired?'O seu teste terminou. Escolha um plano para continuar.':
   'Faltam '+Math.max(0,Math.ceil((Date.parse(trialStatus.expires_at)-Date.now())/86400000))+' dia(s) para terminar os 10 dias gratuitos.'
@@ -463,6 +501,6 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  (view==='sell'&&holdEnabled&&!cashierMode?'<div class="shop-hold-mobile-bar" role="group" aria-label="Acções da venda actual">'+
   '<div><small>Venda actual</small><strong>'+holdLabel+'</strong></div>'+
   '<button type="button" data-shop-hold aria-label="Colocar venda actual em espera">⏸ Pôr em espera</button></div>':'')+
- '<nav class="shop-mobile-bottom" aria-label="Navegação rápida">'+bottomNav+
+ '<nav class="shop-mobile-bottom'+(customKeys.length?(canSell?' shop-custom-sales-shortcuts':' shop-custom-shortcuts'):'')+'" aria-label="Navegação rápida">'+bottomNav+
  '<button type="button" data-shop-menu-toggle aria-label="Mais funcionalidades" aria-expanded="'+menuOpen+'"><span aria-hidden="true">☰</span><small>Mais</small></button></nav></div>';
 }
