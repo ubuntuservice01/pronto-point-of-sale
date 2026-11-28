@@ -43,6 +43,7 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
  return '<div class="pronto-receipt-content">'+
   '<header>'+(preferences.showLogo&&logoUrl?'<img class="pronto-receipt-brand-logo" src="'+esc(logoUrl)+'" alt="Logótipo do negócio">':'')+
   '<strong>'+esc(b.displayName)+'</strong>'+
+  (b.nuit?'<p>NUIT: '+esc(b.nuit)+'</p>':'')+
   (b.address?'<p>'+esc(b.address)+'</p>':'')+
   (b.phone?'<p>'+esc(b.phone)+'</p>':'')+
   (b.email?'<p>'+esc(b.email)+'</p>':'')+
