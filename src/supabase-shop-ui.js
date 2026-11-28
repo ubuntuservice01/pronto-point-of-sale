@@ -1,3 +1,4 @@
+import {renderCounterShiftSummary} from './counter-shift-summary-ui.js';
 import {renderShiftHandover} from './shift-handover-ui.js';
 import {renderCashManagement,ownOpenSession} from './supabase-cash-ui.js';
 import {esc,MONEY,UNIT_OPTIONS,PAYMENT_METHODS,cartTotal,toCents,allowsFractionalSale,saleQuantityLabel} from './supabase-shop-core.js';
@@ -191,7 +192,7 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao'}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao'}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -286,8 +287,11 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  }else if(['inventory','alerts','shopping_list'].includes(view)){
   body=renderInventoryView({view,inventory,role:grant.role,selectedProductId,alertDays,query:inventoryQuery,businessType:grant.businessType});
  }else if(view==='reports'){
-  body=renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
+  body=(grant.role==='owner'?'<section class="shop-box"><button type="button" data-shop-view="counter_summary">Resumo dos balcões e turnos</button></section>':'')+
+   renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
    allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)});
+ }else if(view==='counter_summary'&&grant.role==='owner'){
+  body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
   body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline});
  }else if(view==='branding'&&grant.role==='owner'){
