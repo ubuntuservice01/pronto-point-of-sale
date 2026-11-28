@@ -1,3 +1,4 @@
+import {renderShopBrand,shopAppearanceStyle} from './shop-appearance.js';
 import {EMPTY_SALE_CATALOG,saleCatalogProducts} from './sale-catalog-preferences.js';
 import {renderSaleCatalogFilters,renderSaleCatalogSettings} from './sale-catalog-ui.js';
 import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices} from './shop-navigation.js';
@@ -134,7 +135,7 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
   '<strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></button>').join('');
  let body='';
  if(active==='personalizacao'){
-  body='<div class="owner-settings-intro"><h3>Identidade do seu negócio</h3><p>Defina uma vez o nome, endereço, contacto, e-mail, logótipo e cores. Os dados são guardados por negócio e utilizados nos documentos suportados.</p></div>'+
+  body='<div class="owner-settings-intro"><h3>Identidade do seu negócio</h3><p>Defina uma vez o nome, endereço, contacto, e-mail, logótipo e cores. A mesma identidade pode ser usada nos documentos e no ecrã da loja.</p></div>'+
    '<p class="shop-help">Actividade registada: <strong>'+esc(businessTypeLabel(businessType))+'</strong></p>'+
    renderDocumentBrandingSettings({branding,logoUrl,businessName})+
    '<div class="owner-settings-next">'+choose('documentos','Configuração dos documentos')+'</div>';
@@ -463,14 +464,14 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     '<p class="shop-help">Ainda não existem vendas registadas nesta loja.</p>')+'</div>',
    'Apresentação limitada às últimas 20 vendas autorizadas. Não substitui os relatórios fiscais.');
  }
- return '<div class="shop-shell shop-layout'+(menuOpen?' shop-menu-open':'')+(sidebarCollapsed?' shop-menu-collapsed':'')+(cashierMode&&view==='sell'?' shop-fast-cashier':'')+'">'+
+ return '<div class="shop-shell shop-layout'+(menuOpen?' shop-menu-open':'')+(sidebarCollapsed?' shop-menu-collapsed':'')+(cashierMode&&view==='sell'?' shop-fast-cashier':'')+'"'+shopAppearanceStyle(branding)+'>'+
  '<button type="button" class="shop-sidebar-shade" data-shop-menu-toggle aria-label="Fechar menu" tabindex="-1"></button>'+
  '<aside id="shop-sidebar" class="shop-sidebar" aria-label="Menu principal">'+
  '<div class="shop-sidebar-top"><div class="shop-sidebar-title shop-nav-label">MENU DO NEGÓCIO</div>'+
  '<button type="button" class="shop-sidebar-collapse" data-shop-sidebar-collapse aria-label="Recolher ou expandir menu" title="Recolher ou expandir menu">⇤</button></div>'+
  '<nav class="shop-nav" aria-label="Áreas da loja">'+menu+'</nav>'+
  '<div class="shop-sidebar-footer shop-nav-label">Ubuntu Service, Lda.</div></aside>'+
- '<div class="shop-workspace"><header class="shop-header"><div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="Abrir menu" aria-expanded="'+menuOpen+'">☰</button><img src="/icon.svg" alt=""><span><strong>Pronto POS</strong><small>O seu negócio na palma da mão</small></span></div>'+
+ '<div class="shop-workspace"><header class="shop-header"><div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="Abrir menu" aria-expanded="'+menuOpen+'">☰</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
  '<div class="shop-account"><strong>'+esc(grant.name)+'</strong><small>'+esc(account.email)+' · '+esc(grant.role)+'</small></div>'+
  '<div class="shop-header-actions">'+
  (nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
