@@ -384,12 +384,13 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    field('email','Email do colaborador','','type="email" required maxlength="254"')+
    '<label>Função<select name="role" required>'+
    '<option value="cashier">Caixa / Vendedor</option><option value="manager">Gerente</option>'+
-   '<option value="stock">Stock</option><option value="finance">Financeiro</option></select></label>'+
+   '<option value="stock">Stock</option><option value="finance">Financeiro</option>'+
+   (grant.businessType==='pharmacy'?'':'<option value="kitchen">Cozinha</option>')+'</select></label>'+
    renderStaffBranchChoices(branches,[])+
    '<button type="submit" class="shop-submit">Criar conta e mostrar senha</button></form>'+
    '<p class="shop-help">Após criar a conta, copie o email e a palavra-passe inicial e envie-os por mensagem privada. No primeiro acesso, o colaborador altera a palavra-passe provisória e depois cria o seu PIN de cinco dígitos. Não é enviado email.</p>',
    'Apenas o proprietário pode criar acessos de funcionários; só o administrador geral pode registar novos proprietários.')+
-   renderStaffManagement(staffManagement,branches)+renderSuspendedCash(staffCash);
+   renderStaffManagement(staffManagement,branches,grant.businessType!=='pharmacy')+renderSuspendedCash(staffCash);
  }else{
   body=section('Vendas registadas nesta filial',
    '<div class="shop-history">'+(data?.sales.length?data.sales.map(s=>

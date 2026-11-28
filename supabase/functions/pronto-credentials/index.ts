@@ -38,7 +38,7 @@ Deno.serve(async request=>{
  let createdId:string|null=null;
  try{
   const inbound=await request.json().catch(()=>null);
-  if(!inbound||typeof inbound!=="object"||JSON.stringify(inbound).length>3000)return json({error:"invalid_input"},400);
+  if(!inbound||typeof inbound!=="object"||JSON.stringify(inbound).length>22000)return json({error:"invalid_input"},400);
   const business_id=inbound.business_id;
   const email=String(inbound.email||"").trim().toLowerCase();
   const display_name=String(inbound.display_name||"").trim();
@@ -46,11 +46,12 @@ Deno.serve(async request=>{
   const scope=inbound.scope;
   const branchIds=inbound.branch_ids??null;
   if(!uuid(business_id)||!emailOk(email)||display_name.length<2||display_name.length>120||
-   !["owner","manager","cashier","stock","finance"].includes(role)||
+   !["owner","manager","cashier","stock","finance","kitchen"].includes(role)||
+   (role==="kitchen"&&scope!=="owner")||
    !["admin","owner"].includes(scope)||
    (scope==="owner"&&role==="owner")||
    (branchIds!==null&&(scope!=="owner"||!Array.isArray(branchIds)||!branchIds.length||
-    branchIds.length>40||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))return json({error:"invalid_input"},400);
+    branchIds.length>(role==="kitchen"?500:40)||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))return json({error:"invalid_input"},400);
   const userResp=await fetch(origin+"/auth/v1/user",{
    headers:{apikey:anon,Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)
   });
