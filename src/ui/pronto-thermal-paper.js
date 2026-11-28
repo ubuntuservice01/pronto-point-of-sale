@@ -1,21 +1,35 @@
-// Paper preferences belong to this device, not to the business or cash drawer.
+import {receiptPaperFormat} from '../sale-receipt-preferences.js';
+
+// Keep the existing key so previously configured printers keep their width.
 const PAPER_KEY='pronto-pos-receipt-paper-mm';
 
 export function thermalPaperWidth(value){
  return Number(value)===58?58:80;
 }
 
-export function savedThermalPaperWidth(storage){
+export function savedReceiptPaperOverride(storage){
  try{
-  const source=storage??globalThis.localStorage;
-  return thermalPaperWidth(source?.getItem(PAPER_KEY));
- }catch{return 80;}
+  return receiptPaperFormat((storage??globalThis.localStorage)?.getItem(PAPER_KEY));
+ }catch{return '';}
+}
+
+export function saveReceiptPaperOverride(value,storage){
+ const format=receiptPaperFormat(value);
+ try{
+  const target=storage??globalThis.localStorage;
+  if(format)target?.setItem(PAPER_KEY,format);
+  else target?.removeItem(PAPER_KEY);
+ }catch{/* The current print still uses the selection when storage is unavailable. */}
+ return format;
+}
+
+export function savedThermalPaperWidth(storage){
+ return thermalPaperWidth(savedReceiptPaperOverride(storage));
 }
 
 export function saveThermalPaperWidth(value,storage){
  const width=thermalPaperWidth(value);
- try{(storage??globalThis.localStorage)?.setItem(PAPER_KEY,String(width));}
- catch{/* Printing must still work if the browser disallows local storage. */}
+ saveReceiptPaperOverride(width,storage);
  return width;
 }
 

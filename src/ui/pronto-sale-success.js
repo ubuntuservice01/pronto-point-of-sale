@@ -2,7 +2,8 @@
 // Printable document is explicitly an operational receipt, not a fiscal invoice.
 import {esc,MONEY} from '../supabase-shop-core.js';
 import {normalizeDocumentBranding} from '../supabase-document-branding.js';
-import {savedThermalPaperWidth,saveThermalPaperWidth,thermalPaperWidth,thermalPageHeightMm,thermalPageRule} from './pronto-thermal-paper.js';
+import {RECEIPT_PAPER_LABELS,normalizeSaleReceiptPreferences,receiptPaperFormat} from '../sale-receipt-preferences.js';
+import {savedReceiptPaperOverride,saveReceiptPaperOverride,thermalPaperWidth,thermalPageHeightMm,thermalPageRule} from './pronto-thermal-paper.js';
 const methods={cash:'Dinheiro',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência',bank:'Banco'};
 const integer=x=>Number.isSafeInteger(Number(x))&&Number(x)>=0;
 const formatDate=stamp=>new Intl.DateTimeFormat('pt-PT',{
@@ -33,19 +34,20 @@ export function confirmedSaleReceipt({request,result,products,shop,branch,seller
   payments,cashReceived:Number(request.cash_received_cents||0),change,
   credit:Boolean(result.debt_id||request.due_on),duplicate:Boolean(result.duplicate)};
 }
-export function receiptMarkup(r,{branding,logoUrl=''}={}){
+export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=false}={}){
  const b=normalizeDocumentBranding(branding,r.shop);
+ const preferences=normalizeSaleReceiptPreferences(receiptPreferences);
  const rows=r.items.map(p=>'<tr><td>'+esc(p.name)+'<small>'+esc(p.qty)+' × '+MONEY(p.unitCents)+' / '+esc(p.unit)+'</small></td>'+
   '<td>'+MONEY(p.lineCents)+'</td></tr>').join('');
  const pay=r.payments.map(p=>'<div><span>'+esc(p.name)+'</span><strong>'+MONEY(p.cents)+'</strong></div>').join('');
  return '<div class="pronto-receipt-content">'+
-  '<header>'+(logoUrl?'<img class="pronto-receipt-brand-logo" src="'+esc(logoUrl)+'" alt="Logótipo do negócio">':'')+
+  '<header>'+(preferences.showLogo&&logoUrl?'<img class="pronto-receipt-brand-logo" src="'+esc(logoUrl)+'" alt="Logótipo do negócio">':'')+
   '<strong>'+esc(b.displayName)+'</strong>'+
   (b.address?'<p>'+esc(b.address)+'</p>':'')+
   (b.phone?'<p>'+esc(b.phone)+'</p>':'')+
   (b.email?'<p>'+esc(b.email)+'</p>':'')+
   (r.branch?'<p>Filial: '+esc(r.branch)+'</p>':'')+'</header>'+
-  '<p><b>Comprovativo de venda</b></p>'+
+  '<p><b>'+(example?'Teste de impressão · Exemplo':'Comprovativo de venda')+'</b></p>'+
   '<p>Ref.: '+esc(r.id)+'</p><p>Data: '+esc(r.date)+'</p>'+
   (r.seller?'<p>Operador: '+esc(r.seller)+'</p>':'')+
   '<table><thead><tr><th>Artigo</th><th>Valor</th></tr></thead><tbody>'+rows+'</tbody></table>'+
@@ -57,12 +59,13 @@ export function receiptMarkup(r,{branding,logoUrl=''}={}){
   (r.payments.some(p=>p.name==='Dinheiro')?'<div><span>Dinheiro recebido</span><strong>'+MONEY(r.cashReceived)+'</strong></div>'+
    '<div><span>Troco</span><strong>'+MONEY(r.change)+'</strong></div>':'')+
   (r.credit?'<p>Venda a crédito — pagamento pendente.</p>':'')+
-  '</div><footer>'+esc(b.footerNote||'Obrigado pela preferência.')+'<p>Comprovativo operacional; não substitui documento fiscal. Gerado pelo Pronto POS.</p></footer></div>';
+  '</div><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span>'+'<p>Comprovativo operacional; não substitui documento fiscal. Gerado pelo Pronto POS.</p></footer></div>';
 }
-export function showSaleCompleteModal(receipt,{doc=document}={}){
+export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint}={}){
  if(!receipt?.id)throw Error('sale_not_confirmed');
  return new Promise(resolve=>{
-  const paperWidth=savedThermalPaperWidth();
+  const defaultPaper=normalizeSaleReceiptPreferences(receiptPreferences).paperFormat;
+  const paperOverride=savedReceiptPaperOverride();
   const dialog=doc.createElement('dialog');
   dialog.className='pronto-dialog pronto-sale-success-dialog';
   dialog.setAttribute('aria-labelledby','pronto-sale-success-title');
@@ -76,11 +79,12 @@ export function showSaleCompleteModal(receipt,{doc=document}={}){
     '<div class="pronto-sale-success-change"><span>Troco a entregar</span><strong>'+MONEY(receipt.change)+'</strong></div>':'')+
    '<p class="pronto-sale-success-ref">Referência: '+esc(receipt.id.slice(0,8))+'</p>'+
    (receipt.duplicate?'<p class="pronto-sale-success-note">Esta venda já estava registada. Não foi duplicada.</p>':'')+
-   '<div class="pronto-sale-paper-setting"><label for="pronto-sale-paper-width">Largura do rolo térmico</label>'+
-    '<select id="pronto-sale-paper-width" aria-label="Largura do papel da impressora">'+
-    '<option value="80"'+(paperWidth===80?' selected':'')+'>80 mm (padrão)</option>'+
-    '<option value="58"'+(paperWidth===58?' selected':'')+'>58 mm</option></select></div>'+
-   '<p class="pronto-sale-print-help">Ligue a impressora por USB, Bluetooth ou Wi-Fi ao dispositivo e seleccione-a ao imprimir. Configure o mesmo tamanho de papel, margens zero e sem cabeçalhos.</p>'+
+   '<div class="pronto-sale-paper-setting"><label for="pronto-sale-paper-width">Papel neste dispositivo</label>'+
+    '<select id="pronto-sale-paper-width">'+
+    '<option value=""'+(paperOverride?'':' selected')+'>Padrão do negócio · '+esc(RECEIPT_PAPER_LABELS[defaultPaper])+'</option>'+
+    Object.entries(RECEIPT_PAPER_LABELS).map(([value,label])=>
+     '<option value="'+value+'"'+(paperOverride===value?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></div>'+
+   '<p class="pronto-sale-print-help">Seleccione a impressora e o tamanho do papel na janela de impressão. Para rolo térmico, use margens zero e desactive os cabeçalhos.</p>'+
    '<div class="pronto-sale-success-actions">'+
     '<button type="button" class="pronto-dialog-button pronto-dialog-button-primary" data-sale-done="new">+ Nova venda</button>'+
     '<button type="button" class="pronto-dialog-button pronto-sale-print-action" data-sale-done="print">Imprimir recibo</button>'+
@@ -98,41 +102,61 @@ export function showSaleCompleteModal(receipt,{doc=document}={}){
   dialog.addEventListener('click',e=>{
    const button=e.target.closest('[data-sale-done]');
    if(button){
-    if(button.dataset.saleDone==='print')saveThermalPaperWidth(dialog.querySelector('#pronto-sale-paper-width')?.value);
-    done(button.dataset.saleDone);
+    const action=button.dataset.saleDone;
+    const paper=action==='print'
+     ?saveReceiptPaperOverride(dialog.querySelector('#pronto-sale-paper-width')?.value)||defaultPaper
+     :null;
+    done(action);
+    if(paper)onPrint?.(paper);
    }
   });
   dialog.addEventListener('change',e=>{
-   if(e.target.id==='pronto-sale-paper-width')saveThermalPaperWidth(e.target.value);
+   if(e.target.id==='pronto-sale-paper-width')saveReceiptPaperOverride(e.target.value);
   });
   dialog.addEventListener('cancel',e=>{e.preventDefault();done('close');});
   try{dialog.showModal();dialog.querySelector('[data-sale-done="new"]')?.focus();}
   catch{dialog.remove();resolve('close');}
  });
 }
-export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUrl='',paperWidth}={}){
+const activeReceiptPrints=new WeakMap();
+
+export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUrl='',receiptPreferences,paperWidth,paperFormat,example=false}={}){
  if(!r?.id)throw Error('sale_not_confirmed');
- // Only one print container; escaped data come from confirmed checkout request.
- doc.getElementById('pronto-sale-print')?.remove();
- const width=thermalPaperWidth(paperWidth??savedThermalPaperWidth());
+ activeReceiptPrints.get(doc)?.();
+ const format=receiptPaperFormat(paperFormat??paperWidth)||savedReceiptPaperOverride()||
+  normalizeSaleReceiptPreferences(receiptPreferences).paperFormat;
  const page=doc.createElement('section');
- page.id='pronto-sale-print';page.className='pronto-sale-print-page';
- page.style.setProperty('--pronto-paper-width',width+'mm');
- page.style.setProperty('--pronto-content-width',width-4+'mm');
- page.innerHTML=receiptMarkup(r,{branding,logoUrl});
+ page.id='pronto-sale-print';
+ page.className='pronto-sale-print-page';
+ page.innerHTML=receiptMarkup(r,{branding,logoUrl,receiptPreferences,example});
  doc.body.append(page);
- // Measure the same narrow layout that will be printed. Use a real, finite page
- // height: "80mm auto" is invalid in @page and silently produces A4 on browsers.
- page.classList.add('pronto-sale-print-measure');
- const receiptHeight=thermalPageHeightMm(Math.max(page.getBoundingClientRect().height,page.scrollHeight));
- page.classList.remove('pronto-sale-print-measure');
  const pageStyle=doc.createElement('style');
- pageStyle.textContent=thermalPageRule(width,receiptHeight);
+ if(format==='a4'){
+  page.classList.add('pronto-sale-print-a4');
+  pageStyle.textContent='@page{size:A4 portrait;margin:12mm}';
+ }else{
+  const width=thermalPaperWidth(format);
+  page.style.setProperty('--pronto-paper-width',width+'mm');
+  page.style.setProperty('--pronto-content-width',width-4+'mm');
+  // A real paper height keeps the browser from falling back to an A4 page.
+  page.classList.add('pronto-sale-print-measure');
+  const receiptHeight=thermalPageHeightMm(Math.max(page.getBoundingClientRect().height,page.scrollHeight));
+  page.classList.remove('pronto-sale-print-measure');
+  pageStyle.textContent=thermalPageRule(width,receiptHeight);
+ }
  doc.head.append(pageStyle);
  doc.body.classList.add('pronto-printing');
- const cleanup=()=>{page.remove();pageStyle.remove();doc.body.classList.remove('pronto-printing');};
+ let timeout;
+ const cleanup=()=>{
+  if(activeReceiptPrints.get(doc)!==cleanup)return;
+  activeReceiptPrints.delete(doc);
+  win.removeEventListener?.('afterprint',cleanup);
+  if(timeout!==undefined)win.clearTimeout?.(timeout);
+  page.remove();pageStyle.remove();doc.body.classList.remove('pronto-printing');
+ };
+ activeReceiptPrints.set(doc,cleanup);
  win.addEventListener('afterprint',cleanup,{once:true});
  try{win.print();}catch(e){cleanup();throw e;}
  // Some mobile PWA engines don't emit afterprint after cancelling printing.
- win.setTimeout?.(cleanup,60000);
+ if(activeReceiptPrints.get(doc)===cleanup)timeout=win.setTimeout?.(cleanup,60000);
 }

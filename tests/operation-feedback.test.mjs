@@ -10,5 +10,5 @@ test('POS confirms successful operations after server acknowledgement and refres
  assert.match(action,/void showInfoModal\(\{title:'Operação não concluída'/);
  assert.match(mod,/export function showSuccessModal/);
  assert.match(mod,/kind==='success'\?'✓'/);
- assert.match(c,/showSaleCompleteModal\(receipt\)/);
+ assert.match(c,/showSaleCompleteModal\(receipt,/);
 });
