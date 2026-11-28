@@ -1,3 +1,4 @@
+import {renderShopAppearancePreview} from './shop-appearance.js';
 import {categoryFilterValue,saleCatalogCategories,saleCatalogDraft,FAVORITE_PRODUCT_LIMIT} from './sale-catalog-preferences.js';
 import {renderFavoriteCandidates} from './sale-catalog-ui.js';
 import {canOpenShopView,defaultShopView,shopStartView,SHOP_NAVIGATION_ROLES,shopNavigationChoices} from './shop-navigation.js';
@@ -62,6 +63,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  let counterSummary=null;
  let counterSummaryFilters={from:maputoDate(),to:maputoDate(),branchId:null};
  let productPhotoPreviewURL=null;
+ let lastLogoRetry=0;
  const clearProductPhotoPreview=()=>{
   if(productPhotoPreviewURL){URL.revokeObjectURL(productPhotoPreviewURL);productPhotoPreviewURL=null;}
  };
@@ -173,6 +175,22 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(img.isConnected)img.alt='Fotografia indisponível';
    });
   }
+ };
+ const selectedAppearanceLogo=new WeakMap();
+ const readBrandingForm=form=>{
+  const fields=new FormData(form);
+  return normalizeDocumentBranding({
+   displayName:fields.get('display_name'),address:fields.get('address'),
+   phone:fields.get('phone'),email:fields.get('email'),
+   primaryColor:fields.get('primary_color'),secondaryColor:fields.get('secondary_color'),
+   footerNote:fields.get('footer_note'),template:fields.get('template'),
+   logoPath:branding?.logoPath||'',appBrandingEnabled:fields.has('app_branding_enabled')
+  },grant.name);
+ };
+ const updateAppearancePreview=form=>{
+  const preview=form.querySelector('#shop-appearance-preview');
+  if(preview)preview.innerHTML=renderShopAppearancePreview(
+   readBrandingForm(form),selectedAppearanceLogo.get(form)||brandLogoUrl,grant.name);
  };
  const render=()=>{
   if(!data||accessBlocked)return;
@@ -619,18 +637,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(grant.role!=='owner')return;
    const form=root.querySelector('#shop-document-settings-form');
    if(!form)return;
-   const fields=new FormData(form);
-   const draft=normalizeDocumentBranding({
-    displayName:fields.get('display_name'),address:fields.get('address'),
-    phone:fields.get('phone'),email:fields.get('email'),
-    primaryColor:fields.get('primary_color'),secondaryColor:fields.get('secondary_color'),
-    footerNote:fields.get('footer_note'),template:fields.get('template'),
-    logoPath:branding?.logoPath||''
-   },grant.name);
+   const draft=readBrandingForm(form);
    const win=window.open('','_blank');
    if(!win)return showMessage('Autorize a janela de pré-visualização.',true);
    win.document.write(brandedDocumentHTML({
-    branding:draft,logoUrl:brandLogoUrl,title:'Pré-visualização de documento',
+    branding:draft,logoUrl:selectedAppearanceLogo.get(form)||brandLogoUrl,title:'Pré-visualização de documento',
     subtitle:'Exemplo da identidade visual. Nenhum dado comercial é utilizado.',
     meta:[['Período','A definir'],['Filial','A definir']],
     sections:[{title:'Exemplo de tabela',columns:['Descrição','Quantidade','Valor (MT)'],rows:[]}],
@@ -1091,8 +1102,27 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    }
   }
  },{signal});
+ // A signed logo can expire while the seller keeps the workspace open.
+ root.addEventListener('error',event=>{
+  const image=event.target;
+  if(!image.matches?.('[data-shop-appearance-logo]')||image.getAttribute('src')==='/icon.svg')return;
+  image.src='/icon.svg';
+  const path=branding?.logoPath,businessId=grant.id;
+  if(!image.closest('.shop-header')||!path||typeof client.documentLogoUrl!=='function'||Date.now()-lastLogoRetry<30000)return;
+  lastLogoRetry=Date.now();
+  void client.documentLogoUrl(path).then(url=>{
+   if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==businessId||branding?.logoPath!==path)return;
+   brandLogoUrl=url;
+   const current=root.querySelector('.shop-header [data-shop-appearance-logo]');
+   if(current)current.src=url;
+  }).catch(()=>{});
+ },{capture:true,signal});
  root.addEventListener('input',event=>{
   const el=event.target;
+  if(el.form?.id==='shop-document-settings-form'&&
+    ['display_name','primary_color','secondary_color','app_branding_enabled'].includes(el.name)){
+   updateAppearancePreview(el.form);return;
+  }
   if(el.id==='shop-search'){
    query=el.value;
    updateSaleResults();
@@ -1163,6 +1193,22 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    }
    return;
   }
+  if(el.name==='document_logo'&&el.form?.id==='shop-document-settings-form'){
+   const form=el.form,file=el.files[0];
+   selectedAppearanceLogo.delete(form);
+   updateAppearancePreview(form);
+   if(file&&file.size>0&&file.size<=2097152&&['image/png','image/jpeg','image/webp'].includes(file.type)){
+    const reader=new FileReader();
+    reader.addEventListener('load',()=>{
+     if(form.isConnected&&el.files[0]===file){
+      selectedAppearanceLogo.set(form,reader.result);
+      updateAppearancePreview(form);
+     }
+    });
+    reader.readAsDataURL(file);
+   }
+   return;
+  }
   if(el.id==='shop-sale-catalog-filter'&&view==='sell'){
    saleFilter=el.value;updateSaleResults();return;
   }
@@ -1194,7 +1240,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const next=account.grants.find(x=>x.id===el.value);
    if(!next||busy)return;
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de empresa.',true);
-   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
+   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
   }
   if(el.id==='shop-branch-select'){
    if(busy){el.value=branchId;return;}
@@ -1297,23 +1343,20 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(form.id==='shop-document-settings-form'){
    if(grant.role!=='owner'||disconnected())return showMessage('Apenas o proprietário online pode guardar a personalização.',true);
-   const fields=new FormData(form);
-   const raw=normalizeDocumentBranding({
-    displayName:fields.get('display_name'),address:fields.get('address'),
-    phone:fields.get('phone'),email:fields.get('email'),
-    primaryColor:fields.get('primary_color'),secondaryColor:fields.get('secondary_color'),
-    footerNote:fields.get('footer_note'),template:fields.get('template'),
-    logoPath:branding?.logoPath||''
-   },grant.name);
+   const raw=readBrandingForm(form);
    try{serializeDocumentBranding(raw);}
    catch{return showMessage('Confirme o nome comercial e o e-mail.',true);}
-   const file=fields.get('document_logo');
+   const file=form.elements.namedItem('document_logo').files[0];
    busy=true;showMessage('A guardar personalização na nuvem...');
    try{
     if(file&&file.size>0)raw.logoPath=await client.uploadDocumentLogo(grant.id,file);
     branding=await client.saveDocumentSettings(grant.id,raw);
-    brandLogoUrl=branding.logoPath?await client.documentLogoUrl(branding.logoPath):'';
-    render();showMessage('Personalização guardada e aplicada aos documentos.');
+    brandLogoUrl='';
+    if(branding.logoPath){
+     try{brandLogoUrl=await client.documentLogoUrl(branding.logoPath);}
+     catch{/* The saved settings can be shown with the default logo. */}
+    }
+    render();showMessage('Personalização guardada.');
    }catch(e){showMessage('Não foi possível guardar a personalização: '+String(e.message||'erro'),true);}
    finally{finishBusy();}
    return;

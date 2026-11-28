@@ -1,5 +1,6 @@
 // Document identity is scoped to a business; all user-visible strings are escaped.
 import {esc} from './supabase-shop-core.js';
+import {renderShopAppearancePreview} from './shop-appearance.js';
 
 export const DOCUMENT_TEMPLATES=Object.freeze({modern:'Moderno',classic:'Clássico',compact:'Compacto'});
 const color=(value,fallback)=>/^#[0-9a-fA-F]{6}$/.test(String(value||''))?String(value):fallback;
@@ -14,6 +15,7 @@ export function normalizeDocumentBranding(raw={},fallbackName=''){
   template:Object.hasOwn(DOCUMENT_TEMPLATES,v.template)?v.template:'modern',
   footerNote:clipped(v.footer_note??v.footerNote,250),
   logoPath:clipped(v.logo_path??v.logoPath,180),
+  appBrandingEnabled:(v.app_branding_enabled??v.appBrandingEnabled)===true,
  };
 }
 export function serializeDocumentBranding(branding){
@@ -22,7 +24,7 @@ export function serializeDocumentBranding(branding){
  if(b.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email))throw Error('document_email_invalid');
  return {display_name:b.displayName,phone:b.phone,address:b.address,email:b.email,
   primary_color:b.primaryColor,secondary_color:b.secondaryColor,template:b.template,
-  footer_note:b.footerNote,logo_path:b.logoPath};
+  footer_note:b.footerNote,logo_path:b.logoPath,app_branding_enabled:b.appBrandingEnabled};
 }
 export function renderDocumentBrandingSettings({branding,logoUrl='',businessName=''}={}){
  const b=normalizeDocumentBranding(branding,businessName);
@@ -30,7 +32,7 @@ export function renderDocumentBrandingSettings({branding,logoUrl='',businessName
  const previewLogo=logoUrl?'<img src="'+esc(logoUrl)+'" alt="Logótipo actual do negócio" class="document-brand-logo">':
   '<span class="document-brand-placeholder">Logótipo</span>';
  return '<section class="shop-box document-brand-settings"><h2>Personalização do negócio</h2>'+
-  '<p class="shop-help">Identidade aplicada aos extractos, relatórios PDF e ficheiros Excel. Apenas o proprietário pode alterar estas definições.</p>'+
+  '<p class="shop-help">Escolha a identidade dos documentos e, se desejar, aplique-a também ao ecrã da loja.</p>'+
   '<form id="shop-document-settings-form" class="shop-form" enctype="multipart/form-data">'+
   '<div class="document-brand-form-grid">'+
   '<div class="document-brand-fields">'+
@@ -49,7 +51,13 @@ export function renderDocumentBrandingSettings({branding,logoUrl='',businessName
   Object.entries(DOCUMENT_TEMPLATES).map(([value,title])=>
    '<label class="document-brand-choice"><input type="radio" name="template" value="'+value+'"'+(b.template===value?' checked':'')+'><span>'+esc(title)+'</span></label>').join('')+
   '</fieldset></div></div>'+
-  '<div class="document-brand-actions"><button type="button" data-document-preview class="secondary">Pré-visualizar</button>'+
+  '<fieldset class="shop-appearance-settings"><legend>Identidade visual da loja</legend>'+
+  '<label class="shop-appearance-toggle"><input type="checkbox" name="app_branding_enabled"'+(b.appBrandingEnabled?' checked':'')+
+  '> Aplicar o nome, o logótipo e as cores no ecrã da loja</label>'+
+  '<p class="shop-help">A opção aplica-se a todas as filiais deste negócio. Pode desmarcá-la para voltar ao visual padrão do Pronto POS.</p>'+
+  '<div id="shop-appearance-preview" aria-label="Pré-visualização da loja">'+
+  renderShopAppearancePreview(b,logoUrl,businessName)+'</div></fieldset>'+
+  '<div class="document-brand-actions"><button type="button" data-document-preview class="secondary">Pré-visualizar documento</button>'+
   '<button type="submit" class="shop-submit">Guardar personalização</button></div></form></section>';
 }
 const present=value=>String(value??'').trim()||'—';
