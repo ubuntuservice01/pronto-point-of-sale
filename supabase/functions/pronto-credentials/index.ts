@@ -46,12 +46,12 @@ Deno.serve(async request=>{
   const scope=inbound.scope;
   const branchIds=inbound.branch_ids??null;
   if(!uuid(business_id)||!emailOk(email)||display_name.length<2||display_name.length>120||
-   !["owner","manager","cashier","stock","finance","kitchen"].includes(role)||
-   (role==="kitchen"&&scope!=="owner")||
+   !["owner","manager","cashier","stock","finance","kitchen","comanda"].includes(role)||
+   (["kitchen","comanda"].includes(role)&&scope!=="owner")||
    !["admin","owner"].includes(scope)||
    (scope==="owner"&&role==="owner")||
    (branchIds!==null&&(scope!=="owner"||!Array.isArray(branchIds)||!branchIds.length||
-    branchIds.length>(role==="kitchen"?500:40)||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))return json({error:"invalid_input"},400);
+    branchIds.length>(["kitchen","comanda"].includes(role)?500:40)||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))return json({error:"invalid_input"},400);
   const userResp=await fetch(origin+"/auth/v1/user",{
    headers:{apikey:anon,Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)
   });
