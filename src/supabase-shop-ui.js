@@ -8,7 +8,7 @@ import {icon} from './icons.js';
 import {renderReportsView} from './supabase-reports-ui.js';
 import {renderDocumentBrandingSettings} from './supabase-document-branding.js';
 import {renderTransfersView} from './supabase-transfers-ui.js';
-import {renderStaffManagement} from './supabase-team-management-ui.js';
+import {renderStaffManagement,renderStaffBranchChoices} from './supabase-team-management-ui.js';
 import {renderSuspendedCash} from './supabase-staff-cash-ui.js';
 import {renderAuditView} from './supabase-audit-ui.js';
 import {renderMedicineFields,renderPharmacyCategory,businessTypeLabel} from './pharmacy.js';
@@ -286,7 +286,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   body=renderInventoryView({view,inventory,role:grant.role,selectedProductId,alertDays,query:inventoryQuery,businessType:grant.businessType});
  }else if(view==='reports'){
   body=renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
-   allAllowed:['owner','manager','finance'].includes(grant.role)});
+   allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)});
  }else if(view==='settings'&&grant.role==='owner'){
   body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline});
  }else if(view==='branding'&&grant.role==='owner'){
@@ -357,10 +357,11 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    '<label>Função<select name="role" required>'+
    '<option value="cashier">Caixa / Vendedor</option><option value="manager">Gerente</option>'+
    '<option value="stock">Stock</option><option value="finance">Financeiro</option></select></label>'+
+   renderStaffBranchChoices(branches,[])+
    '<button type="submit" class="shop-submit">Criar conta e mostrar senha</button></form>'+
    '<p class="shop-help">Após criar a conta, copie o email e a palavra-passe inicial e envie-os por mensagem privada. No primeiro acesso, o colaborador altera a palavra-passe provisória e depois cria o seu PIN de cinco dígitos. Não é enviado email.</p>',
    'Apenas o proprietário pode criar acessos de funcionários; só o administrador geral pode registar novos proprietários.')+
-   renderStaffManagement(staffManagement)+renderSuspendedCash(staffCash);
+   renderStaffManagement(staffManagement,branches)+renderSuspendedCash(staffCash);
  }else{
   body=section('Vendas registadas nesta filial',
    '<div class="shop-history">'+(data?.sales.length?data.sales.map(s=>

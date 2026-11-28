@@ -6,6 +6,7 @@ import {startProntoLoading} from './ui/pronto-loading.js';
 import {customerMessage} from './customer-copy.js';
 import {confirmedSaleReceipt,showSaleCompleteModal,printSaleReceipt} from './ui/pronto-sale-success.js';
 import {saveOfflineCash,restoreOfflineCash,clearOfflineCash,offlineCashKeys} from './supabase-cash-offline.js';
+import {readStaffBranchChoices} from './supabase-team-management-ui.js';
 import {showProntoCredentials} from './pronto-credentials-ui.js';
 import {renderShopScreen,renderShopProductResults,shopPaymentPanel} from './supabase-shop-ui.js';
 import {readMedicineFields,readPharmacyCategory,PHARMACY_OTHER} from './pharmacy.js';
@@ -225,6 +226,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    await refresh(first);showMessage('');
    succeeded=true;
   }catch(e){
+   if(e.message==='shop_no_branch'||e.detail==='branch_access_denied'){lockedScreen('no_branch');return;}
    if(e.message==='supabase_unauthorized'||e.message==='shop_access_required'){
     loading?.cancel();await leave();return;
    }
@@ -240,6 +242,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    outside_schedule:'Fora do horário de trabalho. Aguarde a abertura programada ou contacte o responsável.',
    suspended:'A sua conta está suspensa. Contacte o responsável.',
    business_unavailable:'A loja não está disponível. Contacte o responsável.',
+   no_branch:'A sua conta não tem acesso a nenhuma filial activa. Contacte o proprietário.',
    not_associated:'A sua conta já não está associada a esta loja.'
   }[reason]||'Não é possível confirmar o acesso. Aguarde a ligação à internet.';
   clearPinKPIs(account.userId);
@@ -258,6 +261,23 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!state.allowed){
     if(!accessBlocked)lockedScreen(state.reason);
     return false;
+   }
+   if(branchId||accessBlocked){
+    const allowedBranches=await client.merchantBranches(grant.id);
+    if(!allowedBranches.length){
+     if(!accessBlocked)lockedScreen('no_branch');
+     return false;
+    }
+    if(!accessBlocked&&!allowedBranches.some(branch=>branch.id===branchId)){
+     lockedScreen('no_branch');
+    }
+    if(!accessBlocked&&(branches.length!==allowedBranches.length||
+     branches.some((branch,i)=>branch.id!==allowedBranches[i].id||branch.name!==allowedBranches[i].name))){
+     if(busy)return true;
+     photoCache.clear();
+     await safeLoad(true);
+     return !accessBlocked;
+    }
    }
    if(accessBlocked){
     if(busy)return false;
@@ -967,6 +987,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
  },{signal});
  root.addEventListener('change',event=>{
+   if(event.target?.name==='staff_branch_id'&&event.target.checked){
+    event.target.form.querySelector('[name="branch_scope"][value="selected"]').checked=true;
+    return;
+   }
    if(['product_photo','product_camera'].includes(event.target?.name)){
     const form=event.target.closest('[data-shop-form="product_create"]');
     if(!form)return;
@@ -1103,7 +1127,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const from=String(fields.get('from')||''),to=String(fields.get('to')||'');
    const scope=String(fields.get('scope')||'branch');
    if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||
-    from>to||scope==='all'&&!['owner','manager','finance'].includes(grant.role))
+    from>to||scope==='all'&&(data?.branchScopeLimited||!['owner','manager','finance'].includes(grant.role)))
      return showMessage('Datas ou abrangência inválidas.',true);
    reportFrom=from;reportTo=to;reportScope=scope==='all'?'all':'branch';
    void loadReports();return;
@@ -1314,6 +1338,24 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     await refresh();showMessage('Horário guardado. Use «Usar horário» para activar o controlo automático.');
    }catch(error){showMessage('Não foi possível guardar o horário. ('+error.message+')',true);}
    finally{finishBusy();}
+   return;
+  }
+  if(action==='staff_branches_change'){
+   if(grant.role!=='owner'||disconnected())return showMessage('Só o proprietário pode alterar filiais permitidas online.',true);
+   const fields=new FormData(form),id=String(fields.get('user_id')||'');
+   if(!staffManagement?.staff.some(employee=>employee.id===id))return;
+   let branchIds;
+   try{branchIds=readStaffBranchChoices(fields);}catch(error){return showMessage(error.message,true);}
+   busy=true;
+   try{
+    await client.ownerSetStaffBranches(grant.id,id,branchIds);
+    await refresh();
+    showMessage('Filiais permitidas actualizadas.');
+   }catch(error){
+    showMessage(error.detail==='staff_branch_cash_open'?
+     'Feche o caixa aberto do colaborador antes de retirar o acesso à filial.':
+     'Não foi possível guardar as filiais permitidas.',true);
+   }finally{finishBusy();}
    return;
   }
   if(action==='staff_role_change'){
@@ -1691,9 +1733,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const name=String(fields.get('name')||'').trim();
    const email=String(fields.get('email')||'').trim();
    const role=String(fields.get('role')||'');
+   let branchIds;
+   try{branchIds=readStaffBranchChoices(fields);}catch(error){return showMessage(error.message,true);}
    busy=true;showMessage('A criar o acesso do colaborador…');
    try{
-    const result=await client.provisionShopStaff({businessId:grant.id,name,email,role});
+    const result=await client.provisionShopStaff({businessId:grant.id,name,email,role,branchIds});
     showProntoCredentials(result);
     form.reset();
     try{await refresh();}catch{/* Credentials are already displayed; avoid retrying creation. */}

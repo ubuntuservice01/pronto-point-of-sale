@@ -44,10 +44,13 @@ Deno.serve(async request=>{
   const display_name=String(inbound.display_name||"").trim();
   const role=inbound.role;
   const scope=inbound.scope;
+  const branchIds=inbound.branch_ids??null;
   if(!uuid(business_id)||!emailOk(email)||display_name.length<2||display_name.length>120||
    !["owner","manager","cashier","stock","finance"].includes(role)||
    !["admin","owner"].includes(scope)||
-   (scope==="owner"&&role==="owner"))return json({error:"invalid_input"},400);
+   (scope==="owner"&&role==="owner")||
+   (branchIds!==null&&(scope!=="owner"||!Array.isArray(branchIds)||!branchIds.length||
+    branchIds.length>40||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))return json({error:"invalid_input"},400);
   const userResp=await fetch(origin+"/auth/v1/user",{
    headers:{apikey:anon,Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)
   });
@@ -80,8 +83,9 @@ Deno.serve(async request=>{
   const assigned=scope==="admin"?
    await rpc("pronto_admin_mutation",{p_action:"member_assign",
     p_data:{business_id,user_id:uid,display_name,role}}):
-   await rpc("pronto_owner_assign_staff",{p_business:business_id,p_user:uid,
-    p_display_name:display_name,p_role:role});
+   await rpc(branchIds===null?"pronto_owner_assign_staff":"pronto_owner_assign_staff_with_branches",
+    {p_business:business_id,p_user:uid,p_display_name:display_name,p_role:role,
+     ...(branchIds===null?{}:{p_branches:branchIds})});
   if(!assigned.ok){
    // Compensate ONLY the fresh identity created above; no existing account is touched.
    const undone=await fetch(origin+"/auth/v1/admin/users/"+uid,{
@@ -90,8 +94,12 @@ Deno.serve(async request=>{
    }).catch(()=>null);
    return json({error:undone?.ok?"association_failed":"provision_partial_contact_support"},409);
   }
+  const assignment=branchIds===null?null:await assigned.json().catch(()=>null);
+  if(branchIds!==null&&(!Array.isArray(assignment?.branch_ids)||assignment.branch_ids.length!==branchIds.length||
+   !branchIds.every(id=>assignment.branch_ids.includes(id))))
+   return json({error:"provision_partial_contact_support"},503);
   return json({ok:true,email,temporary_password:password,
-   account_code:"POS-"+uid.slice(0,8).toUpperCase(),user_id:uid,role,business_id},201);
+   account_code:"POS-"+uid.slice(0,8).toUpperCase(),user_id:uid,role,business_id,...(assignment?{branch_ids:assignment.branch_ids}:{})},201);
  }catch{
   // A network failure after creation may leave an incomplete association.
   // Never suggest blindly repeating that action or expose credentials/secrets.
