@@ -773,7 +773,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   });
  }
  async function manageBranch(action,data){
-  if(!['list','create','rename','deactivate','reactivate'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('branch_action_invalid');
+  if(!['list','create','rename','deactivate','reactivate','configure_location'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('branch_action_invalid');
   return call('/rest/v1/rpc/pronto_manage_branch',{method:'POST',payload:{p_action:action,p_data:data}});
  }
  async function importProductsCSV(data){
