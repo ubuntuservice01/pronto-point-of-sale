@@ -13,10 +13,30 @@ export function normalizeStaffSnapshot(raw){
   startTime:validTime(x.start_time)?x.start_time:'07:00',
   endTime:validTime(x.end_time)?x.end_time:'19:00',
   weekdays:Array.isArray(x.weekdays)?[...new Set(x.weekdays.filter(d=>Number.isInteger(d)&&d>=0&&d<=6))]:[0,1,2,3,4,5,6],
+  branchIds:Array.isArray(x.branch_ids)?x.branch_ids.map(String):null,
   allowedNow:x.allowed_now===true
  }))};
 }
-export function renderStaffManagement(snapshot){
+export function renderStaffBranchChoices(branches,branchIds){
+ const all=branchIds===null;
+ const restricted=branchIds??[];
+ return '<fieldset class="shop-staff-branches"><legend>Filiais permitidas</legend>'+
+  '<label><input type="radio" name="branch_scope" value="all"'+(all?' checked':'')+'> Todas as filiais</label>'+
+  '<label><input type="radio" name="branch_scope" value="selected"'+(!all?' checked':'')+'> Só as filiais seleccionadas</label>'+
+  branches.map(branch=>'<label><input type="checkbox" name="staff_branch_id" value="'+esc(branch.id)+'"'+
+   (restricted.includes(branch.id)?' checked':'')+'> '+esc(branch.name)+'</label>').join('')+
+  (restricted.some(id=>!branches.some(b=>b.id===id))?
+   '<p class="shop-help">Uma ou mais filiais atribuídas estão inactivas. Confirme a lista antes de guardar.</p>':'')+
+  '</fieldset>';
+}
+export function readStaffBranchChoices(fields){
+ if(fields.get('branch_scope')==='all')return null;
+ const ids=fields.getAll('staff_branch_id');
+ if(fields.get('branch_scope')!=='selected'||!ids.length)
+  throw Error('Seleccione pelo menos uma filial ou escolha «Todas as filiais».');
+ return ids;
+}
+export function renderStaffManagement(snapshot,branches=[]){
  if(!snapshot)return '<p class="shop-help"></p>';
  const staff=snapshot.staff;
  return '<div class="shop-box"><h3>Colaboradores registados</h3>'+
@@ -31,6 +51,10 @@ export function renderStaffManagement(snapshot){
    Object.entries(titles).map(([id,title])=>'<option value="'+id+'"'+(id===person.role?' selected':'')+'>'+
     esc(title)+'</option>').join('')+'</select></label>'+
    '<button type="submit">Guardar função</button></form>'+
+   '<form class="shop-form" data-shop-form="staff_branches_change">'+
+   '<input type="hidden" name="user_id" value="'+esc(person.id)+'">'+
+   renderStaffBranchChoices(branches,person.branchIds??null)+
+   '<button type="submit">Guardar filiais</button></form>'+
    '<div class="credit-debt-actions">'+
    (person.active?'<button type="button" data-staff-suspend="'+esc(person.id)+'">Suspender conta</button>':
     '<button type="button" data-staff-reactivate="'+esc(person.id)+'">Reactivar conta</button>')+

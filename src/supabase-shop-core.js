@@ -29,6 +29,7 @@ export function normalizeMerchantSnapshot(raw){
   allowFractional:p.allow_fractional===undefined?undefined:p.allow_fractional===true,requiresPrescription:p.requires_prescription===true
  })).filter(p=>p.id&&p.name&&Number.isSafeInteger(p.priceCents)&&p.priceCents>0&&Number.isFinite(p.stock));
  return {businessId:raw.business_id,branchId:raw.branch_id,role:raw.role,products,
+  branchScopeLimited:raw.branch_scope_limited===true,
   branches:raw.branches.map(b=>({id:b.id,name:String(b.name||'')})),
   sessions:raw.cash_sessions.map(s=>({id:s.id,operatorId:s.operator_id,openedAt:s.opened_at,openingCash:Number(s.opening_cash_cents||0)})),
   sales:raw.recent_sales.map(s=>({id:s.id,amount:Number(s.total_cents),sellerId:s.seller_id,method:s.method,date:s.created_at})),

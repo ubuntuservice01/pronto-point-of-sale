@@ -370,11 +370,12 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(!allowed.includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('admin_invalid_action');
   return call('/rest/v1/rpc/pronto_admin_mutation',{method:'POST',payload:{p_action:action,p_data:data}});
  }
- async function provisionAccount({businessId,email,name,role,scope}){
+ async function provisionAccount({businessId,email,name,role,scope,branchIds=null}){
   if(sessionLocked)throw Error('pin_screen_locked');
   if(!session)throw Error('supabase_unauthorized');
   if(!uuid(businessId)||!validEmail(email)||typeof name!=='string'||name.trim().length<2||name.trim().length>120||
    !['owner','manager','cashier','stock','finance'].includes(role)||
+   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>40||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length))||
    !['admin','owner'].includes(scope)||(scope==='owner'&&role==='owner'))throw Error('account_invalid');
   await ensureFresh();
   const response=await fetchImpl(apiURL.origin+'/functions/v1/pronto-credentials',{
@@ -382,7 +383,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
     Accept:'application/json','Content-Type':'application/json'},
    cache:'no-store',credentials:'omit',redirect:'error',
    body:JSON.stringify({business_id:businessId,email:email.trim().toLowerCase(),
-    display_name:name.trim(),role,scope})
+    display_name:name.trim(),role,scope,...(branchIds===null?{}:{branch_ids:branchIds})})
   });
   let result;try{result=await response.json();}catch{throw Error('account_unavailable');}
   if(!response.ok){
@@ -394,13 +395,15 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(result?.ok!==true||result.email!==email.trim().toLowerCase()||
    typeof result.temporary_password!=='string'||result.temporary_password.length<16||
    typeof result.account_code!=='string'||!uuid(result.user_id))throw Error('account_response_invalid');
+  if(branchIds!==null&&(!Array.isArray(result.branch_ids)||result.branch_ids.length!==branchIds.length||
+   !branchIds.every(id=>result.branch_ids.includes(id))))throw Error('provision_partial_contact_support');
   return result;
  }
  async function provisionMember({email,display_name,role,business_id}){
   return provisionAccount({businessId:business_id,email,name:display_name,role,scope:'admin'});
  }
- async function provisionShopStaff({businessId,email,name,role}){
-  return provisionAccount({businessId,email,name,role,scope:'owner'});
+ async function provisionShopStaff({businessId,email,name,role,branchIds=null}){
+  return provisionAccount({businessId,email,name,role,scope:'owner',branchIds});
  }
 
  async function documentSettings(businessId){
@@ -717,6 +720,18 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   });
   return normalizeStaffSnapshot(result);
  }
+ async function ownerSetStaffBranches(businessId,userId,branchIds){
+  if(!uuid(businessId)||!uuid(userId)||
+   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>40||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))
+   throw Error('invalid_staff_branches');
+  const result=await call('/rest/v1/rpc/pronto_owner_set_staff_branches',{
+   method:'POST',payload:{p_business:businessId,p_user:userId,p_branches:branchIds}
+  });
+  if(result?.user_id!==userId||(branchIds===null?result.branch_ids!==null:
+   !Array.isArray(result.branch_ids)||result.branch_ids.length!==branchIds.length||
+   !branchIds.every(id=>result.branch_ids.includes(id))))throw Error('staff_branches_response_invalid');
+  return result;
+ }
  async function ownerStaffAction(action,data){
   if(!['role_change','suspend','reactivate'].includes(action)||
    !data||typeof data!=='object'||Array.isArray(data))throw Error('staff_action_invalid');
@@ -876,5 +891,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,importProductsCSV,manageBranch,transferSnapshot,transferAction,ownerStaffSnapshot,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,importProductsCSV,manageBranch,transferSnapshot,transferAction,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }
