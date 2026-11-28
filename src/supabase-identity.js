@@ -739,6 +739,24 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    method:'POST',payload:{p_action:action,p_data:data}
   });
  }
+ async function restaurantSnapshot(businessId,branchId){
+  if(!uuid(businessId)||!uuid(branchId))throw Error('restaurant_scope');
+  const result=await call('/rest/v1/rpc/pronto_restaurant_snapshot',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId}
+  });
+  if(!Array.isArray(result?.tables)||!Array.isArray(result.tabs))throw Error('restaurant_invalid_response');
+  return result;
+ }
+ async function restaurantAction(action,data){
+  if(!['table_create','tab_open','item_add','kitchen_update','tab_cancel','tab_pay'].includes(action)||
+   !uuid(data?.business_id)||!uuid(data.branch_id))throw Error('restaurant_scope');
+  const result=await call('/rest/v1/rpc/pronto_restaurant_action',{
+   method:'POST',payload:{p_action:action,p_data:data}
+  });
+  if(action==='tab_pay'?(!uuid(result?.sale_id)||!Number.isSafeInteger(result.total_cents)||
+   !Number.isSafeInteger(result.change_cents)):!uuid(result?.id))throw Error('restaurant_invalid_response');
+  return result;
+ }
  async function stockUsageSnapshot(businessId,branchId){
   if(!uuid(businessId)||!uuid(branchId))throw Error('stock_usage_scope');
   const result=await call('/rest/v1/rpc/pronto_stock_usage_snapshot',{
@@ -950,5 +968,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }
