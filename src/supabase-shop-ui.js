@@ -245,7 +245,9 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     '<button type="button" data-shop-go-checkout class="shop-cashier-charge"'+(cart.length?'':' disabled')+'>Cobrar · '+MONEY(cashierSubtotal)+'</button>'+
     '</div></div>':'';
   // No duplicated checkout, held-cart or payment controls above the catalog.
-  body=shortcuts+
+  const lowStockNotice=products.some(p=>p.minStock>0&&p.stock<p.minStock)?
+   '<section class="shop-box"><button type="button" data-shop-view="restock">Ver produtos abaixo do mínimo</button></section>':'';
+  body=shortcuts+lowStockNotice+
    '<div class="shop-sales-grid"><section class="shop-box"><h3>Produtos</h3><div class="shop-search"><label for="shop-search">Pesquisar por nome ou código</label>'+
    '<div class="shop-search-control"><input id="shop-search" type="search" value="'+esc(query)+'" autocomplete="off" placeholder="Nome, código ou referência">'+
    (cashierMode?'':'<button class="shop-scan-launch" data-shop-scan type="button" title="Ler QR code ou código de barras" aria-label="Abrir câmara para ler QR code ou código de barras">'+
