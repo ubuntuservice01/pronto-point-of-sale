@@ -952,6 +952,18 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    control.click();return;
   }
   if(el.hasAttribute('data-shop-view')){if(!authorizedView(el.dataset.shopView))return;closeScanner?.();view=el.dataset.shopView;menuOpen=false;notificationsOpen=false;notice='';render();if(view==='reports')void loadReports();if(view==='audit'){audit=null;void loadAudit();}if(view==='shift_handover'){shiftHandover=null;render();void safeLoad();}if(view==='restock'){restock=null;render();void safeLoad();}if(view==='pharmacy'||view==='trace')void safeLoad();if(view==='stock_check')void loadStockConference();return;}
+  if(el.hasAttribute('data-restock-pick')){
+   if(view!=='restock'||busy||!authorizedView('restock'))return;
+   const product=restock?.low_stock?.find(item=>item.id===el.dataset.restockPick);
+   if(!product||product.request_status)return;
+   const form=root.querySelector('[data-shop-form="restock_request"]');
+   if(!form)return;
+   form.elements.namedItem('product_id').value=product.id;
+   const quantity=form.elements.namedItem('quantity');
+   quantity.value='';
+   quantity.focus();
+   return;
+  }
   if(el.hasAttribute('data-shop-pharmacy-refresh')){if(view==='pharmacy')void safeLoad();return;}
   if(el.hasAttribute('data-pharmacy-trace-csv')){
    if(!authorizedView('trace')||!pharmacyTrace)return;
@@ -1263,7 +1275,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const command=action.slice('restock_'.length);
    let payload;
    if(command==='request'){
-    const product=data.products.find(item=>item.id===fields.get('product_id'));
+    const productId=fields.get('product_id');
+    const product=data.products.find(item=>item.id===productId)||restock.low_stock?.find(item=>item.id===productId);
     const source=restock.sources.find(item=>item.id===fields.get('source_branch_id'));
     const quantity=String(fields.get('quantity')||'').trim().replace(',','.');
     if(!product||!source)return showMessage('Seleccione a origem e o produto.',true);

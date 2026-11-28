@@ -744,7 +744,8 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   const result=await call('/rest/v1/rpc/pronto_restock_snapshot',{
    method:'POST',payload:{p_business:businessId,p_branch:branchId}
   });
-  if(!Array.isArray(result?.sources)||!Array.isArray(result.requests))throw Error('restock_snapshot_invalid');
+  if(!Array.isArray(result?.sources)||!Array.isArray(result.requests)||
+   (result.low_stock!==undefined&&!Array.isArray(result.low_stock)))throw Error('restock_snapshot_invalid');
   return result;
  }
  async function restockAction(action,data){
