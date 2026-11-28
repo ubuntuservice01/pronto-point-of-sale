@@ -1,0 +1,131 @@
+.pronto-support {
+  --support-gap: 14px;
+  position: fixed;
+  z-index: 96;
+  left: max(var(--support-gap), env(safe-area-inset-left));
+  bottom: calc(var(--support-gap) + env(safe-area-inset-bottom));
+  color: #16372e;
+}
+
+body:has(.shop-layout) .pronto-support {
+  bottom: calc(58px + env(safe-area-inset-bottom));
+}
+
+.pronto-support > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  min-height: 46px;
+  padding: 0 15px;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid #00634e;
+  border-radius: 999px;
+  background: #086c55;
+  color: #fff;
+  box-shadow: 0 4px 16px #143f3633;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pronto-support > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pronto-support > summary:hover {
+  background: #075c49;
+}
+
+.pronto-support :is(summary, a):focus-visible {
+  outline: 3px solid #078466;
+  outline-offset: 3px;
+}
+
+.pronto-support-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.pronto-support-icon::after {
+  position: absolute;
+  right: 3px;
+  bottom: -3px;
+  width: 4px;
+  height: 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  background: #086c55;
+  transform: skewY(-36deg);
+  content: "";
+}
+
+.pronto-support > summary:hover .pronto-support-icon::after {
+  background: #075c49;
+}
+
+.pronto-support-panel {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(270px, calc(100vw - 2 * var(--support-gap) - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 16px;
+  overflow: auto;
+  border: 1px solid #d3e6dd;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 10px 30px #173f3430;
+}
+
+.pronto-support-panel h2,
+.pronto-support-panel p {
+  margin: 0;
+}
+
+.pronto-support-panel h2 {
+  font-size: 16px;
+}
+
+.pronto-support-panel p {
+  color: #426257;
+  font-size: 13px;
+}
+
+.pronto-support-panel a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #ebf7f1;
+  color: #065846;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.pronto-support-panel a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 830px) {
+  body:has(.shop-layout) .pronto-support {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+}
+
+@media print {
+  .pronto-support {
+    display: none;
+  }
+}

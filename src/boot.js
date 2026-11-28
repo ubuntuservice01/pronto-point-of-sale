@@ -1,5 +1,17 @@
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {selectProntoEntry} from './entry-mode.js';
+const support=document.querySelector('#pronto-support');
+if(support){
+ document.addEventListener('click',event=>{
+  if(support.open&&!support.contains(event.target))support.open=false;
+ });
+ support.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||!support.open)return;
+  support.open=false;
+  support.querySelector('summary').focus();
+ });
+}
+
 // Public hosting opens the real Supabase sign-in, never the fictitious demo.
 const entry=selectProntoEntry({
  hostname:location.hostname,search:location.search,
