@@ -1,3 +1,7 @@
+import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
+import {renderStockUsage} from './stock-usage-ui.js';
+import {renderRestockRequests} from './restock-requests-ui.js';
+import {renderCounterShiftSummary} from './counter-shift-summary-ui.js';
 import {renderShiftHandover} from './shift-handover-ui.js';
 import {renderCashManagement,ownOpenSession} from './supabase-cash-ui.js';
 import {esc,MONEY,UNIT_OPTIONS,PAYMENT_METHODS,cartTotal,toCents,allowsFractionalSale,saleQuantityLabel} from './supabase-shop-core.js';
@@ -191,18 +195,18 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao'}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao'}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
- const nav=[['sell','Vender'],['products','Produtos e stock'],['cash','Caixa'],['history','Vendas recentes'],['customers','Clientes'],['debts','Gestão de dívidas'],['suppliers','Fornecedores'],['purchases','Compras'],['expenses','Despesas'],['held','Vendas em espera'],['returns','Devoluções'],['pharmacy','Receitas médicas'],['trace','Rastreabilidade'],['inventory','Inventário'],['stock_check','Conferência física'],['alerts','Alertas'],['shopping_list','Lista de compras'],['reports','Relatórios'],['team','Colaboradores'],['settings','Definições'],['audit','Auditoria'],['branches','Filiais'],['transfers','Transferências']].filter(([key])=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],team:['owner'],settings:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance']})[key].includes(grant.role));
+ const nav=[['sell','Vender'],['products','Produtos e stock'],['cash','Caixa'],['history','Vendas recentes'],['customers','Clientes'],['debts','Gestão de dívidas'],['suppliers','Fornecedores'],['purchases','Compras'],['expenses','Despesas'],['held','Vendas em espera'],['returns','Devoluções'],['pharmacy','Receitas médicas'],['trace','Rastreabilidade'],['inventory','Inventário'],['stock_check','Conferência física'],['alerts','Alertas'],['shopping_list','Lista de compras'],['reports','Relatórios'],['team','Colaboradores'],['settings','Definições'],['audit','Auditoria'],['branches','Filiais'],['transfers','Transferências'],['restock','Reposição de stock'],['stock_usage','Perdas e ofertas'],['restaurant','Mesas e comandas'],['kitchen','Cozinha'],['counter','Pedidos do balcão']].filter(([key])=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],team:['owner'],settings:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier'],restaurant:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],kitchen:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],counter:grant.businessType==='pharmacy'?[]:['owner','manager','cashier']})[key].includes(grant.role));
  const canViewAlerts=nav.some(([key])=>key==='alerts');
  const notificationData=canViewAlerts?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays):{total:0,items:[]};
  const notificationCount=notificationData.total;
  const badgeText=count=>count>99?'99+':String(count);
  const alertLabel='Alertas'+(notificationCount?' ('+notificationCount+')':'');
  const badge=()=>'<span class="shop-alert-count" data-shop-alert-count aria-label="'+notificationCount+' alerta(s)"'+(notificationCount?'':' hidden')+'>'+badgeText(notificationCount)+'</span>';
- const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='trace'||key==='stock_check'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge():key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
+ const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge():key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
  const quickKeys=['sell','products','cash','reports','inventory','history','alerts','customers','team','purchases'];
  // Five mobile slots: two secondary actions, central primary sale, one secondary action, More.
  // Roles without sale permission keep four authorised shortcuts; no forbidden action is introduced.
@@ -244,7 +248,9 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     '<button type="button" data-shop-go-checkout class="shop-cashier-charge"'+(cart.length?'':' disabled')+'>Cobrar · '+MONEY(cashierSubtotal)+'</button>'+
     '</div></div>':'';
   // No duplicated checkout, held-cart or payment controls above the catalog.
-  body=shortcuts+
+  const lowStockNotice=products.some(p=>p.minStock>0&&p.stock<p.minStock)?
+   '<section class="shop-box"><button type="button" data-shop-view="restock">Ver produtos abaixo do mínimo</button></section>':'';
+  body=shortcuts+lowStockNotice+
    '<div class="shop-sales-grid"><section class="shop-box"><h3>Produtos</h3><div class="shop-search"><label for="shop-search">Pesquisar por nome ou código</label>'+
    '<div class="shop-search-control"><input id="shop-search" type="search" value="'+esc(query)+'" autocomplete="off" placeholder="Nome, código ou referência">'+
    (cashierMode?'':'<button class="shop-scan-launch" data-shop-scan type="button" title="Ler QR code ou código de barras" aria-label="Abrir câmara para ler QR code ou código de barras">'+
@@ -286,12 +292,24 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  }else if(['inventory','alerts','shopping_list'].includes(view)){
   body=renderInventoryView({view,inventory,role:grant.role,selectedProductId,alertDays,query:inventoryQuery,businessType:grant.businessType});
  }else if(view==='reports'){
-  body=renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
+  body=(grant.role==='owner'?'<section class="shop-box"><button type="button" data-shop-view="counter_summary">Resumo dos balcões e turnos</button></section>':'')+
+   renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
    allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)});
+ }else if(view==='counter_summary'&&grant.role==='owner'){
+  body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
   body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline});
  }else if(view==='branding'&&grant.role==='owner'){
   body=renderDocumentBrandingSettings({branding,logoUrl,businessName:grant.name});
+ }else if(view==='counter'){
+  body=renderCounterQueue({snapshot:restaurant,role:grant.role});
+ }else if(['restaurant','kitchen'].includes(view)){
+  body=renderRestaurantTabs({snapshot:restaurant,products,role:grant.role,session,
+   openingRequired:cashState?.policy.openingRequired!==false,view});
+ }else if(view==='stock_usage'){
+  body=renderStockUsage({snapshot:stockUsage,products,session,shiftId:stockUsageShift,businessType:grant.businessType});
+ }else if(view==='restock'){
+  body=renderRestockRequests({snapshot:restock,products,role:grant.role});
  }else if(view==='transfers'){
   body=renderTransfersView({snapshot:transfers,branches,branchId,products,
    role:grant.role,lineCount:transferLineCount,pendingTransfer});
@@ -308,6 +326,18 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     '<input type="hidden" name="branch_id" value="'+esc(b.id)+'">'+
     field('name','Novo nome',b.name,'required minlength="2" maxlength="120"')+
     '<button type="submit">Renomear</button></form>'+
+    '<form data-shop-form="branch_configure_location" class="shop-form">'+
+    '<input type="hidden" name="branch_id" value="'+esc(b.id)+'">'+
+    '<label>Tipo de local<select name="location_type">'+
+    [['','Sem classificação'],['warehouse','Armazém'],['counter','Balcão']].map(([value,label])=>
+     '<option value="'+value+'"'+((b.location_type||'')===value?' selected':'')+'>'+label+'</option>').join('')+
+    '</select></label>'+
+    '<label data-branch-warehouse'+(b.location_type==='counter'?'':' hidden')+'>Armazém principal<select name="primary_warehouse_id"'+
+    (b.location_type==='counter'?'':' disabled')+'><option value="">Sem armazém definido</option>'+
+    items.filter(location=>location.active&&location.location_type==='warehouse'&&location.id!==b.id).map(location=>
+     '<option value="'+esc(location.id)+'"'+(location.id===b.primary_warehouse_id?' selected':'')+'>'+esc(location.name)+'</option>').join('')+
+    '</select></label>'+
+    '<button type="submit">Guardar tipo e armazém</button></form>'+
     '<button type="button" data-branch-toggle="'+esc(b.id)+'" data-branch-active="'+b.active+'">'+
     (b.active?'Desactivar':'Reactivar')+'</button></div>').join('')+'</div>',
    'Só o proprietário altera filiais. Não é possível desactivar a última filial, uma filial com caixa aberto, stock ou vendas em espera.');
@@ -360,12 +390,13 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    field('email','Email do colaborador','','type="email" required maxlength="254"')+
    '<label>Função<select name="role" required>'+
    '<option value="cashier">Caixa / Vendedor</option><option value="manager">Gerente</option>'+
-   '<option value="stock">Stock</option><option value="finance">Financeiro</option></select></label>'+
+   '<option value="stock">Stock</option><option value="finance">Financeiro</option>'+
+   (grant.businessType==='pharmacy'?'':'<option value="kitchen">Cozinha</option><option value="comanda">Comanda</option>')+'</select></label>'+
    renderStaffBranchChoices(branches,[])+
    '<button type="submit" class="shop-submit">Criar conta e mostrar senha</button></form>'+
    '<p class="shop-help">Após criar a conta, copie o email e a palavra-passe inicial e envie-os por mensagem privada. No primeiro acesso, o colaborador altera a palavra-passe provisória e depois cria o seu PIN de cinco dígitos. Não é enviado email.</p>',
    'Apenas o proprietário pode criar acessos de funcionários; só o administrador geral pode registar novos proprietários.')+
-   renderStaffManagement(staffManagement,branches)+renderSuspendedCash(staffCash);
+   renderStaffManagement(staffManagement,branches,grant.businessType!=='pharmacy')+renderSuspendedCash(staffCash);
  }else{
   body=section('Vendas registadas nesta filial',
    '<div class="shop-history">'+(data?.sales.length?data.sales.map(s=>

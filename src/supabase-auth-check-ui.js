@@ -1,7 +1,9 @@
+import {mountComandaDashboard} from './comanda-dashboard.js';
 import {prontoSupabaseConfig} from './pronto-supabase-config.js';
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {createProntoIdentity,normalizeMozambiquePhone} from './supabase-identity.js';
 import {mountUbuntuAdminDashboard} from './supabase-admin-dashboard.js';
+import {mountKitchenDashboard} from './kitchen-dashboard.js';
 import {mountSupabaseMerchantPilot} from './supabase-shop-dashboard.js';
 import {mountProntoPinGate} from './supabase-pin-lock.js';
 import {extractRecoveryFromHash,mountPasswordRecovery} from './supabase-recovery-ui.js';
@@ -246,6 +248,34 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    }
   });
  };
+ const openCommercial=async(account,onLogout)=>{
+  const workspaces={kitchen:mountKitchenDashboard,comanda:mountComandaDashboard};
+  const mountFor=grant=>workspaces[grant.role]||mountSupabaseMerchantPilot;
+  const mounts=new Set(account.grants.map(mountFor));
+  if(mounts.size===1)return mountFor(account.grants[0])({root,client,account,onLogout});
+  // One identity can have a kitchen role in one company and a different
+  // role in another. Mount only the workspace for the selected membership.
+  root.innerHTML='<div class="shop-box"><label>Empresa<select data-commercial-company>'+
+   account.grants.map(grant=>'<option value="'+escape(grant.id)+'">'+escape(grant.name)+
+    (grant.role==='kitchen'?' · Cozinha':grant.role==='comanda'?' · Comanda':'')+'</option>').join('')+'</select></label></div>'+
+   '<div data-commercial-workspace></div>';
+  const select=root.querySelector('[data-commercial-company]');
+  const workspace=root.querySelector('[data-commercial-workspace]');
+  let cleanup;
+  const switchWorkspace=async()=>{
+   const grant=account.grants.find(candidate=>candidate.id===select.value);
+   if(!grant)return;
+   cleanup?.();
+   select.disabled=true;
+   const leave=()=>{cleanup?.();onLogout();};
+   const parameters={root:workspace,client,account:{...account,grants:[grant]},onLogout:leave};
+   try{
+    cleanup=await mountFor(grant)(parameters);
+   }finally{select.disabled=false;}
+  };
+  select.onchange=()=>void switchWorkspace();
+  await switchWorkspace();
+ };
  const ready=async(account,restored=false)=>{
   const admin=account.ubuntuAdmin===true;
   const staffAccess=!admin&&!account.grants.length?await client.myAccessStatus():null;
@@ -258,11 +288,11 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
     root,client,account,onLogout:form,allowReloadResume:restored,
     open:()=>admin?
      mountUbuntuAdminDashboard({root,client,account,onLogout:leave}):
-     mountSupabaseMerchantPilot({root,client,account,onLogout:leave})
+     openCommercial(account,leave)
    });
    return;
   }
-  if(!admin&&!account.grants.length&&staffAccess?.reason!=='blocked'&&staffAccess?.reason!=='outside_schedule'&&staffAccess?.reason!=='suspended'){
+  if(!admin&&!account.grants.length&&staffAccess?.reason!=='blocked'&&staffAccess?.reason!=='outside_schedule'&&staffAccess?.reason!=='suspended'&&staffAccess?.reason!=='business_unavailable'){
    shell('<h2>Conta confirmada</h2><p>A sua conta existe, mas o negócio ainda não foi activado. Conclua apenas a activação para começar os 10 dias gratuitos.</p>'+
     '<button type="button" class="primary full" id="pronto-complete-registration">Activar o meu negócio</button>'+
     '<button type="button" class="secondary full" id="pronto-self-logout">Terminar sessão</button>');
