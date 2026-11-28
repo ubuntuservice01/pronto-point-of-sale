@@ -1,3 +1,4 @@
+import {stockUsageCategories} from './stock-usage-ui.js';
 import {readShiftCounts} from './shift-handover-ui.js';
 import {normalizeCashControl,ownOpenSession,cashSessionsCSV} from './supabase-cash-ui.js';
 import {showConfirmModal,showSuccessModal,showInfoModal} from './ui/pronto-modal.js';
@@ -50,6 +51,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const valueModeProducts=new Set();
  let trialStatus=null,trialStatusBusinessId='';
  let restock=null,pendingRestock=null;
+ let stockUsage=null,pendingStockUsage=null,stockUsageShift='';
  let productPhotoPreviewURL=null;
  const clearProductPhotoPreview=()=>{
   if(productPhotoPreviewURL){URL.revokeObjectURL(productPhotoPreviewURL);productPhotoPreviewURL=null;}
@@ -114,7 +116,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   finally{pinMetricBusy=false;}
  };
 
- const authorizedView=target=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],shift_handover:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],branding:['owner'],settings:['owner'],team:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier']})[target]?.includes(grant.role)===true;
+ const authorizedView=target=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],shift_handover:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],branding:['owner'],settings:['owner'],team:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier']})[target]?.includes(grant.role)===true;
  const disconnected=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
  const leave=async()=>{
   closeScanner?.();clearPinKPIs(account.userId);
@@ -167,12 +169,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(!data||accessBlocked)return;
   clearProductPhotoPreview();
   root.innerHTML=renderShopScreen({trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
-   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,transferLineCount,pendingTransfer,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection});
+   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,transferLineCount,pendingTransfer,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection});
   hydrateProductPhotos();
  };
  const refresh=async(selectFirst=false)=>{
   if(selectFirst){
-   restock=null;pendingRestock=null;
+   restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';
    notificationsOpen=false;
    trialStatus=null;trialStatusBusinessId=grant.id;
    try{trialStatus=grant.role==='owner'?await client.myTrialStatus(grant.id):null;}catch{trialStatus=null;}
@@ -184,6 +186,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   data=await client.merchantSnapshot(grant.id,branchId,grant.businessType);
   if(view==='shift_handover')shiftHandover=await client.shiftHandoverSnapshot(grant.id,branchId);
   if(view==='restock')restock=await client.restockSnapshot(grant.id,branchId);
+  if(view==='stock_usage'){
+   stockUsage=await client.stockUsageSnapshot(grant.id,branchId);
+   if(!stockUsage.items.some(item=>item.session_id===stockUsageShift))stockUsageShift='';
+  }
   // Independent snapshots run in parallel so a slow secondary screen does not
   // force 10+ sequential network round-trips on a mobile connection.
   const loadBranding=async()=>{
@@ -251,7 +257,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    not_associated:'A sua conta já não está associada a esta loja.'
   }[reason]||'Não é possível confirmar o acesso. Aguarde a ligação à internet.';
   clearPinKPIs(account.userId);
-  accessBlocked=true;notificationsOpen=false;data=null;shiftHandover=null;restock=null;pendingRestock=null;cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
+  accessBlocked=true;notificationsOpen=false;data=null;shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
   root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
    '<h2>Acesso ao Pronto POS encerrado</h2><p role="alert">'+esc(message)+'</p>'+
    '<p class="form-hint">A verificação é automática. Nenhum dado comercial fica disponível enquanto o acesso estiver bloqueado.</p>'+
@@ -951,7 +957,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!control)return showMessage('O controlo de PIN está indisponível nesta sessão.',true);
    control.click();return;
   }
-  if(el.hasAttribute('data-shop-view')){if(!authorizedView(el.dataset.shopView))return;closeScanner?.();view=el.dataset.shopView;menuOpen=false;notificationsOpen=false;notice='';render();if(view==='reports')void loadReports();if(view==='audit'){audit=null;void loadAudit();}if(view==='shift_handover'){shiftHandover=null;render();void safeLoad();}if(view==='restock'){restock=null;render();void safeLoad();}if(view==='pharmacy'||view==='trace')void safeLoad();if(view==='stock_check')void loadStockConference();return;}
+  if(el.hasAttribute('data-shop-view')){if(!authorizedView(el.dataset.shopView))return;closeScanner?.();view=el.dataset.shopView;menuOpen=false;notificationsOpen=false;notice='';render();if(view==='reports')void loadReports();if(view==='audit'){audit=null;void loadAudit();}if(view==='shift_handover'){shiftHandover=null;render();void safeLoad();}if(view==='restock'){restock=null;render();void safeLoad();}if(view==='stock_usage'){stockUsage=null;render();void safeLoad();}if(view==='pharmacy'||view==='trace')void safeLoad();if(view==='stock_check')void loadStockConference();return;}
   if(el.hasAttribute('data-restock-pick')){
    if(view!=='restock'||busy||!authorizedView('restock'))return;
    const product=restock?.low_stock?.find(item=>item.id===el.dataset.restockPick);
@@ -1066,8 +1072,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(busy){el.value=branchId;return;}
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
    if(!branches.some(b=>b.id===el.value))return;
-   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;shiftHandover=null;restock=null;cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
+  if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}
   if(el.id==='shop-sale-customer'){if(lockPending())return;selectedCustomerId=el.value;updatePanel();return;}
   if(el.id==='shop-credit-due'){creditDue=el.value;return;}
@@ -1267,6 +1274,46 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     await refresh();showMessage('Receita validada e registada. O vendedor pode concluir a venda com a mesma referência.');}
    catch(error){showMessage('Não foi possível autorizar a receita. Verifique a sua habilitação, a validade do pedido e a ligação. ('+error.message+')',true);}
    finally{finishBusy();}return;
+  }
+  if(['stock_usage_report','stock_usage_approve','stock_usage_reject'].includes(action)){
+   if(view!=='stock_usage'||!authorizedView('stock_usage')||!stockUsage)return;
+   if(disconnected())return showMessage('Ligue-se à Internet para tratar as ocorrências.',true);
+   const fields=new FormData(form);
+   const command=action.slice('stock_usage_'.length);
+   const note=String(fields.get('note')||'').trim();
+   let payload;
+   if(command==='report'){
+    const shift=session();
+    const product=data.products.find(item=>item.id===fields.get('product_id'));
+    const category=String(fields.get('category')||'');
+    const quantity=String(fields.get('quantity')||'').trim().replace(',','.');
+    if(!shift||!product||!Object.hasOwn(stockUsageCategories,category)||note.length<3||note.length>180)
+     return showMessage('Confirme o turno, o produto, o tipo e o motivo.',true);
+    try{toQuantity(quantity,product.unit);}
+    catch{return showMessage('Indique uma quantidade válida para este produto.',true);}
+    const scope=cashData({session_id:shift.id,product_id:product.id,category,quantity,note});
+    const key=JSON.stringify(scope);
+    if(pendingStockUsage?.key!==key)pendingStockUsage={key,id:crypto.randomUUID()};
+    payload={...scope,incident_id:pendingStockUsage.id};
+   }else{
+    const incident=stockUsage.items.find(i=>i.id===fields.get('incident_id'));
+    if(!incident?.can_review||incident.status!=='pending')return;
+    if(command==='approve'&&!await confirmShop('Dar baixa de '+incident.quantity+' '+incident.unit+' de '+incident.product_name+'?'))return;
+    payload=cashData({incident_id:incident.id,...(command==='reject'?{note}:{})});
+   }
+   busy=true;
+   try{
+    const result=await client.stockUsageAction(command,payload);
+    if(command==='report'){pendingStockUsage=null;form.reset();}
+    try{await refresh();}catch{return showMessage('Operação confirmada. Actualize para ver o registo.',true);}
+    showMessage({pending:'Ocorrência enviada para aprovação.',approved:'Ocorrência aprovada e baixa de stock registada.',rejected:'Ocorrência recusada.'}[result.status]);
+   }catch(error){
+    const messages={stock_usage_insufficient_stock:'Stock disponível insuficiente. A ocorrência continua pendente.',
+     stock_usage_open_shift_required:'Abra o seu caixa antes de registar a ocorrência.',
+     stock_usage_already_reviewed:'A ocorrência já foi revista. Actualize a lista.'};
+    showMessage(messages[error.detail]||'A operação não foi confirmada. Verifique a ocorrência antes de repetir.',true);
+   }finally{finishBusy();}
+   return;
   }
   if(['restock_request','restock_dispatch','restock_reject'].includes(action)){
    if(!authorizedView('restock')||view!=='restock'||!restock)return;
