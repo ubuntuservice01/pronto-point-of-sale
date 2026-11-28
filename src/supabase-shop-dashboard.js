@@ -747,7 +747,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     await client.manageBranch(mode,{business_id:grant.id,branch_id:el.dataset.branchToggle});
     branches=await client.merchantBranches(grant.id);
     await refresh();showMessage('Estado da filial actualizado.');
-   }catch(e){showMessage('Operação não realizada: '+e.message,true);}
+   }catch(e){showMessage(e.detail==='warehouse_has_counters'?
+    'Este armazém abastece balcões. Altere primeiro o armazém principal desses balcões.':
+    'Operação não realizada: '+e.message,true);}
    finally{finishBusy();}})();return;
   }
   if(el.hasAttribute('data-audit-prev')||el.hasAttribute('data-audit-next')){
@@ -992,6 +994,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
  },{signal});
  root.addEventListener('change',event=>{
+   if(event.target?.name==='location_type'){
+    const control=event.target.form?.querySelector('[data-branch-warehouse]');
+    if(control){
+     const warehouse=control.querySelector('select');
+     warehouse.disabled=control.hidden=event.target.value!=='counter';
+    }
+    return;
+   }
    if(event.target?.name==='staff_branch_id'&&event.target.checked){
     event.target.form.querySelector('[name="branch_scope"][value="selected"]').checked=true;
     return;
@@ -1277,7 +1287,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     try{await refresh();}catch{return showMessage('Operação confirmada. Actualize a lista para ver o pedido.',true);}
     showMessage({request:'Pedido enviado ao armazém.',dispatch:'Pedido aprovado e stock expedido. Aguarda recepção.',reject:'Pedido recusado.'}[command]);
    }catch(error){
-    const messages={restock_product_unavailable:'Confirme se o mesmo produto está activo no armazém com o mesmo código, nome, unidade e categoria.',
+    const messages={restock_primary_warehouse_required:'O armazém principal mudou. Actualize a lista e reveja o pedido.',
+     restock_product_unavailable:'Confirme se o mesmo produto está activo no armazém com o mesmo código, nome, unidade e categoria.',
      restock_rejection_reason:'Indique o motivo da recusa.',restock_destination_denied:'O seu perfil precisa de acesso ao balcão de destino.',
      transfer_insufficient_valid_stock:'O armazém não tem stock suficiente para expedir a quantidade pedida.',
      restock_closed:'Este pedido já foi tratado. Actualize a lista.'};
@@ -1380,6 +1391,24 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      (refreshed?'':' Actualização da lista indisponível; consulte o histórico antes de repetir.'),!refreshed);
    }catch(error){showMessage('Não foi possível confirmar o encerramento. Verifique o histórico antes de tentar novamente. ('+error.message+')',true);}
    finally{finishBusy();}
+   return;
+  }
+  if(action==='branch_configure_location'){
+   if(grant.role!=='owner'||disconnected()||pending)return showMessage('Não é possível alterar a filial neste momento.',true);
+   const fields=new FormData(form);
+   const type=String(fields.get('location_type')||'');
+   const warehouse=type==='counter'?String(fields.get('primary_warehouse_id')||''):'';
+   busy=true;
+   try{
+    await client.manageBranch('configure_location',{business_id:grant.id,
+     branch_id:String(fields.get('branch_id')||''),location_type:type,primary_warehouse_id:warehouse});
+    await refresh();
+    showMessage('Configuração da filial guardada.');
+   }catch(error){
+    const messages={warehouse_has_counters:'Este armazém abastece balcões. Altere primeiro o armazém principal desses balcões.',
+     warehouse_unavailable:'Seleccione um armazém activo desta empresa.'};
+    showMessage(messages[error.detail]||'Não foi possível guardar a configuração da filial.',true);
+   }finally{finishBusy();}
    return;
   }
   if(['branch_create','branch_rename'].includes(action)){

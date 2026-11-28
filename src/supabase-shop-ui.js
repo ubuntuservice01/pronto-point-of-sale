@@ -311,6 +311,18 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     '<input type="hidden" name="branch_id" value="'+esc(b.id)+'">'+
     field('name','Novo nome',b.name,'required minlength="2" maxlength="120"')+
     '<button type="submit">Renomear</button></form>'+
+    '<form data-shop-form="branch_configure_location" class="shop-form">'+
+    '<input type="hidden" name="branch_id" value="'+esc(b.id)+'">'+
+    '<label>Tipo de local<select name="location_type">'+
+    [['','Sem classificação'],['warehouse','Armazém'],['counter','Balcão']].map(([value,label])=>
+     '<option value="'+value+'"'+((b.location_type||'')===value?' selected':'')+'>'+label+'</option>').join('')+
+    '</select></label>'+
+    '<label data-branch-warehouse'+(b.location_type==='counter'?'':' hidden')+'>Armazém principal<select name="primary_warehouse_id"'+
+    (b.location_type==='counter'?'':' disabled')+'><option value="">Sem armazém definido</option>'+
+    items.filter(location=>location.active&&location.location_type==='warehouse'&&location.id!==b.id).map(location=>
+     '<option value="'+esc(location.id)+'"'+(location.id===b.primary_warehouse_id?' selected':'')+'>'+esc(location.name)+'</option>').join('')+
+    '</select></label>'+
+    '<button type="submit">Guardar tipo e armazém</button></form>'+
     '<button type="button" data-branch-toggle="'+esc(b.id)+'" data-branch-active="'+b.active+'">'+
     (b.active?'Desactivar':'Reactivar')+'</button></div>').join('')+'</div>',
    'Só o proprietário altera filiais. Não é possível desactivar a última filial, uma filial com caixa aberto, stock ou vendas em espera.');

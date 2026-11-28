@@ -14,11 +14,14 @@ export function renderRestockRequests({snapshot,products,role}){
   (role==='cashier'?'':'<button type="button" data-shop-view="transfers">Abrir transferências</button>')+'</section>';
  if(!snapshot)return header+'<section class="shop-box"><p class="shop-help">Actualize para consultar os pedidos deste balcão.</p></section>';
  const {sources,requests}=snapshot;
+ const primary=sources.find(source=>source.id===snapshot.primary_source_id);
  const option=(item,name)=>'<option value="'+esc(item.id)+'">'+esc(name)+'</option>';
  const requestForm=sources.length&&products.length?
   '<form data-shop-form="restock_request" class="shop-form">'+
-  '<label>Armazém ou filial de origem<select name="source_branch_id" required><option value="">Seleccione</option>'+
-  sources.map(b=>option(b,b.name)).join('')+'</select></label>'+
+  (primary?'<p class="shop-help">Armazém principal · <strong>'+esc(primary.name)+'</strong></p>'+
+   '<input type="hidden" name="source_branch_id" value="'+esc(primary.id)+'">':
+   '<label>Armazém ou filial de origem<select name="source_branch_id" required><option value="">Seleccione</option>'+
+   sources.map(b=>option(b,b.name)).join('')+'</select></label>')+
   '<label>Produto<select name="product_id" required><option value="">Seleccione</option>'+
   products.map(p=>option(p,p.name+' · '+p.code+' ('+p.stock+' '+p.unit+' no balcão)')).join('')+'</select></label>'+
   '<label>Quantidade<input name="quantity" inputmode="decimal" required autocomplete="off"></label>'+
