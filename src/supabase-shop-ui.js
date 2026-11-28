@@ -1,3 +1,5 @@
+import {EMPTY_SALE_CATALOG,saleCatalogProducts} from './sale-catalog-preferences.js';
+import {renderSaleCatalogFilters,renderSaleCatalogSettings} from './sale-catalog-ui.js';
 import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices} from './shop-navigation.js';
 import {BUSINESS_MODULES,BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
@@ -91,6 +93,7 @@ export const OWNER_SETTINGS_TABS=Object.freeze([
  ['documentos','Documentos','PDF e Excel'],
  ['modulos','Módulos do negócio','Menu da equipa'],
  ['navegacao','Ecrã inicial e atalhos','Preferências por perfil'],
+ ['catalogo','Catálogo de venda','Favoritos e categorias'],
  ['caixa','Caixa e pagamentos','Regras da filial'],
  ['equipa','Equipa e acessos','Utilizadores'],
  ['filiais','Filiais','Estabelecimentos'],
@@ -120,7 +123,7 @@ function renderShopNavigationSettings({businessType,enabledModules,navigationPre
   '</fieldset><p class="shop-help">Deixe os três atalhos vazios para usar os atalhos padrão. As opções ocultas em Módulos do negócio voltam a aparecer quando o módulo é mostrado.</p>'+
   '<button type="submit" class="shop-submit">Guardar preferências</button></form></section>';
 }
-export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier'}={}){
+export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier',catalogSettings}={}){
  const active=OWNER_SETTINGS_TABS.some(([key])=>key===selected)?selected:'personalizacao';
  const choose=(key,label)=>'<button type="button" data-shop-settings-section="'+key+'">'+esc(label)+' →</button>';
  const linked=(title,description,target,label)=>showBusinessMenuItem(target,enabledModules)?'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
@@ -149,6 +152,8 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
      (enabledModules===null||enabledModules.includes(module.id)?' checked':'')+'><span><strong>'+esc(module.label)+
      '</strong><small>'+esc(module.description)+'</small></span></label>').join('')+
     '</fieldset><button type="submit" class="shop-submit">Guardar módulos</button></form>')+'</section>';
+ }else if(active==='catalogo'){
+  body=renderSaleCatalogSettings({...catalogSettings,branchName});
  }else if(active==='navegacao'){
   body=renderShopNavigationSettings({businessType,enabledModules,navigationPreferences,navigationRole});
  }else if(active==='documentos'){
@@ -215,16 +220,16 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
 
 // Render only a small window of the matching catalog, not thousands of image
 // elements and buttons. Search still considers the complete product collection.
-export function renderShopProductResults(products=[],query='',{fast=false,cart=[]}={}){
- const search=String(query||'').trim().toLocaleLowerCase();
- const matching=products.filter(p=>(p.name+' '+p.code).toLocaleLowerCase().includes(search));
+export function renderShopProductResults(products=[],query='',{fast=false,cart=[],saleFilter='',catalogPreferences=EMPTY_SALE_CATALOG}={}){
+ const matching=saleCatalogProducts(products,query,saleFilter,catalogPreferences);
+ const favorites=new Set(catalogPreferences.favoriteProductIds);
  const visible=matching.slice(0,80);
  const cards=visible.map(p=>{
   const qty=cart.find(row=>row.productId===p.id)?.quantity||0;
   return '<article class="shop-product'+(fast?' shop-product-fast':'')+'">'+
    (p.photoPath?'<img class="shop-product-photo" data-shop-product-photo="'+esc(p.photoPath)+'" alt="Fotografia de '+esc(p.name)+'" loading="lazy">':
     (fast?'<span class="shop-cashier-product-placeholder" aria-hidden="true">▦</span>':''))+
-   '<div class="shop-product-details"><small>'+esc(p.code)+' · '+esc(p.category)+'</small><strong>'+esc(p.name)+'</strong>'+
+   '<div class="shop-product-details"><small>'+esc(p.code)+' · '+esc(p.category)+'</small><strong>'+esc(p.name)+(favorites.has(p.id)?' <span class="shop-product-favorite" aria-label="Favorito">★</span>':'')+'</strong>'+
    '<span>'+MONEY(p.priceCents)+' / '+esc(p.unit)+'</span><small class="'+(p.stock<=p.minStock?'shop-low':'')+'">Disponível: '+esc(p.stock)+'</small></div>'+
    (fast?'<div class="shop-fast-product-actions">'+
     (qty>0?'<button type="button" data-shop-fast-minus="'+esc(p.id)+'" aria-label="Retirar uma unidade de '+esc(p.name)+'">−</button>'+
@@ -237,7 +242,7 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter=''}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -283,7 +288,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     '<p class="shop-notification-empty">'+(canViewAlerts?'Não existem alertas de stock ou validade neste momento.':'Alertas de inventário disponíveis apenas para perfis autorizados.')+'</p>')+
    (canViewAlerts?'<button type="button" data-shop-notifications-all class="shop-notification-all">Ver todos os alertas'+(notificationCount>5?' ('+notificationCount+')':'')+'</button>':'')+
   '</div>':'';
- const prodCards=view==='sell'?renderShopProductResults(products,query,{fast:cashierMode,cart}):'';
+ const prodCards=view==='sell'?renderShopProductResults(products,query,{fast:cashierMode,cart,saleFilter,catalogPreferences}):'';
  const holdLabel=cart.length+' artigo'+(cart.length===1?'':'s');
  const holdEnabled=cart.length>0&&!pending;
  let body='';
@@ -308,7 +313,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    '<div class="shop-search-control"><input id="shop-search" type="search" value="'+esc(query)+'" autocomplete="off" placeholder="Nome, código ou referência">'+
    (cashierMode?'':'<button class="shop-scan-launch" data-shop-scan type="button" title="Ler QR code ou código de barras" aria-label="Abrir câmara para ler QR code ou código de barras">'+
    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M3 12h18M8 9h1v6H8zm4 0h1v6h-1zm3 0h2v6h-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
-   '<span>Ler código</span></button>')+'</div></div>'+
+   '<span>Ler código</span></button>')+'</div></div>'+renderSaleCatalogFilters(products,catalogPreferences,saleFilter)+
    '<div id="shop-product-results" class="shop-products">'+(prodCards||'<p class="shop-help">Não há produtos encontrados.</p>')+'</div></section>'+
    shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,allowNoSession:cashState?.policy.openingRequired===false})+'</div>'+
    (cashierMode?'':'<section class="shop-box shop-held-in-sales"><div class="shop-held-heading"><h3>Vendas em espera <span>'+heldSales.length+'</span></h3>'+
@@ -351,7 +356,8 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  }else if(view==='counter_summary'&&grant.role==='owner'){
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
-  body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline,enabledModules,navigationPreferences,navigationRole});
+  body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline,enabledModules,navigationPreferences,navigationRole,
+   catalogSettings:{products,preferences:catalogPreferences,draft:catalogDraft,query:favoriteSearch}});
  }else if(view==='branding'&&grant.role==='owner'){
   body=renderDocumentBrandingSettings({branding,logoUrl,businessName:grant.name});
  }else if(view==='counter'){
