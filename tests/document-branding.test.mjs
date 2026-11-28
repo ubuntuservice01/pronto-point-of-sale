@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeDocumentBranding,serializeDocumentBranding,renderDocumentBrandingSettings,brandedDocumentHTML} from '../src/supabase-document-branding.js';
+import {receiptMarkup} from '../src/ui/pronto-sale-success.js';
+import {sampleSaleReceipt} from '../src/sale-receipt-settings-ui.js';
 import {buildBrandedXLSX} from '../src/supabase-document-xlsx.js';
 import {reportDocumentData} from '../src/supabase-reports-ui.js';
 import {creditStatementHTML} from '../src/supabase-credit-ui.js';
 
-const branding={displayName:'Mercearia Palichi & Filhos',address:'Lichinga, Niassa',phone:'+258 84 000 0000',email:'loja@example.co.mz',primaryColor:'#c42880',secondaryColor:'#17354a',template:'classic',footerNote:'Obrigado pela preferência'};
+const branding={displayName:'Mercearia Palichi & Filhos',nuit:'012345678',address:'Lichinga, Niassa',phone:'+258 84 000 0000',email:'loja@example.co.mz',primaryColor:'#c42880',secondaryColor:'#17354a',template:'classic',footerNote:'Obrigado pela preferência'};
 
 test('normalizes the three template versions and rejects invalid emails',()=>{
  assert.equal(normalizeDocumentBranding({...branding,template:'bogus'}).template,'modern');
@@ -16,7 +18,7 @@ test('normalizes the three template versions and rejects invalid emails',()=>{
 
 test('owner form has every brand field and accessible preview action',()=>{
  const ui=renderDocumentBrandingSettings({branding});
- for(const field of ['display_name','address','phone','email','primary_color','secondary_color','footer_note','document_logo','template'])
+ for(const field of ['display_name','nuit','address','phone','email','primary_color','secondary_color','footer_note','document_logo','template'])
   assert.match(ui,new RegExp('name="'+field+'"'));
  assert.match(ui,/data-document-preview/);
  assert.match(ui,/Guardar personalização/);
@@ -28,6 +30,7 @@ test('branded print document escapes customer data and formats empty tables',()=
   sections:[{title:'Dívidas',columns:['Data','Valor'],rows:[]}],summary:[['Total','2 500,00 MT']]});
  assert.match(html,/Mercearia Palichi &amp; Filhos/);
  assert.match(html,/Lichinga, Niassa/);
+ assert.match(html,/NUIT: 012345678/);
  assert.match(html,/document-classic/);
  assert.match(html,/Sem registos neste período/);
  assert.match(html,/Obrigado pela preferência/);
@@ -44,6 +47,15 @@ test('debt statement inherits owner brand, contact details, and non-fiscal label
  assert.match(html,/Cliente Teste/);
  assert.match(html,/Extracto de dívida/);
  assert.match(html,/não constitui factura/i);
+});
+
+test('the optional NUIT is saved as text and appears only when supplied',()=>{
+ assert.equal(serializeDocumentBranding({...branding,nuit:' 012345678 '}).nuit,'012345678');
+ assert.equal(serializeDocumentBranding({...branding,nuit:''}).nuit,'');
+ assert.throws(()=>serializeDocumentBranding({...branding,nuit:'0123456789'}),/document_nuit_invalid/);
+ const receipt=sampleSaleReceipt(branding.displayName,'Principal');
+ assert.match(receiptMarkup(receipt,{branding}),/NUIT: 012345678/);
+ assert.doesNotMatch(receiptMarkup(receipt,{branding:{...branding,nuit:''}}),/NUIT:/);
 });
 
 function zipEntries(bytes){
@@ -73,6 +85,7 @@ test('Excel is valid ZIP/OOXML, with branded styles, numeric amounts, and embedd
  const styles=decode.decode(entries.get('xl/styles.xml'));
  assert.match(sheet,/Mercearia Palichi &amp; Filhos/);
  assert.match(sheet,/Vendas do mês/);
+ assert.match(sheet,/NUIT: 012345678/);
  assert.match(sheet,/<v>1234.50<\/v>/);
  assert.match(sheet,/Página &amp;P de &amp;N/);
  assert.ok(styles.indexOf('<numFmts')<styles.indexOf('<fonts'));

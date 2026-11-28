@@ -181,7 +181,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const readBrandingForm=form=>{
   const fields=new FormData(form);
   return normalizeDocumentBranding({
-   displayName:fields.get('display_name'),address:fields.get('address'),
+   displayName:fields.get('display_name'),nuit:fields.get('nuit'),address:fields.get('address'),
    phone:fields.get('phone'),email:fields.get('email'),
    primaryColor:fields.get('primary_color'),secondaryColor:fields.get('secondary_color'),
    footerNote:fields.get('footer_note'),template:fields.get('template'),
@@ -1378,7 +1378,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(grant.role!=='owner'||disconnected())return showMessage('Apenas o proprietário online pode guardar a personalização.',true);
    const raw=readBrandingForm(form);
    try{serializeDocumentBranding(raw);}
-   catch{return showMessage('Confirme o nome comercial e o e-mail.',true);}
+   catch(error){return showMessage(error.message==='document_nuit_invalid'
+    ?'Introduza os 9 dígitos do NUIT da empresa.':'Confirme o nome comercial e o e-mail.',true);}
    const file=form.elements.namedItem('document_logo').files[0];
    busy=true;showMessage('A guardar personalização na nuvem...');
    try{

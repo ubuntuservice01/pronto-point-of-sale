@@ -483,7 +483,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
  async function documentSettings(businessId){
   if(!uuid(businessId))throw Error('document_scope');
   const [settings,business]=await Promise.all([
-   call('/rest/v1/pronto_document_settings?select=display_name,phone,address,email,primary_color,secondary_color,template,footer_note,logo_path,app_branding_enabled&business_id=eq.'+businessId),
+   call('/rest/v1/pronto_document_settings?select=display_name,nuit,phone,address,email,primary_color,secondary_color,template,footer_note,logo_path,app_branding_enabled&business_id=eq.'+businessId),
    call('/rest/v1/pronto_businesses?select=name,phone,address&id=eq.'+businessId)
   ]);
   if(!Array.isArray(settings)||!Array.isArray(business)||!business.length)throw Error('document_scope');
