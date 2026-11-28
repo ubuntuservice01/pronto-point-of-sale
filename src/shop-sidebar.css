@@ -236,3 +236,17 @@
 #shop-business-modules-form .owner-module-option{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid #d9e8e0}
 #shop-business-modules-form .owner-module-option input{width:18px;height:18px;min-height:0;margin:2px 0;flex-shrink:0}
 #shop-business-modules-form .owner-module-option small{display:block;margin-top:4px;color:#52685d}
+
+.shop-layout .shop-desktop-shortcuts{display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 12px}
+.shop-layout .shop-desktop-shortcuts button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 12px;border:1px solid #cfe2d7;border-radius:9px;background:#fff;color:#225845;font-weight:650}
+.shop-layout .shop-desktop-shortcuts button[aria-current="page"]{color:#006b56;background:#e6f5ee;border-color:#9eccb7}
+.shop-layout .shop-desktop-shortcuts svg{width:18px;height:18px}
+.shop-shortcut-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;min-width:0;margin:0;padding:0;border:0}
+.shop-shortcut-fields legend{margin-bottom:8px;font-weight:700}
+@media(max-width:830px){
+ .shop-layout .shop-desktop-shortcuts{display:none}
+ .shop-layout .shop-mobile-bottom.shop-custom-shortcuts{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+ .shop-layout .shop-custom-sales-shortcuts .shop-bottom-sell{grid-column:3}
+ .shop-layout .shop-custom-sales-shortcuts [data-shop-menu-toggle]{grid-column:5}
+ .shop-layout .shop-mobile-bottom button>small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}

@@ -1,0 +1,112 @@
+import {showBusinessMenuItem} from './business-modules.js';
+
+export const SHOP_NAVIGATION_ROLES = [
+ ['owner','Proprietário'],['manager','Gerente'],['cashier','Caixa / Vendedor'],['stock','Stock'],['finance','Financeiro']
+];
+
+const viewRoles = {
+ sell:['owner','manager','cashier'],
+ products:['owner','manager','stock'],
+ cash:['owner','manager','cashier'],
+ shift_handover:['owner','manager','cashier'],
+ history:['owner','manager','cashier','finance'],
+ customers:['owner','manager','cashier','finance'],
+ debts:['owner','manager','cashier','finance'],
+ suppliers:['owner','manager','stock','finance'],
+ purchases:['owner','manager','stock','finance'],
+ expenses:['owner','manager','finance'],
+ held:['owner','manager','cashier'],
+ returns:['owner','manager'],
+ pharmacy:['owner','manager','cashier'],
+ trace:['owner','manager','stock','finance'],
+ inventory:['owner','manager','stock','finance'],
+ stock_check:['owner','manager','stock','finance'],
+ alerts:['owner','manager','stock','finance'],
+ shopping_list:['owner','manager','stock','finance'],
+ reports:['owner','manager','cashier','finance'],
+ counter_summary:['owner'],
+ branding:['owner'],
+ settings:['owner'],
+ team:['owner'],
+ audit:['owner'],
+ branches:['owner'],
+ transfers:['owner','manager','stock','finance'],
+ restock:['owner','manager','stock','cashier'],
+ stock_usage:['owner','manager','cashier'],
+ restaurant:['owner','manager','cashier'],
+ kitchen:['owner','manager','cashier'],
+ counter:['owner','manager','cashier'],
+};
+const menuItems = [
+ ['sell','Vender'],
+ ['products','Produtos e stock'],
+ ['cash','Caixa'],
+ ['history','Vendas recentes'],
+ ['customers','Clientes'],
+ ['debts','Gestão de dívidas'],
+ ['suppliers','Fornecedores'],
+ ['purchases','Compras'],
+ ['expenses','Despesas'],
+ ['held','Vendas em espera'],
+ ['returns','Devoluções'],
+ ['pharmacy','Receitas médicas'],
+ ['trace','Rastreabilidade'],
+ ['inventory','Inventário'],
+ ['stock_check','Conferência física'],
+ ['alerts','Alertas'],
+ ['shopping_list','Lista de compras'],
+ ['reports','Relatórios'],
+ ['team','Colaboradores'],
+ ['settings','Definições'],
+ ['audit','Auditoria'],
+ ['branches','Filiais'],
+ ['transfers','Transferências'],
+ ['restock','Reposição de stock'],
+ ['stock_usage','Perdas e ofertas'],
+ ['restaurant','Mesas e comandas'],
+ ['kitchen','Cozinha'],
+ ['counter','Pedidos do balcão'],
+];
+
+const pharmacyViews=['pharmacy','trace'];
+const restaurantViews=['restaurant','kitchen','counter'];
+const settingsViews=['team','settings','audit','branches'];
+const validShopRole=role=>SHOP_NAVIGATION_ROLES.some(([id])=>id===role);
+
+export function canOpenShopView(view,role,businessType){
+ if(pharmacyViews.includes(view)&&businessType!=='pharmacy')return false;
+ if(restaurantViews.includes(view)&&businessType==='pharmacy')return false;
+ return Object.hasOwn(viewRoles,view)&&viewRoles[view].includes(role);
+}
+
+export function shopNavigation(role,businessType,enabledModules){
+ return menuItems.filter(([view])=>canOpenShopView(view,role,businessType)&&showBusinessMenuItem(view,enabledModules));
+}
+
+export function defaultShopView(role){
+ if(role==='stock')return 'products';
+ return canOpenShopView('sell',role)?'sell':'history';
+}
+
+export function shopStartView(grant,preferences,enabledModules){
+ const start=preferences?.find(row=>row.role===grant.role)?.startView;
+ return start&&showBusinessMenuItem(start,enabledModules)&&shopNavigationChoices(grant.role,grant.businessType).some(([view])=>view===start)
+  ?start:defaultShopView(grant.role);
+}
+
+export function shopNavigationChoices(role,businessType,{shortcuts=false}={}){
+ return shopNavigation(role,businessType).filter(([view])=>
+  !settingsViews.includes(view)&&(!shortcuts||view!=='sell'));
+}
+
+export function normalizeRoleNavigation(row){
+ if(!validShopRole(row?.role)||!Array.isArray(row.shortcut_views)||row.shortcut_views.length>3){
+  throw Error('shop_navigation_invalid');
+ }
+ const validView=view=>menuItems.some(([id])=>id===view)&&!settingsViews.includes(view);
+ if((row.start_view!==null&&!validView(row.start_view))||
+   row.shortcut_views.some(view=>view==='sell'||!validView(view))){
+  throw Error('shop_navigation_invalid');
+ }
+ return {role:row.role,startView:row.start_view,shortcutViews:[...new Set(row.shortcut_views)]};
+}
