@@ -1,3 +1,4 @@
+import {mountComandaDashboard} from './comanda-dashboard.js';
 import {prontoSupabaseConfig} from './pronto-supabase-config.js';
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {createProntoIdentity,normalizeMozambiquePhone} from './supabase-identity.js';
@@ -248,14 +249,15 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   });
  };
  const openCommercial=async(account,onLogout)=>{
-  const kitchen=account.grants.filter(grant=>grant.role==='kitchen');
-  if(!kitchen.length)return mountSupabaseMerchantPilot({root,client,account,onLogout});
-  if(kitchen.length===account.grants.length)return mountKitchenDashboard({root,client,account,onLogout});
+  const workspaces={kitchen:mountKitchenDashboard,comanda:mountComandaDashboard};
+  const mountFor=grant=>workspaces[grant.role]||mountSupabaseMerchantPilot;
+  const mounts=new Set(account.grants.map(mountFor));
+  if(mounts.size===1)return mountFor(account.grants[0])({root,client,account,onLogout});
   // One identity can have a kitchen role in one company and a different
   // role in another. Mount only the workspace for the selected membership.
   root.innerHTML='<div class="shop-box"><label>Empresa<select data-commercial-company>'+
    account.grants.map(grant=>'<option value="'+escape(grant.id)+'">'+escape(grant.name)+
-    (grant.role==='kitchen'?' · Cozinha':'')+'</option>').join('')+'</select></label></div>'+
+    (grant.role==='kitchen'?' · Cozinha':grant.role==='comanda'?' · Comanda':'')+'</option>').join('')+'</select></label></div>'+
    '<div data-commercial-workspace></div>';
   const select=root.querySelector('[data-commercial-company]');
   const workspace=root.querySelector('[data-commercial-workspace]');
@@ -268,7 +270,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    const leave=()=>{cleanup?.();onLogout();};
    const parameters={root:workspace,client,account:{...account,grants:[grant]},onLogout:leave};
    try{
-    cleanup=grant.role==='kitchen'?mountKitchenDashboard(parameters):await mountSupabaseMerchantPilot(parameters);
+    cleanup=await mountFor(grant)(parameters);
    }finally{select.disabled=false;}
   };
   select.onchange=()=>void switchWorkspace();

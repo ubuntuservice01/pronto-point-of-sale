@@ -1,3 +1,4 @@
+import {restaurantServicePayload} from './restaurant-tabs-ui.js';
 import {stockUsageCategories} from './stock-usage-ui.js';
 import {readShiftCounts} from './shift-handover-ui.js';
 import {normalizeCashControl,ownOpenSession,cashSessionsCSV} from './supabase-cash-ui.js';
@@ -117,7 +118,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   finally{pinMetricBusy=false;}
  };
 
- const authorizedView=target=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],shift_handover:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],branding:['owner'],settings:['owner'],team:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier'],restaurant:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],kitchen:grant.businessType==='pharmacy'?[]:['owner','manager','cashier']})[target]?.includes(grant.role)===true;
+ const authorizedView=target=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],shift_handover:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],branding:['owner'],settings:['owner'],team:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier'],restaurant:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],kitchen:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],counter:grant.businessType==='pharmacy'?[]:['owner','manager','cashier']})[target]?.includes(grant.role)===true;
  const disconnected=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
  const leave=async()=>{
   closeScanner?.();clearPinKPIs(account.userId);
@@ -187,7 +188,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   data=await client.merchantSnapshot(grant.id,branchId,grant.businessType);
   if(view==='shift_handover')shiftHandover=await client.shiftHandoverSnapshot(grant.id,branchId);
-  if(['restaurant','kitchen'].includes(view))restaurant=await client.restaurantSnapshot(grant.id,branchId);
+  if(['restaurant','kitchen','counter'].includes(view))restaurant=await client.restaurantSnapshot(grant.id,branchId);
   if(view==='restock')restock=await client.restockSnapshot(grant.id,branchId);
   if(view==='stock_usage'){
    stockUsage=await client.stockUsageSnapshot(grant.id,branchId);
@@ -960,7 +961,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!control)return showMessage('O controlo de PIN está indisponível nesta sessão.',true);
    control.click();return;
   }
-  if(el.hasAttribute('data-shop-view')){if(!authorizedView(el.dataset.shopView))return;closeScanner?.();view=el.dataset.shopView;menuOpen=false;notificationsOpen=false;notice='';render();if(view==='reports')void loadReports();if(view==='audit'){audit=null;void loadAudit();}if(view==='shift_handover'){shiftHandover=null;render();void safeLoad();}if(view==='restock'){restock=null;render();void safeLoad();}if(view==='stock_usage'){stockUsage=null;render();void safeLoad();}if(['restaurant','kitchen'].includes(view)){restaurant=null;render();void safeLoad();}if(view==='pharmacy'||view==='trace')void safeLoad();if(view==='stock_check')void loadStockConference();return;}
+  if(el.hasAttribute('data-shop-view')){if(!authorizedView(el.dataset.shopView))return;closeScanner?.();view=el.dataset.shopView;menuOpen=false;notificationsOpen=false;notice='';render();if(view==='reports')void loadReports();if(view==='audit'){audit=null;void loadAudit();}if(view==='shift_handover'){shiftHandover=null;render();void safeLoad();}if(view==='restock'){restock=null;render();void safeLoad();}if(view==='stock_usage'){stockUsage=null;render();void safeLoad();}if(['restaurant','kitchen','counter'].includes(view)){restaurant=null;render();void safeLoad();}if(view==='pharmacy'||view==='trace')void safeLoad();if(view==='stock_check')void loadStockConference();return;}
   if(el.hasAttribute('data-restock-pick')){
    if(view!=='restock'||busy||!authorizedView('restock'))return;
    const product=restock?.low_stock?.find(item=>item.id===el.dataset.restockPick);
@@ -974,7 +975,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    return;
   }
   if(el.hasAttribute('data-restaurant-refresh')){
-   if(['restaurant','kitchen'].includes(view))void safeLoad();
+   if(['restaurant','kitchen','counter'].includes(view))void safeLoad();
    return;
   }
   if(el.hasAttribute('data-shop-pharmacy-refresh')){if(view==='pharmacy')void safeLoad();return;}
@@ -1283,7 +1284,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    finally{finishBusy();}return;
   }
   if(action.startsWith('restaurant_')){
-   if(!['restaurant','kitchen'].includes(view)||!authorizedView(view)||!restaurant)return;
+   if(!['restaurant','kitchen','counter'].includes(view)||!authorizedView(view)||!restaurant)return;
    if(disconnected())return showMessage('Ligue-se à Internet para tratar as comandas.',true);
    const fields=new FormData(form);
    const command=action.slice('restaurant_'.length);
@@ -1292,32 +1293,25 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const value=name=>String(fields.get(name)||'').trim();
    let payload;
    if(command==='table_create')payload={name:value('name')};
-   else if(command==='tab_open'){
-    payload={table_id:value('table_id'),customer_label:value('customer_label')};
-    if(!payload.table_id&&!payload.customer_label)return showMessage('Seleccione uma mesa ou indique uma referência.',true);
-   }else{
+   else if(command==='kitchen_update'){
     if(!tab||tab.state!=='open')return;
-    payload={tab_id:tabId};
-    if(command==='item_add'){
-     const product=data.products.find(p=>p.id===fields.get('product_id'));
-     const quantity=value('quantity').replace(',','.');
-     if(!product)return showMessage('Seleccione um produto.',true);
-     try{toQuantity(quantity,product.unit);}catch{return showMessage('Indique uma quantidade válida.',true);}
-     Object.assign(payload,{product_id:product.id,quantity,send_to_kitchen:fields.has('send_to_kitchen'),kitchen_note:value('kitchen_note')});
-    }else if(command==='kitchen_update'){
-     Object.assign(payload,{item_id:value('item_id'),status:value('status')});
-    }else if(command==='tab_pay'){
-     const method=value('method'), confirmed=fields.has('confirmed'),shift=session();
-     if(!shift&&cashState?.policy.openingRequired!==false)return showMessage('Abra o caixa antes de cobrar.',true);
-     if(method!=='cash'&&!confirmed)return showMessage('Confirme o recebimento digital antes de fechar.',true);
-     let cash=0;
-     try{cash=method==='cash'?toCents(value('cash_received')):0;}
-     catch{return showMessage('Indique o valor recebido.',true);}
-     if(method==='cash'&&cash<tab.total_cents)return showMessage('O dinheiro recebido é inferior ao total.',true);
-     Object.assign(payload,{method,confirmed,session_id:shift?.id||null,cash_received_cents:cash,
-      expected_total_cents:tab.total_cents,reference:value('reference')});
-     if(!await confirmShop('Cobrar '+MONEY(tab.total_cents)+' e fechar a comanda de '+tab.label+'?'))return;
-    }else if(command!=='tab_cancel')return;
+    payload={tab_id:tabId,item_id:value('item_id'),status:value('status')};
+   }else if(command==='tab_pay'){
+    if(!tab||tab.state!=='open')return;
+    const method=value('method'),confirmed=fields.has('confirmed'),shift=session();
+    if(!shift&&cashState?.policy.openingRequired!==false)return showMessage('Abra o caixa antes de cobrar.',true);
+    if(method!=='cash'&&!confirmed)return showMessage('Confirme o recebimento digital antes de fechar.',true);
+    let cash=0;
+    try{cash=method==='cash'?toCents(value('cash_received')):0;}
+    catch{return showMessage('Indique o valor recebido.',true);}
+    if(method==='cash'&&cash<tab.total_cents)return showMessage('O dinheiro recebido é inferior ao total.',true);
+    payload={tab_id:tabId,method,confirmed,session_id:shift?.id||null,cash_received_cents:cash,
+     expected_total_cents:tab.total_cents,reference:value('reference')};
+    if(!await confirmShop('Cobrar '+MONEY(tab.total_cents)+' e fechar a comanda de '+tab.label+'?'))return;
+   }else{
+    try{payload=restaurantServicePayload(command,fields,restaurant,data.products);}
+    catch(error){return showMessage(error.message,true);}
+    if(!payload)return;
    }
    const scope=cashData(payload),key=JSON.stringify([command,scope]);
    if(pendingRestaurant?.key!==key)pendingRestaurant={key,id:crypto.randomUUID()};
@@ -1330,10 +1324,16 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(command==='tab_pay'){
      showMessage('Comanda fechada. Venda '+result.sale_id.slice(0,8)+' · Troco '+MONEY(result.change_cents)+'.');
     }else showMessage({table_create:'Mesa adicionada.',tab_open:'Comanda aberta.',item_add:'Pedido registado.',
-     kitchen_update:'Estado da cozinha actualizado.',tab_cancel:'Comanda cancelada.'}[command]);
+     kitchen_update:'Estado da cozinha actualizado.',tab_cancel:'Comanda cancelada.',
+     bill_request:'Conta pedida.',bill_resume:'Atendimento retomado.',counter_deliver:'Entrega registada.',
+     counter_cancel:'Cancelamento registado.',counter_review:'Decisão registada.'}[command]);
    }catch(error){
     const messages={restaurant_total_changed:'O total mudou. Actualize a comanda antes de cobrar.',
      restaurant_kitchen_pending:'Ainda há pedidos em preparação.',
+     restaurant_counter_pending:'Ainda há entregas ou cancelamentos por resolver.',
+     restaurant_bill_pending:'Retome o atendimento antes de acrescentar pedidos.',
+     restaurant_counter_invalid:'O estado do pedido mudou. Actualize a lista.',
+     invalid_inventory_adjustment:'Stock insuficiente para a baixa. A revisão continua pendente.',
      insufficient_stock:'Não há stock suficiente para fechar esta comanda.',
      restaurant_tab_closed:'A comanda já foi encerrada. Actualize para verificar a venda.'};
     showMessage(messages[error.detail]||'Não foi possível confirmar. Actualize e verifique a mesa ou a comanda.',true);
@@ -1595,7 +1595,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(grant.role!=='owner'||disconnected())return showMessage('Apenas o proprietário pode alterar funções online.',true);
    const fields=new FormData(form),id=String(fields.get('user_id')||''),role=String(fields.get('role')||'');
    const employee=staffManagement?.staff.find(x=>x.id===id);
-   if(!employee||!['manager','cashier','stock','finance','kitchen'].includes(role))
+   if(!employee||!['manager','cashier','stock','finance','kitchen','comanda'].includes(role))
     return showMessage('Funcionário ou função inválidos.',true);
    if(!await confirmShop('Alterar a função de '+employee.name+' para '+role+'?'))return;
    busy=true;showMessage('');
@@ -1603,7 +1603,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     await client.ownerStaffAction('role_change',{business_id:grant.id,user_id:id,role});
     await refresh();showMessage('Função alterada no servidor. O colaborador deverá entrar novamente para actualizar o menu.');
    }catch(error){showMessage(error.detail==='kitchen_close_cash_first'?
-    'Feche o caixa deste utilizador antes de o passar para Cozinha.':
+    'Feche o caixa deste utilizador antes de alterar a função.':
     'Não foi possível alterar a função. ('+error.message+')',true);}
    finally{finishBusy();}
    return;
@@ -2063,12 +2063,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }catch(e){showMessage('Confira os dados introduzidos. '+String(e.message||''),true);}
  },{signal});
  const kitchenTimer=setInterval(async()=>{
-  if(view!=='kitchen'||accessBlocked||busy||kitchenRefreshBusy||disconnected()||document.hidden||client.isScreenLocked?.())return;
+  if(!['kitchen','restaurant','counter'].includes(view)||accessBlocked||busy||kitchenRefreshBusy||
+   disconnected()||document.hidden||client.isScreenLocked?.()||root.querySelector('form :focus, details[open]'))return;
   const business=grant.id,branch=branchId;
   kitchenRefreshBusy=true;
   try{
    const next=await client.restaurantSnapshot(business,branch);
-   if(view==='kitchen'&&!busy&&!accessBlocked&&grant.id===business&&branchId===branch&&
+   if(['kitchen','restaurant','counter'].includes(view)&&!busy&&!accessBlocked&&grant.id===business&&branchId===branch&&
+    !root.querySelector('form :focus, details[open]')&&
     JSON.stringify(next)!==JSON.stringify(restaurant)){
     restaurant=next;
     render();

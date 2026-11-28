@@ -132,17 +132,18 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(typeof ubuntuAdmin!=='boolean')throw Error('supabase_response');
   const memberships=await call('/rest/v1/pronto_memberships?select=business_id,role,active&user_id=eq.'+encodeURIComponent(user.id)+'&active=eq.true');
   if(!Array.isArray(memberships))throw Error('supabase_response');
-  const safe=memberships.filter(m=>uuid(m.business_id)&&['owner','manager','cashier','stock','finance','kitchen'].includes(m.role)&&m.active===true);
-  const ids=[...new Set(safe.filter(m=>m.role!=='kitchen').map(m=>m.business_id))];
+  const safe=memberships.filter(m=>uuid(m.business_id)&&['owner','manager','cashier','stock','finance','kitchen','comanda'].includes(m.role)&&m.active===true);
+  const ids=[...new Set(safe.filter(m=>!['kitchen','comanda'].includes(m.role)).map(m=>m.business_id))];
   let businesses=[];
   if(ids.length){
    businesses=await call('/rest/v1/pronto_businesses?select=id,name,status,business_type&id=in.('+ids.join(',')+')');
    if(!Array.isArray(businesses))throw Error('supabase_response');
   }
-  if(safe.some(m=>m.role==='kitchen')){
-   const kitchens=await call('/rest/v1/rpc/pronto_kitchen_businesses',{method:'POST',payload:{}});
-   if(!Array.isArray(kitchens))throw Error('supabase_response');
-   businesses.push(...kitchens);
+  for(const role of ['kitchen','comanda']){
+   if(!safe.some(m=>m.role===role))continue;
+   const scopedBusinesses=await call('/rest/v1/rpc/pronto_'+role+'_businesses',{method:'POST',payload:{}});
+   if(!Array.isArray(scopedBusinesses))throw Error('supabase_response');
+   businesses.push(...scopedBusinesses);
   }
   const allowed=new Map(businesses.filter(b=>uuid(b.id)&&b.status==='active').map(b=>[b.id,b]));
   const grants=safe.filter(m=>allowed.has(m.business_id)).map(m=>({
@@ -379,8 +380,8 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(sessionLocked)throw Error('pin_screen_locked');
   if(!session)throw Error('supabase_unauthorized');
   if(!uuid(businessId)||!validEmail(email)||typeof name!=='string'||name.trim().length<2||name.trim().length>120||
-   !['owner','manager','cashier','stock','finance','kitchen'].includes(role)||(role==='kitchen'&&scope!=='owner')||
-   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>(role==='kitchen'?500:40)||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length))||
+   !['owner','manager','cashier','stock','finance','kitchen','comanda'].includes(role)||(['kitchen','comanda'].includes(role)&&scope!=='owner')||
+   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>(['kitchen','comanda'].includes(role)?500:40)||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length))||
    !['admin','owner'].includes(scope)||(scope==='owner'&&role==='owner'))throw Error('account_invalid');
   await ensureFresh();
   const response=await fetchImpl(apiURL.origin+'/functions/v1/pronto-credentials',{
@@ -762,6 +763,12 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(result?.id!==itemId||result.status!==status)throw Error('kitchen_invalid_response');
   return result;
  }
+ async function comandaBranches(businessId){
+  if(!uuid(businessId))throw Error('restaurant_scope');
+  const result=await call('/rest/v1/rpc/pronto_comanda_branches',{method:'POST',payload:{p_business:businessId}});
+  if(!Array.isArray(result)||result.some(b=>!uuid(b?.id)))throw Error('restaurant_invalid_response');
+  return result;
+ }
  async function restaurantSnapshot(businessId,branchId){
   if(!uuid(businessId)||!uuid(branchId))throw Error('restaurant_scope');
   const result=await call('/rest/v1/rpc/pronto_restaurant_snapshot',{
@@ -771,7 +778,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   return result;
  }
  async function restaurantAction(action,data){
-  if(!['table_create','tab_open','item_add','kitchen_update','tab_cancel','tab_pay'].includes(action)||
+  if(!['table_create','tab_open','item_add','kitchen_update','tab_cancel','tab_pay','bill_request','bill_resume','counter_deliver','counter_cancel','counter_review'].includes(action)||
    !uuid(data?.business_id)||!uuid(data.branch_id))throw Error('restaurant_scope');
   const result=await call('/rest/v1/rpc/pronto_restaurant_action',{
    method:'POST',payload:{p_action:action,p_data:data}
@@ -991,5 +998,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,kitchenQueue,kitchenUpdate,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }
