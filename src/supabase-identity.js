@@ -132,12 +132,17 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(typeof ubuntuAdmin!=='boolean')throw Error('supabase_response');
   const memberships=await call('/rest/v1/pronto_memberships?select=business_id,role,active&user_id=eq.'+encodeURIComponent(user.id)+'&active=eq.true');
   if(!Array.isArray(memberships))throw Error('supabase_response');
-  const safe=memberships.filter(m=>uuid(m.business_id)&&['owner','manager','cashier','stock','finance'].includes(m.role)&&m.active===true);
-  const ids=[...new Set(safe.map(m=>m.business_id))];
+  const safe=memberships.filter(m=>uuid(m.business_id)&&['owner','manager','cashier','stock','finance','kitchen'].includes(m.role)&&m.active===true);
+  const ids=[...new Set(safe.filter(m=>m.role!=='kitchen').map(m=>m.business_id))];
   let businesses=[];
   if(ids.length){
    businesses=await call('/rest/v1/pronto_businesses?select=id,name,status,business_type&id=in.('+ids.join(',')+')');
    if(!Array.isArray(businesses))throw Error('supabase_response');
+  }
+  if(safe.some(m=>m.role==='kitchen')){
+   const kitchens=await call('/rest/v1/rpc/pronto_kitchen_businesses',{method:'POST',payload:{}});
+   if(!Array.isArray(kitchens))throw Error('supabase_response');
+   businesses.push(...kitchens);
   }
   const allowed=new Map(businesses.filter(b=>uuid(b.id)&&b.status==='active').map(b=>[b.id,b]));
   const grants=safe.filter(m=>allowed.has(m.business_id)).map(m=>({
@@ -374,8 +379,8 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(sessionLocked)throw Error('pin_screen_locked');
   if(!session)throw Error('supabase_unauthorized');
   if(!uuid(businessId)||!validEmail(email)||typeof name!=='string'||name.trim().length<2||name.trim().length>120||
-   !['owner','manager','cashier','stock','finance'].includes(role)||
-   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>40||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length))||
+   !['owner','manager','cashier','stock','finance','kitchen'].includes(role)||(role==='kitchen'&&scope!=='owner')||
+   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>(role==='kitchen'?500:40)||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length))||
    !['admin','owner'].includes(scope)||(scope==='owner'&&role==='owner'))throw Error('account_invalid');
   await ensureFresh();
   const response=await fetchImpl(apiURL.origin+'/functions/v1/pronto-credentials',{
@@ -722,7 +727,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
  }
  async function ownerSetStaffBranches(businessId,userId,branchIds){
   if(!uuid(businessId)||!uuid(userId)||
-   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>40||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))
+   (branchIds!==null&&(!Array.isArray(branchIds)||!branchIds.length||branchIds.length>500||!branchIds.every(uuid)||new Set(branchIds).size!==branchIds.length)))
    throw Error('invalid_staff_branches');
   const result=await call('/rest/v1/rpc/pronto_owner_set_staff_branches',{
    method:'POST',payload:{p_business:businessId,p_user:userId,p_branches:branchIds}
@@ -738,6 +743,24 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   return call('/rest/v1/rpc/pronto_owner_staff_action',{
    method:'POST',payload:{p_action:action,p_data:data}
   });
+ }
+ async function kitchenQueue(businessId,branchId,cursor=null){
+  if(!uuid(businessId)||(branchId!==null&&!uuid(branchId))||
+   (cursor!==null&&(!uuid(cursor.id)||!Number.isFinite(Date.parse(cursor.time)))))throw Error('kitchen_scope');
+  const result=await call('/rest/v1/rpc/pronto_kitchen_queue',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId,p_after_time:cursor?.time??null,p_after_id:cursor?.id??null}
+  });
+  if(!Array.isArray(result?.branches)||!Array.isArray(result.orders)||typeof result.has_more!=='boolean')
+   throw Error('kitchen_invalid_response');
+  return result;
+ }
+ async function kitchenUpdate(businessId,tabId,itemId,status){
+  if(![businessId,tabId,itemId].every(uuid)||!['preparing','ready'].includes(status))throw Error('kitchen_scope');
+  const result=await call('/rest/v1/rpc/pronto_kitchen_update',{
+   method:'POST',payload:{p_business:businessId,p_tab:tabId,p_item:itemId,p_status:status}
+  });
+  if(result?.id!==itemId||result.status!==status)throw Error('kitchen_invalid_response');
+  return result;
  }
  async function restaurantSnapshot(businessId,branchId){
   if(!uuid(businessId)||!uuid(branchId))throw Error('restaurant_scope');
@@ -968,5 +991,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,kitchenQueue,kitchenUpdate,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }

@@ -1,6 +1,6 @@
 // Owner-only employee management; PINs/passwords are never shown or changed here.
 import {esc} from './supabase-shop-core.js';
-const titles={manager:'Gerente',cashier:'Caixa / Vendedor',stock:'Stock',finance:'Financeiro'};
+const titles={manager:'Gerente',cashier:'Caixa / Vendedor',stock:'Stock',finance:'Financeiro',kitchen:'Cozinha'};
 const dayNames=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const validTime=s=>typeof s==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(s);
 export function normalizeStaffSnapshot(raw){
@@ -36,7 +36,7 @@ export function readStaffBranchChoices(fields){
   throw Error('Seleccione pelo menos uma filial ou escolha «Todas as filiais».');
  return ids;
 }
-export function renderStaffManagement(snapshot,branches=[]){
+export function renderStaffManagement(snapshot,branches=[],allowKitchen=true){
  if(!snapshot)return '<p class="shop-help"></p>';
  const staff=snapshot.staff;
  return '<div class="shop-box"><h3>Colaboradores registados</h3>'+
@@ -48,7 +48,7 @@ export function renderStaffManagement(snapshot,branches=[]){
    '<form class="shop-form" data-shop-form="staff_role_change">'+
    '<input type="hidden" name="user_id" value="'+esc(person.id)+'">'+
    '<label>Função<select name="role" required>'+
-   Object.entries(titles).map(([id,title])=>'<option value="'+id+'"'+(id===person.role?' selected':'')+'>'+
+   Object.entries(titles).filter(([id])=>allowKitchen||id!=='kitchen').map(([id,title])=>'<option value="'+id+'"'+(id===person.role?' selected':'')+'>'+
     esc(title)+'</option>').join('')+'</select></label>'+
    '<button type="submit">Guardar função</button></form>'+
    '<form class="shop-form" data-shop-form="staff_branches_change">'+

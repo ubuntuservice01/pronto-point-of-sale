@@ -1595,14 +1595,16 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(grant.role!=='owner'||disconnected())return showMessage('Apenas o proprietário pode alterar funções online.',true);
    const fields=new FormData(form),id=String(fields.get('user_id')||''),role=String(fields.get('role')||'');
    const employee=staffManagement?.staff.find(x=>x.id===id);
-   if(!employee||!['manager','cashier','stock','finance'].includes(role))
+   if(!employee||!['manager','cashier','stock','finance','kitchen'].includes(role))
     return showMessage('Funcionário ou função inválidos.',true);
    if(!await confirmShop('Alterar a função de '+employee.name+' para '+role+'?'))return;
    busy=true;showMessage('');
    try{
     await client.ownerStaffAction('role_change',{business_id:grant.id,user_id:id,role});
     await refresh();showMessage('Função alterada no servidor. O colaborador deverá entrar novamente para actualizar o menu.');
-   }catch(error){showMessage('Não foi possível alterar a função. ('+error.message+')',true);}
+   }catch(error){showMessage(error.detail==='kitchen_close_cash_first'?
+    'Feche o caixa deste utilizador antes de o passar para Cozinha.':
+    'Não foi possível alterar a função. ('+error.message+')',true);}
    finally{finishBusy();}
    return;
   }
@@ -2079,4 +2081,5 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  window.addEventListener('online',()=>showMessage('Ligação restabelecida. Sincronize os movimentos offline pendentes em Caixa, se existirem.'),{signal});
  root.innerHTML='<main class="shop-loading" aria-hidden="true"></main>';
  if(await checkStaffAccess())await safeLoad(true);
+ return ()=>aborter.abort();
 }
