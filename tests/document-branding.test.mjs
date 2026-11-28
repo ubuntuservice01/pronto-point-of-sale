@@ -90,9 +90,9 @@ test('operational report data preserves structured spreadsheet sections',()=>{
 });
 
 
-test('settings page contains eight owner sections and reuses existing forms',async()=>{
+test('settings page contains nine owner sections and reuses existing forms',async()=>{
  const {OWNER_SETTINGS_TABS,renderOwnerSettings,renderShopScreen}=await import('../src/supabase-shop-ui.js');
- assert.equal(OWNER_SETTINGS_TABS.length,8);
+ assert.equal(OWNER_SETTINGS_TABS.length,9);
  const settings={branding,businessName:'Mercearia Palichi & Filhos',email:'owner@empresa.co.mz',
   branchName:'Loja principal',branches:[{id:'branch1',name:'Loja principal'}],
   cashState:{policy:{openingRequired:true,blindClose:false},sessions:[]},

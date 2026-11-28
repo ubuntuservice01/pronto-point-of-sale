@@ -1,3 +1,4 @@
+import {BUSINESS_MODULES,BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
 import {renderStockUsage} from './stock-usage-ui.js';
 import {renderRestockRequests} from './restock-requests-ui.js';
@@ -87,6 +88,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
 export const OWNER_SETTINGS_TABS=Object.freeze([
  ['personalizacao','Personalização','Identidade e marca'],
  ['documentos','Documentos','PDF e Excel'],
+ ['modulos','Módulos do negócio','Menu da equipa'],
  ['caixa','Caixa e pagamentos','Regras da filial'],
  ['equipa','Equipa e acessos','Utilizadores'],
  ['filiais','Filiais','Estabelecimentos'],
@@ -94,11 +96,11 @@ export const OWNER_SETTINGS_TABS=Object.freeze([
  ['seguranca','Segurança e conta','PIN e sessões'],
  ['dados','Dados e backup','Histórico e exportações']
 ]);
-export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0}={}){
+export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules}={}){
  const active=OWNER_SETTINGS_TABS.some(([key])=>key===selected)?selected:'personalizacao';
  const choose=(key,label)=>'<button type="button" data-shop-settings-section="'+key+'">'+esc(label)+' →</button>';
- const linked=(title,description,target,label)=>'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
-  '<button type="button" data-shop-view="'+target+'">'+esc(label)+' →</button></div>';
+ const linked=(title,description,target,label)=>showBusinessMenuItem(target,enabledModules)?'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
+  '<button type="button" data-shop-view="'+target+'">'+esc(label)+' →</button></div>':'';
  const textLine=(label,value)=>'<div class="owner-settings-fact"><span>'+esc(label)+'</span><strong>'+esc(value||'—')+'</strong></div>';
  const tabButtons=OWNER_SETTINGS_TABS.map(([key,label,description])=>
   '<button type="button" role="tab" id="owner-settings-tab-'+key+'" aria-controls="owner-settings-panel" aria-selected="'+(active===key)+'" data-shop-settings-section="'+key+'" class="'+(active===key?'selected':'')+'">'+
@@ -109,6 +111,20 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
    '<p class="shop-help">Actividade registada: <strong>'+esc(businessTypeLabel(businessType))+'</strong></p>'+
    renderDocumentBrandingSettings({branding,logoUrl,businessName})+
    '<div class="owner-settings-next">'+choose('documentos','Configuração dos documentos')+'</div>';
+ }else if(active==='modulos'){
+  const modules=BUSINESS_MODULES.filter(module=>businessType!=='pharmacy'||module.id!=='restaurant');
+  const presets=BUSINESS_MODULE_PRESETS.filter(preset=>businessType!=='pharmacy'||preset.id!=='restaurant');
+  body='<section class="shop-box"><h3>Personalizar o menu da equipa</h3>'+
+   '<p class="shop-help">Estas opções aplicam-se a todas as filiais deste negócio. Cada colaborador vê as opções que o seu perfil permite. Os registos, as permissões e os acessos próprios de Comanda e Cozinha são preservados.</p>'+
+   (enabledModules===undefined?'<p role="status">Não foi possível carregar a configuração. Volte a abrir as definições quando tiver ligação.</p>':
+    '<form id="shop-business-modules-form" class="shop-form">'+
+    '<label class="owner-settings-days">Configuração inicial<select id="shop-business-module-preset">'+
+    '<option value="">Escolher uma configuração inicial</option>'+presets.map(preset=>'<option value="'+preset.id+'">'+esc(preset.label)+'</option>').join('')+
+    '</select></label><fieldset><legend>Módulos no menu</legend>'+
+    modules.map(module=>'<label class="owner-module-option"><input type="checkbox" name="enabled_module" value="'+module.id+'"'+
+     (enabledModules===null||enabledModules.includes(module.id)?' checked':'')+'><span><strong>'+esc(module.label)+
+     '</strong><small>'+esc(module.description)+'</small></span></label>').join('')+
+    '</fieldset><button type="submit" class="shop-submit">Guardar módulos</button></form>')+'</section>';
  }else if(active==='documentos'){
   body='<section class="shop-box"><h3>Modelos, cabeçalhos e rodapés</h3>'+
    '<p class="shop-help">Os documentos usam a identidade guardada em Personalização. Os modelos disponíveis são Moderno, Clássico e Compacto, com logótipo, endereço, contactos, cores e mensagem de rodapé.</p>'+
@@ -195,11 +211,11 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao'}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
- const nav=[['sell','Vender'],['products','Produtos e stock'],['cash','Caixa'],['history','Vendas recentes'],['customers','Clientes'],['debts','Gestão de dívidas'],['suppliers','Fornecedores'],['purchases','Compras'],['expenses','Despesas'],['held','Vendas em espera'],['returns','Devoluções'],['pharmacy','Receitas médicas'],['trace','Rastreabilidade'],['inventory','Inventário'],['stock_check','Conferência física'],['alerts','Alertas'],['shopping_list','Lista de compras'],['reports','Relatórios'],['team','Colaboradores'],['settings','Definições'],['audit','Auditoria'],['branches','Filiais'],['transfers','Transferências'],['restock','Reposição de stock'],['stock_usage','Perdas e ofertas'],['restaurant','Mesas e comandas'],['kitchen','Cozinha'],['counter','Pedidos do balcão']].filter(([key])=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],team:['owner'],settings:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier'],restaurant:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],kitchen:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],counter:grant.businessType==='pharmacy'?[]:['owner','manager','cashier']})[key].includes(grant.role));
+ const nav=[['sell','Vender'],['products','Produtos e stock'],['cash','Caixa'],['history','Vendas recentes'],['customers','Clientes'],['debts','Gestão de dívidas'],['suppliers','Fornecedores'],['purchases','Compras'],['expenses','Despesas'],['held','Vendas em espera'],['returns','Devoluções'],['pharmacy','Receitas médicas'],['trace','Rastreabilidade'],['inventory','Inventário'],['stock_check','Conferência física'],['alerts','Alertas'],['shopping_list','Lista de compras'],['reports','Relatórios'],['team','Colaboradores'],['settings','Definições'],['audit','Auditoria'],['branches','Filiais'],['transfers','Transferências'],['restock','Reposição de stock'],['stock_usage','Perdas e ofertas'],['restaurant','Mesas e comandas'],['kitchen','Cozinha'],['counter','Pedidos do balcão']].filter(([key])=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],team:['owner'],settings:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier'],restaurant:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],kitchen:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],counter:grant.businessType==='pharmacy'?[]:['owner','manager','cashier']})[key].includes(grant.role)&&showBusinessMenuItem(key,enabledModules));
  const canViewAlerts=nav.some(([key])=>key==='alerts');
  const notificationData=canViewAlerts?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays):{total:0,items:[]};
  const notificationCount=notificationData.total;
@@ -298,7 +314,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  }else if(view==='counter_summary'&&grant.role==='owner'){
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
-  body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline});
+  body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline,enabledModules});
  }else if(view==='branding'&&grant.role==='owner'){
   body=renderDocumentBrandingSettings({branding,logoUrl,businessName:grant.name});
  }else if(view==='counter'){
