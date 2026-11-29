@@ -118,7 +118,7 @@ test('Checkout confirmation is shown only after successful server response, and 
  const css=read('src/ui/pronto-sale-success.css');
  const modal=read('src/ui/pronto-sale-success.js');
  const serverIndex=js.indexOf('const result=await client.merchantAction(pending.due_on?');
- const modalIndex=js.indexOf('showSaleCompleteModal(receipt,');
+ const modalIndex=js.indexOf('showSaleCompleteModal(receipt,',serverIndex);
  assert.ok(serverIndex>=0&&modalIndex>serverIndex);
  assert.match(js,/cash_required/);
  assert.match(js,/data-shop-held-tab/);
