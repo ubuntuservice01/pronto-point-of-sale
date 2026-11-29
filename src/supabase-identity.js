@@ -21,7 +21,7 @@ import {normalizeInventorySnapshot} from './supabase-inventory-ui.js';
 import {normalizeStockConference} from './stock-conference-ui.js';
 import {normalizeReports} from './supabase-reports-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,documentLogoIssue,DOCUMENT_LOGO_TYPES} from './supabase-document-branding.js';
-import {normalizeTransferSnapshot} from './supabase-transfers-ui.js';
+import {normalizeTransferSnapshot,normalizeIncomingTransfers} from './supabase-transfers-ui.js';
 import {normalizeStaffSnapshot} from './supabase-team-management-ui.js';
 import {normalizeSuspendedCash} from './supabase-staff-cash-ui.js';
 import {normalizeAuditSnapshot} from './supabase-audit-ui.js';
@@ -955,6 +955,18 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   });
   return normalizeTransferSnapshot(value);
  }
+ async function incomingTransfers(businessId,branchId,page=0,transferId=null){
+  if(!uuid(businessId)||!uuid(branchId)||(transferId!==null&&!uuid(transferId))||
+   !Number.isSafeInteger(page)||page<0)throw Error('incoming_transfer_scope');
+  const raw=await call('/rest/v1/rpc/pronto_incoming_transfer_notices',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId,p_page:page,p_transfer:transferId}
+  });
+  const value=normalizeIncomingTransfers(raw);
+  if(value.page!==page||value.items.some(item=>!uuid(item.id))||
+   (value.detail&&(value.detail.id!==transferId||value.detail.targetBranchId!==branchId)))
+   throw Error('incoming_transfer_snapshot_invalid');
+  return value;
+ }
  async function transferAction(action,data){
   if(!['send','receive','cancel'].includes(action)||
    !data||typeof data!=='object'||Array.isArray(data))throw Error('transfer_action_invalid');
@@ -1120,5 +1132,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }

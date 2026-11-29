@@ -19,7 +19,7 @@ import {renderInventoryView,inventoryNotificationSummary} from './supabase-inven
 import {icon} from './icons.js';
 import {renderReportsView} from './supabase-reports-ui.js';
 import {renderDocumentBrandingSettings} from './supabase-document-branding.js';
-import {renderTransfersView} from './supabase-transfers-ui.js';
+import {renderTransfersView,canReceiveTransfer,transferNoticeText} from './supabase-transfers-ui.js';
 import {renderStaffManagement,renderStaffBranchChoices} from './supabase-team-management-ui.js';
 import {renderSuspendedCash} from './supabase-staff-cash-ui.js';
 import {renderAuditView} from './supabase-audit-ui.js';
@@ -248,18 +248,38 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,canGoBack=false,canGoForward=false}){
+export function renderShopNotificationPanel({stock,transfers,canViewAlerts}){
+ const transferItems=(transfers?.items||[]).slice(0,3).map(item=>
+  '<li class="shop-notification-item shop-notification-transfer">'+
+  '<button type="button" data-incoming-transfer="'+esc(item.id)+'"><strong>Transferência à espera de recepção</strong>'+
+  '<span>'+esc(transferNoticeText(item))+'</span></button></li>').join('');
+ const stockItems=stock.items.slice(0,5).map(item=>
+  '<li class="shop-notification-item shop-notification-'+item.kind+'"><strong>'+esc(item.title)+'</strong><span>'+esc(item.detail)+'</span></li>').join('');
+ const total=stock.total+(transfers?.total||0);
+ return '<div class="shop-notification-popover" id="shop-notification-panel" role="region" aria-label="Alertas da loja">'+
+  '<div class="shop-notification-heading"><strong>Notificações</strong><small>'+total+' alerta(s)</small></div>'+
+  (total?'<ul class="shop-notification-list">'+transferItems+stockItems+'</ul>':
+   '<p class="shop-notification-empty">Não existem alertas para esta filial neste momento.</p>')+
+  (transfers?.total>3?'<button type="button" data-incoming-all class="shop-notification-all">Ver transferências a receber ('+
+   transfers.total+')</button>':'')+
+  (canViewAlerts?'<button type="button" data-shop-notifications-all class="shop-notification-all">Ver todos os alertas de stock'+
+   (stock.total>5?' ('+stock.total+')':'')+'</button>':'')+'</div>';
+}
+
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,canGoBack=false,canGoForward=false}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
  const nav=shopNavigation(grant.role,grant.businessType,enabledModules);
  const canViewAlerts=nav.some(([key])=>key==='alerts');
- const notificationData=canViewAlerts?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays):{total:0,items:[]};
- const notificationCount=notificationData.total;
+ const stockNotifications=canViewAlerts?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays,grant.businessType):{total:0,items:[]};
+ const incomingNotices=canReceiveTransfer(grant.role)&&nav.some(([key])=>key==='transfers')?transferNotices:null;
+ const notificationCount=stockNotifications.total+(incomingNotices?.total||0);
  const badgeText=count=>count>99?'99+':String(count);
- const alertLabel='Alertas'+(notificationCount?' ('+notificationCount+')':'');
- const badge=()=>'<span class="shop-alert-count" data-shop-alert-count aria-label="'+notificationCount+' alerta(s)"'+(notificationCount?'':' hidden')+'>'+badgeText(notificationCount)+'</span>';
- const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='operations'?'reports':key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge():key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
+ const alertLabel='Alertas'+(stockNotifications.total?' ('+stockNotifications.total+')':'');
+ const badge=(count,attribute)=>'<span class="shop-alert-count" '+attribute+' aria-label="'+count+
+  ' alerta(s)"'+(count?'':' hidden')+'>'+badgeText(count)+'</span>';
+ const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='operations'?'reports':key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge(stockNotifications.total,'data-shop-alert-count'):key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
  const quickKeys=['sell','products','cash','reports','inventory','history','alerts','customers','team','purchases'];
  // Five mobile slots: two secondary actions, central primary sale, one secondary action, More.
  // Roles without sale permission keep four authorised shortcuts; no forbidden action is introduced.
@@ -285,15 +305,8 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    (view===key?' aria-current="page"':'')+' aria-label="'+name+'"><span class="shop-bottom-icon" aria-hidden="true">'+
    shortcutIcon(key)+'</span><small>'+name+'</small></button>';
  }).join('');
- const notificationRows=notificationData.items.slice(0,5).map(item=>
-  '<li class="shop-notification-item shop-notification-'+item.kind+'"><strong>'+esc(item.title)+'</strong><span>'+esc(item.detail)+'</span></li>').join('');
- const notificationPopover=notificationsOpen?
-  '<div class="shop-notification-popover" id="shop-notification-panel" role="region" aria-label="Alertas da loja">'+
-   '<div class="shop-notification-heading"><strong>Notificações</strong><small>'+notificationCount+' alerta(s)</small></div>'+
-   (notificationCount?'<ul class="shop-notification-list">'+notificationRows+'</ul>':
-    '<p class="shop-notification-empty">'+(canViewAlerts?'Não existem alertas de stock ou validade neste momento.':'Alertas de inventário disponíveis apenas para perfis autorizados.')+'</p>')+
-   (canViewAlerts?'<button type="button" data-shop-notifications-all class="shop-notification-all">Ver todos os alertas'+(notificationCount>5?' ('+notificationCount+')':'')+'</button>':'')+
-  '</div>':'';
+ const notificationPopover=notificationsOpen?renderShopNotificationPanel({
+  stock:stockNotifications,transfers:incomingNotices,canViewAlerts}):'';
  const prodCards=view==='sell'?renderShopProductResults(products,query,{fast:cashierMode,cart,saleFilter,catalogPreferences}):'';
  const holdLabel=cart.length+' artigo'+(cart.length===1?'':'s');
  const holdEnabled=cart.length>0&&!pending;
@@ -380,7 +393,8 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   body=renderRestockRequests({snapshot:restock,products,role:grant.role});
  }else if(view==='transfers'){
   body=renderTransfersView({snapshot:transfers,branches,branchId,products,
-   role:grant.role,lineCount:transferLineCount,pendingTransfer});
+   role:grant.role,lineCount:transferLineCount,pendingTransfer,
+   incoming:incomingNotices?(transferNoticePage||incomingNotices):null,selected:incomingNotices?selectedTransfer:null});
  }else if(view==='branches'&&grant.role==='owner'){
   const items=branchManagement?.branches||[];
   body=section('Gestão de filiais',
@@ -485,7 +499,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  '<div class="shop-header-actions">'+
  (nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
  '<div class="shop-notification-area">'+
- '<button type="button" class="shop-notification-trigger" data-shop-notifications aria-controls="shop-notification-panel" aria-expanded="'+notificationsOpen+'" aria-label="Notificações: '+notificationCount+' alerta(s)" title="Notificações">'+icon('alerts')+badge()+'</button>'+
+ '<button type="button" class="shop-notification-trigger" data-shop-notifications aria-controls="shop-notification-panel" aria-expanded="'+notificationsOpen+'" aria-label="Notificações: '+notificationCount+' alerta(s)" title="Notificações">'+icon('alerts')+badge(notificationCount,'data-shop-bell-count')+'</button>'+
  notificationPopover+'</div><details class="shop-profile-menu"><summary aria-label="Perfil do utilizador" title="Perfil do utilizador"><span aria-hidden="true">●</span><span aria-hidden="true">⌄</span></summary><div class="shop-profile-popover"><strong>'+esc(account.email)+'</strong><small>'+esc(grant.role)+'</small><button type="button" data-shop-logout>Terminar sessão</button></div></details></div></header>'+
  '<div class="shop-toolbar"><label>Empresa<select id="shop-business-select">'+grants.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===grant.id?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>'+
  '<label>Filial<select id="shop-branch-select">'+branches.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===branchId?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>'+
