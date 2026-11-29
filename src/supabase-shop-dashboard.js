@@ -1,3 +1,4 @@
+import {mountWindowsReceiptSettings,windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {cashNoticeLabels,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
 import {renderRestockDecisions} from './restock-requests-ui.js';
 import {canReceiveTransfer,renderIncomingTransfers} from './supabase-transfers-ui.js';
@@ -19,7 +20,7 @@ import {catalogFeedback} from './ui/pronto-catalog-controls.js';
 import {showProntoFeedback,clearProntoFeedback,clearProntoLoadingFeedback,prontoFeedbackKind} from './ui/pronto-feedback.js';
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {customerMessage} from './customer-copy.js';
-import {confirmedSaleReceipt,savedSaleReceipt,showSaleCompleteModal,printSaleReceipt} from './ui/pronto-sale-success.js';
+import {confirmedSaleReceipt,savedSaleReceipt,showSaleCompleteModal,printSaleReceipt,queueWindowsSaleReceipt} from './ui/pronto-sale-success.js';
 import {saveOfflineCash,restoreOfflineCash,clearOfflineCash,offlineCashKeys} from './supabase-cash-offline.js';
 import {readStaffBranchChoices} from './supabase-team-management-ui.js';
 import {showProntoCredentials} from './pronto-credentials-ui.js';
@@ -248,6 +249,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   hydrateProductPhotos();
+  void mountWindowsReceiptSettings(root.querySelector('[data-windows-print-settings]'));
  };
  const catalogSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='catalogo'&&Boolean(catalogPreferences);
  const updateSaleResults=()=>{
@@ -743,16 +745,20 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   receipt:sampleSaleReceipt(grant.name,branches.find(branch=>branch.id===branchId)?.name||''),
   branding,logoUrl:brandLogoUrl,receiptPreferences:receiptSettingsFromForm(form)
  });
+ const printConfirmedReceipt=(receipt,options,paperFormat)=>{
+  const desktop=windowsReceiptPrinter();
+  if(desktop)return queueWindowsSaleReceipt(receipt,options,desktop).then(()=>showMessage('Recibo enviado para a fila de impressão.'));
+  try{printSaleReceipt(receipt,{...options,paperFormat});}
+  catch{showMessage('Não foi possível abrir a impressão. Podes tentar novamente em Vendas recentes.',true);}
+ };
  const showSavedReceipt=async(saleId,context,settlement=null)=>{
   const stored=await client.saleReceipt(grant.id,branchId,saleId);
   const receipt=savedSaleReceipt({...stored,
    shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',
    seller:stored.sale.seller_id===account.userId?account.email:'',settlement});
   const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
-  void showSaleCompleteModal(receipt,{context,receiptPreferences,onPrint:paperFormat=>{
-   try{printSaleReceipt(receipt,{...printOptions,paperFormat});}
-   catch{showMessage('Não foi possível abrir a impressão. Podes tentar novamente em Vendas recentes.',true);}
-  }});
+  void showSaleCompleteModal(receipt,{context,receiptPreferences,
+   onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)});
  };
  const processSale=async()=>{
   if(!pending)return;
@@ -776,10 +782,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     'Referência: '+String(result.sale_id||'').slice(0,8)+'.');
    // The decision appears only after a confirmed server commit, never on failure.
    const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
-   void showSaleCompleteModal(receipt,{receiptPreferences,onPrint:paperFormat=>{
-    try{printSaleReceipt(receipt,{...printOptions,paperFormat});}
-    catch{showMessage('Venda confirmada. Não foi possível abrir a impressão neste dispositivo.',true);}
-   }}).then(action=>{
+   void showSaleCompleteModal(receipt,{receiptPreferences,
+    onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)}).then(action=>{
     if(action==='new'){
      view='sell';render();
      root.querySelector('#shop-search')?.focus();
@@ -904,7 +908,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const form=el.closest('#shop-receipt-settings-form');
    if(!form||!receiptSettingsOpen())return;
    const {receipt,...options}=makeReceiptPreview(form);
-   try{printSaleReceipt(receipt,{...options,paperFormat:options.receiptPreferences.paperFormat,example:true});}
+   const paperFormat=root.querySelector('[data-windows-printer-format]')?.value||options.receiptPreferences.paperFormat;
+   try{printSaleReceipt(receipt,{...options,paperFormat,example:true});}
    catch{showMessage('Não foi possível abrir a impressão de teste neste dispositivo.',true);}
    return;
   }

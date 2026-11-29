@@ -1,5 +1,6 @@
 // Confirmed sale summary. Only successful server responses may reach this screen.
 // Printable document is explicitly an operational receipt, not a fiscal invoice.
+import {windowsReceiptPrinter,receiptDeviceError} from './pronto-windows-print.js';
 import {esc,MONEY} from '../supabase-shop-core.js';
 import {normalizeDocumentBranding} from '../supabase-document-branding.js';
 import {RECEIPT_PAPER_LABELS,normalizeSaleReceiptPreferences,receiptPaperFormat} from '../sale-receipt-preferences.js';
@@ -80,7 +81,7 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
   (r.refunded?'<p>Venda devolvida.</p>':'')+
   '</div><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span>'+'<p>Comprovativo operacional; não substitui documento fiscal. Gerado pelo Pronto POS.</p></footer></div>';
 }
-export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale'}={}){
+export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale',desktop=Boolean(windowsReceiptPrinter())}={}){
  if(!receipt?.id)throw Error('sale_not_confirmed');
  return new Promise(resolve=>{
   const defaultPaper=normalizeSaleReceiptPreferences(receiptPreferences).paperFormat;
@@ -98,36 +99,50 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
     '<div class="pronto-sale-success-change"><span>Troco a entregar</span><strong>'+MONEY(receipt.change)+'</strong></div>':'')+
    '<p class="pronto-sale-success-ref">Referência: '+esc(receipt.id.slice(0,8))+'</p>'+
    (receipt.duplicate?'<p class="pronto-sale-success-note">Esta venda já estava registada. Não foi duplicada.</p>':'')+
+   (desktop?'<p class="pronto-sale-print-help">Usa a impressora guardada nas definições deste computador.</p>':
    '<div class="pronto-sale-paper-setting"><label for="pronto-sale-paper-width">Papel neste dispositivo</label>'+
     '<select id="pronto-sale-paper-width">'+
     '<option value=""'+(paperOverride?'':' selected')+'>Padrão do negócio · '+esc(RECEIPT_PAPER_LABELS[defaultPaper])+'</option>'+
     Object.entries(RECEIPT_PAPER_LABELS).map(([value,label])=>
      '<option value="'+value+'"'+(paperOverride===value?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></div>'+
-   '<p class="pronto-sale-print-help">Seleccione a impressora e o tamanho do papel na janela de impressão. Para rolo térmico, use margens zero e desactive os cabeçalhos.</p>'+
+   '<p class="pronto-sale-print-help">Seleccione a impressora e o tamanho do papel na janela de impressão. Para rolo térmico, use margens zero e desactive os cabeçalhos.</p>')+
+   '<p class="pronto-sale-print-error" data-receipt-print-error role="alert" hidden></p>'+
    '<div class="pronto-sale-success-actions">'+
     (context==='sale'?'<button type="button" class="pronto-dialog-button pronto-dialog-button-primary" data-sale-done="new">+ Nova venda</button>':'')+
     '<button type="button" class="pronto-dialog-button '+(context==='sale'?'pronto-sale-print-action':'pronto-dialog-button-primary')+'" data-sale-done="print">Imprimir recibo</button>'+
     '<button type="button" class="pronto-dialog-button pronto-dialog-button-cancel" data-sale-done="close">'+(context==='sale'?'Fechar':'Concluir')+'</button>'+
    '</div>';
   doc.body.append(dialog);
-  let complete=false;
+  let complete=false,printing=false;
   const done=action=>{
    if(complete)return;
    complete=true;
-   dialog.close();
+   if(dialog.open)dialog.close();
    dialog.remove();
    resolve(action);
   };
-  dialog.addEventListener('click',e=>{
+  dialog.addEventListener('click',async e=>{
    const button=e.target.closest('[data-sale-done]');
-   if(button){
-    const action=button.dataset.saleDone;
-    const paper=action==='print'
-     ?saveReceiptPaperOverride(dialog.querySelector('#pronto-sale-paper-width')?.value)||defaultPaper
-     :null;
-    done(action);
-    if(paper)onPrint?.(paper);
+   if(!button||printing)return;
+   const action=button.dataset.saleDone;
+   if(action==='print'&&desktop){
+    printing=true;
+    const failure=dialog.querySelector('[data-receipt-print-error]');
+    failure.hidden=true;dialog.close();
+    try{await onPrint?.();done('print');}
+    catch(error){
+     failure.textContent=error.message||receiptDeviceError();
+     failure.hidden=false;
+     dialog.showModal();
+     dialog.querySelector('[data-sale-done="print"]')?.focus();
+    }finally{printing=false;}
+    return;
    }
+   const paper=action==='print'
+    ?saveReceiptPaperOverride(dialog.querySelector('#pronto-sale-paper-width')?.value)||defaultPaper
+    :null;
+   done(action);
+   if(paper)onPrint?.(paper);
   });
   dialog.addEventListener('change',e=>{
    if(e.target.id==='pronto-sale-paper-width')saveReceiptPaperOverride(e.target.value);
@@ -139,7 +154,7 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
 }
 const activeReceiptPrints=new WeakMap();
 
-export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUrl='',receiptPreferences,paperWidth,paperFormat,example=false}={}){
+export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUrl='',receiptPreferences,paperWidth,paperFormat,example=false,send=null}={}){
  if(!r?.id)throw Error('sale_not_confirmed');
  activeReceiptPrints.get(doc)?.();
  const format=receiptPaperFormat(paperFormat??paperWidth)||savedReceiptPaperOverride()||
@@ -150,6 +165,7 @@ export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUr
  page.innerHTML=receiptMarkup(r,{branding,logoUrl,receiptPreferences,example});
  doc.body.append(page);
  const pageStyle=doc.createElement('style');
+ let receiptHeight=null;
  if(format==='a4'){
   page.classList.add('pronto-sale-print-a4');
   pageStyle.textContent='@page{size:A4 portrait;margin:12mm}';
@@ -159,7 +175,7 @@ export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUr
   page.style.setProperty('--pronto-content-width',width-4+'mm');
   // A real paper height keeps the browser from falling back to an A4 page.
   page.classList.add('pronto-sale-print-measure');
-  const receiptHeight=thermalPageHeightMm(Math.max(page.getBoundingClientRect().height,page.scrollHeight));
+  receiptHeight=thermalPageHeightMm(Math.max(page.getBoundingClientRect().height,page.scrollHeight));
   page.classList.remove('pronto-sale-print-measure');
   pageStyle.textContent=thermalPageRule(width,receiptHeight);
  }
@@ -174,8 +190,32 @@ export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUr
   page.remove();pageStyle.remove();doc.body.classList.remove('pronto-printing');
  };
  activeReceiptPrints.set(doc,cleanup);
+ if(send)return Promise.resolve().then(async()=>{
+  const logo=page.querySelector?.('img');
+  if(logo&&!logo.complete&&logo.decode){
+   let wait;
+   try{await Promise.race([logo.decode().catch(()=>{}),new Promise(resolve=>{wait=win.setTimeout(resolve,1500);})]);}
+   finally{win.clearTimeout(wait);}
+  }
+  return send({format,heightMm:receiptHeight});
+ }).finally(cleanup);
  win.addEventListener('afterprint',cleanup,{once:true});
  try{win.print();}catch(e){cleanup();throw e;}
  // Some mobile PWA engines don't emit afterprint after cancelling printing.
  if(activeReceiptPrints.get(doc)===cleanup)timeout=win.setTimeout?.(cleanup,60000);
+}
+
+
+export async function queueWindowsSaleReceipt(receipt,options,printer=windowsReceiptPrinter()){
+ let problem;
+ try{
+  const config=await printer.settings();
+  if(!config.ok||!config.settings)problem=config.code||'printer_unconfigured';
+  else{
+   const result=await printSaleReceipt(receipt,{...options,paperFormat:config.settings.format,send:job=>printer.queue(job)});
+   if(result.ok)return;
+   problem=result.code;
+  }
+ }catch{/* An interrupted request may already be in the Windows queue. */}
+ throw Error(receiptDeviceError(problem));
 }

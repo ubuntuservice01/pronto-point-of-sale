@@ -1,3 +1,4 @@
+import {windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {esc} from './supabase-shop-core.js';
 import {receiptMarkup} from './ui/pronto-sale-success.js';
 import {normalizeSaleReceiptPreferences,RECEIPT_PAPER_LABELS} from './sale-receipt-preferences.js';
@@ -24,8 +25,12 @@ export function renderReceiptSettingsPreview({receipt,branding,logoUrl,receiptPr
 }
 
 export function renderSaleReceiptSettings({receiptPreferences,branding,logoUrl,businessName,branchName}){
+ const desktop=windowsReceiptPrinter();
  const heading='<section class="shop-box shop-receipt-settings"><h3>Talões e impressão</h3>'+
-  '<p class="shop-help">Defina o papel padrão e a informação visual dos talões do negócio. Cada dispositivo pode escolher outro formato ao imprimir uma venda.</p>';
+  '<p class="shop-help">Defina o papel padrão e a informação visual dos talões do negócio. '+
+  (desktop?'Guarde também a impressora e o papel deste computador para a impressão directa.':
+   'Cada dispositivo pode escolher outro formato ao imprimir uma venda.')+'</p>'+
+  (desktop?'<div class="shop-form" data-windows-print-settings><p data-windows-printer-status role="status"></p></div>':'');
  if(!receiptPreferences){
   return heading+'<p role="status">Não foi possível carregar a configuração. Sincronize os dados e tente novamente.</p></section>';
  }
