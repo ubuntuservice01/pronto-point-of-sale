@@ -17,8 +17,8 @@
     "appId": "mz.ubuntuservice.prontopos",
     "productName": "Pronto POS",
     "artifactName": "Pronto-POS-Windows-${version}-${arch}.${ext}",
-    "files": ["main.cjs", "preload.cjs", "local-print.cjs", "package.json"],
-    "win": { "target": "nsis" },
+    "files": ["main.cjs", "preload.cjs", "local-print.cjs", "package.json", "icon.ico"],
+    "win": { "target": "nsis", "icon": "icon.ico" },
     "nsis": { "oneClick": false, "perMachine": false, "createDesktopShortcut": true }
   }
 }

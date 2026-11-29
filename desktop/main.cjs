@@ -68,6 +68,7 @@ printHandler('queue',async(contents,job)=>{
 function createWindow(){
  window=new BrowserWindow({
   title:'Pronto POS',width:1280,height:850,minWidth:640,minHeight:480,autoHideMenuBar:true,
+  icon:path.join(__dirname,'icon.ico'),
   webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}
  });
  window.webContents.on('will-navigate',event=>{if(!trustedPage(event.url))event.preventDefault();});
