@@ -304,3 +304,19 @@
 @media(max-width:830px){
  .shop-layout .shop-toolbar .shop-cash-indicator{grid-column:2/-1;justify-self:end}
 }
+
+.shop-layout .restaurant-checkout{margin:14px 0}
+.shop-layout .restaurant-charge{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ min-height:52px;padding:10px 14px;border:1px solid transparent;border-radius:10px;
+ background:var(--shop-brand-primary,#087f68);color:var(--shop-brand-on-primary,#fff);
+ font-size:16px;font-weight:800;cursor:pointer;list-style:none
+}
+.shop-layout .restaurant-charge::-webkit-details-marker{display:none}
+.shop-layout .restaurant-charge::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+.shop-layout .restaurant-checkout[open] .restaurant-charge::after{transform:rotate(225deg)}
+.shop-layout .restaurant-charge:focus-visible{outline:3px solid #2876a9;outline-offset:3px}
+.shop-layout .restaurant-checkout .shop-form{margin-top:12px}
+.shop-layout .shop-history [data-shop-reprint-sale]{min-height:44px}
+.shop-layout .restaurant-checkout [hidden]{display:none}
+.shop-layout .shop-history>div{flex-wrap:wrap}

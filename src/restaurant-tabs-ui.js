@@ -71,7 +71,7 @@ export function renderCounterQueue({snapshot,role}){
  const bills=snapshot.tabs.filter(t=>t.state==='open'&&t.bill_requested_at);
  const billing=bills.length?'<section class="shop-box"><h3>Aguardam pagamento</h3>'+
   bills.map(t=>'<p><strong>'+label(t)+'</strong> · '+time(t.bill_requested_at)+'</p>').join('')+
-  '<button type="button" data-shop-view="restaurant">Abrir comandas para cobrar</button></section>':'';
+  '<button type="button" data-shop-view="restaurant">Ver mesas a cobrar</button></section>':'';
  return header+billing+'<section class="shop-box"><h3>Entregas e cancelamentos</h3>'+
   (cards.join('')||'<p class="shop-help">Ainda não há pedidos neste balcão.</p>')+'</section>';
 }
@@ -79,7 +79,7 @@ export function renderCounterQueue({snapshot,role}){
 export function renderRestaurantTabs({snapshot,products,role,session,openingRequired,view,activeTabId=null}){
  const kitchen=view==='kitchen';
  const comanda=role==='comanda';
- const header='<section class="shop-box"><h3>'+(kitchen?'Pedidos da cozinha':'Mesas e comandas')+'</h3>'+
+ const header='<section class="shop-box"><h3>'+(kitchen?'Pedidos da cozinha':'Mesas e pedidos')+'</h3>'+
   '<div class="credit-debt-actions">'+(comanda?'':'<button type="button" data-shop-view="'+(kitchen?'restaurant':'kitchen')+'">'+
   (kitchen?'Voltar às comandas':'Abrir cozinha')+'</button>'+
   (kitchen?'':'<button type="button" data-shop-view="counter">Pedidos do balcão</button>'))+
@@ -108,17 +108,17 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
   (['cashier','comanda'].includes(role)?'':'<form data-shop-form="restaurant_table_create" class="shop-form">'+
    '<label>Nome da mesa<input name="name" maxlength="60" required placeholder="Mesa 1"></label>'+
    '<button type="submit">Adicionar mesa</button></form>')+'</section>';
- const start='<section class="shop-box"><h3>Abrir comanda</h3>'+
+ const start='<section class="shop-box"><h3>Abrir mesa</h3>'+
   '<form data-shop-form="restaurant_tab_open" class="shop-form">'+
   '<label>Mesa<select name="table_id"><option value="">Sem mesa</option>'+
   snapshot.tables.filter(t=>!t.occupied).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+
   '</select></label><label>Cliente ou referência<input name="customer_label" maxlength="60" '+
-  'placeholder="Obrigatório quando não há mesa"></label><button type="submit">Abrir comanda</button></form></section>';
+  'placeholder="Obrigatório quando não há mesa"></label><button type="submit">Abrir mesa</button></form></section>';
  const selected=activeTabId===null?open:open.filter(t=>t.id===activeTabId);
- const picker=comanda&&open.length?'<label>Selecionar comanda<select id="comanda-tab">'+
+ const picker=comanda&&open.length?'<label>Seleccionar atendimento<select id="comanda-tab">'+
   '<option value="">Seleccione</option>'+open.map(t=>'<option value="'+esc(t.id)+'"'+(activeTabId===t.id?' selected':'')+'>'+
    label(t)+(t.bill_requested_at?' · Aguarda pagamento':'')+'</option>').join('')+'</select></label>':'';
- const orders='<section class="shop-box"><h3>Comandas abertas</h3>'+picker+
+ const orders='<section class="shop-box"><h3>Atendimentos abertos</h3>'+picker+
   (selected.map(t=>{
    const preparing=t.items.some(i=>['queued','preparing'].includes(i.kitchen_status));
    const counterPending=t.items.some(i=>['pending','cancel_review'].includes(i.counter_status));
@@ -135,27 +135,28 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
     '<label>Observação para a cozinha<input name="kitchen_note" maxlength="180"></label>'+
     '<button type="submit">Adicionar pedido</button></form>';
    const bill=activeItems?actionForm(t.bill_requested_at?'bill_resume':'bill_request',t,
-    '<button type="submit">'+(t.bill_requested_at?'Retomar atendimento':'Pedir conta')+'</button>'):'';
+    '<button type="submit"'+(t.bill_requested_at?' class="secondary"':'')+'>'+(t.bill_requested_at?'Retomar atendimento':'Pedir conta')+'</button>'):'';
    const close=!activeItems?'<form class="shop-form" data-shop-form="restaurant_tab_cancel">'+hidden('tab_id',t.id)+
-    '<button type="submit">Cancelar comanda vazia</button></form>':
+    '<button type="submit">Cancelar atendimento vazio</button></form>':
     comanda?'':counterPending?'<p class="shop-help">Aguarda entregas ou decisões de cancelamento do balcão.</p>':
     preparing?'<p class="shop-help">Aguarda pedidos da cozinha.</p>':
     !session&&openingRequired?'<p class="shop-help">Abra o caixa para cobrar esta comanda.</p>':
-    '<details><summary>Cobrar e fechar</summary><form data-shop-form="restaurant_tab_pay" class="shop-form">'+
+    '<details class="restaurant-checkout"><summary class="restaurant-charge">'+(t.customer_label===t.label?'Cobrar pedido':'Cobrar mesa')+' · '+MONEY(t.total_cents)+'</summary><form data-shop-form="restaurant_tab_pay" class="shop-form" data-restaurant-total="'+esc(t.total_cents)+'">'+
     hidden('tab_id',t.id)+
     '<label>Meio de pagamento<select name="method" required><option value="cash">Dinheiro</option>'+
     '<option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option><option value="transfer">Transferência</option></select></label>'+
-    '<label>Dinheiro recebido (MT)<input name="cash_received" inputmode="decimal" value="'+(t.total_cents/100).toFixed(2)+'"></label>'+
-    '<label>Referência do pagamento digital<input name="reference" maxlength="128"></label>'+
-    '<label><input type="checkbox" name="confirmed"> Confirmei o recebimento digital</label>'+
-    '<button type="submit">Cobrar e fechar comanda</button></form></details>';
+    '<label data-restaurant-cash>Dinheiro recebido (MT)<input name="cash_received" inputmode="decimal" required placeholder="Valor entregue pelo cliente"></label>'+
+    '<p class="shop-help" data-restaurant-change role="status">Indique o valor recebido para calcular o troco.</p>'+
+    '<label data-restaurant-digital hidden>Referência do pagamento digital<input name="reference" maxlength="128"></label>'+
+    '<label data-restaurant-digital hidden><input type="checkbox" name="confirmed"> Confirmei o recebimento digital</label>'+
+    '<button type="submit" class="shop-submit">Confirmar pagamento e fechar</button></form></details>';
    return '<article class="cash-session-card"><strong>'+label(t)+(comanda?'':' · '+MONEY(t.total_cents))+'</strong>'+
     (t.bill_requested_at?'<span class="credit-tag">Aguarda pagamento</span>':'')+
-    '<p>Aberta em '+time(t.opened_at)+'</p>'+(lines?'<ul>'+lines+'</ul>':'')+add+bill+close+'</article>';
-  }).join('')||(open.length?'<p class="shop-help">Seleccione uma comanda para atender.</p>':'<p class="shop-help">Sem comandas abertas.</p>'))+'</section>';
+    '<p>Aberta em '+time(t.opened_at)+'</p>'+(lines?'<ul>'+lines+'</ul>':'')+close+bill+add+'</article>';
+  }).join('')||(open.length?'<p class="shop-help">Seleccione uma mesa para atender.</p>':'<p class="shop-help">Sem atendimentos abertos.</p>'))+'</section>';
  const paid=snapshot.tabs.filter(t=>t.state==='paid');
  return header+'<div class="shop-two">'+tables+start+'</div>'+orders+
-  (!comanda&&paid.length?'<section class="shop-box"><h3>Comandas pagas recentes</h3>'+
+  (!comanda&&paid.length?'<section class="shop-box"><h3>Mesas pagas recentemente</h3>'+
    paid.map(t=>'<p>'+label(t)+' · '+MONEY(t.total_cents)+' · '+time(t.closed_at)+
     ' · Venda '+esc(t.sale_id?.slice(0,8))+'</p>').join('')+'</section>':'');
 }

@@ -257,7 +257,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   // role in another. Mount only the workspace for the selected membership.
   root.innerHTML='<div class="shop-box"><label>Empresa<select data-commercial-company>'+
    account.grants.map(grant=>'<option value="'+escape(grant.id)+'">'+escape(grant.name)+
-    (grant.role==='kitchen'?' · Cozinha':grant.role==='comanda'?' · Comanda':'')+'</option>').join('')+'</select></label></div>'+
+    (grant.role==='kitchen'?' · Cozinha':grant.role==='comanda'?' · Atendimento de mesas':'')+'</option>').join('')+'</select></label></div>'+
    '<div data-commercial-workspace></div>';
   const select=root.querySelector('[data-commercial-company]');
   const workspace=root.querySelector('[data-commercial-workspace]');

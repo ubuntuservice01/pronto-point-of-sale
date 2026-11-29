@@ -1,6 +1,6 @@
 // Owner-only employee management; PINs/passwords are never shown or changed here.
 import {esc} from './supabase-shop-core.js';
-const titles={manager:'Gerente',cashier:'Caixa / Vendedor',stock:'Stock',finance:'Financeiro',kitchen:'Cozinha',comanda:'Comanda'};
+const titles={manager:'Gerente',cashier:'Caixa / Vendedor',stock:'Stock',finance:'Financeiro',kitchen:'Cozinha',comanda:'Atendimento de mesas'};
 const dayNames=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const validTime=s=>typeof s==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(s);
 export function normalizeStaffSnapshot(raw){
