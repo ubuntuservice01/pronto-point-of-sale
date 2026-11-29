@@ -2,6 +2,15 @@
 import {esc} from './supabase-shop-core.js';
 import {renderShopAppearancePreview} from './shop-appearance.js';
 
+export const DOCUMENT_LOGO_TYPES=Object.freeze({'image/png':'png','image/jpeg':'jpg','image/webp':'webp'});
+export const DOCUMENT_LOGO_MAX_BYTES=2*1024*1024;
+export function documentLogoIssue(file){
+ if(!Object.hasOwn(DOCUMENT_LOGO_TYPES,file?.type))return 'Escolha um logótipo em PNG, JPG ou WebP.';
+ if(!file.size)return 'O ficheiro do logótipo está vazio.';
+ if(file.size>DOCUMENT_LOGO_MAX_BYTES)return 'O logótipo excede 2 MB. Reduza o tamanho da imagem e tente novamente.';
+ return '';
+}
+
 export const DOCUMENT_TEMPLATES=Object.freeze({modern:'Moderno',classic:'Clássico',compact:'Compacto'});
 const color=(value,fallback)=>/^#[0-9a-fA-F]{6}$/.test(String(value||''))?String(value):fallback;
 const clipped=(value,max)=>String(value??'').trim().slice(0,max);
@@ -31,8 +40,8 @@ export function serializeDocumentBranding(branding){
 export function renderDocumentBrandingSettings({branding,logoUrl='',businessName=''}={}){
  const b=normalizeDocumentBranding(branding,businessName);
  const label=(title,name,value,attr='')=>'<label>'+esc(title)+'<input name="'+name+'" value="'+esc(value)+'" '+attr+'></label>';
- const previewLogo=logoUrl?'<img src="'+esc(logoUrl)+'" alt="Logótipo actual do negócio" class="document-brand-logo">':
-  '<span class="document-brand-placeholder">Logótipo</span>';
+ const previewLogo=logoUrl?'<img src="'+esc(logoUrl)+'" alt="Logótipo actual do negócio" class="document-brand-logo" data-document-logo-current>':
+  '<span class="document-brand-placeholder" data-document-logo-current>Logótipo</span>';
  return '<section class="shop-box document-brand-settings"><h2>Personalização do negócio</h2>'+
   '<p class="shop-help">Escolha a identidade dos documentos e, se desejar, aplique-a também ao ecrã da loja.</p>'+
   '<form id="shop-document-settings-form" class="shop-form" enctype="multipart/form-data">'+
@@ -48,7 +57,9 @@ export function renderDocumentBrandingSettings({branding,logoUrl='',businessName
   label('Cor secundária','secondary_color',b.secondaryColor,'type="color"')+'</div>'+
   '<label>Mensagem do rodapé<textarea name="footer_note" maxlength="250" rows="2" placeholder="Ex.: Obrigado pela preferência">'+esc(b.footerNote)+'</textarea></label>'+
   '</div><div class="document-brand-side"><div class="document-brand-upload">'+previewLogo+
-  '<label>Logótipo (PNG, JPG ou WebP, até 2 MB)<input type="file" name="document_logo" accept="image/png,image/jpeg,image/webp"></label>'+
+  '<img class="document-brand-logo" data-document-logo-preview alt="Pré-visualização do logótipo seleccionado" hidden>'+
+  '<label>Logótipo (PNG, JPG ou WebP, até 2 MB)<input type="file" name="document_logo" accept="image/png,image/jpeg,image/webp" aria-describedby="shop-document-logo-status"></label>'+
+  '<p class="shop-help" id="shop-document-logo-status" role="status"></p>'+
   '<p class="shop-help">Se não escolher uma imagem nova, o logótipo actual será mantido.</p></div>'+
   '<fieldset class="document-brand-templates"><legend>Modelo de documento</legend>'+
   Object.entries(DOCUMENT_TEMPLATES).map(([value,title])=>
