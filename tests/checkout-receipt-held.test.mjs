@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {shopPaymentPanel,renderShopScreen} from '../src/supabase-shop-ui.js';
 import {makeSaleRequest} from '../src/supabase-shop-core.js';
-import {confirmedSaleReceipt,receiptMarkup} from '../src/ui/pronto-sale-success.js';
+import {confirmedSaleReceipt,savedSaleReceipt,receiptMarkup} from '../src/ui/pronto-sale-success.js';
 const p='33333333-3333-4333-8333-333333333333', b='22222222-2222-4222-8222-222222222222';
 const u='11111111-1111-4111-8111-111111111111';
 const item={id:p,name:'Arroz',unit:'saco',priceCents:149900,stock:24,minStock:2,code:'AR-01'};
@@ -58,6 +58,19 @@ test('Confirmed sales produce an escaped printable receipt with correct cash and
  const escaped=receiptMarkup({...receipt,shop:'<script>danger</script>'});
  assert.doesNotMatch(escaped,/<script>/);
  assert.match(escaped,/&lt;script&gt;/);
+});
+test('Reprinting uses recorded prices, date and payments without inventing received cash',()=>{
+ const receipt=savedSaleReceipt({
+  sale:{id:b,created_at:'2026-11-29T12:00:00Z',subtotal_cents:800000,discount_cents:0,total_cents:800000,method:'cash'},
+  items:[{snapshot_name:'Pizza Frango',qty:'1',unit_price_cents:800000,line_total_cents:800000}],
+  payments:[{method:'cash',amount_cents:800000}],shop:'Restaurante',branch:'Balcão 1'
+ });
+ const html=receiptMarkup(receipt);
+ assert.match(html,/Pizza Frango/);
+ assert.match(html,/8000,00 MT/);
+ assert.match(html,/Dinheiro/);
+ assert.doesNotMatch(html,/Troco|Dinheiro recebido|undefined/);
+ assert.match(receiptMarkup({...receipt,cashReceived:850000,change:50000}),/500,00 MT/);
 });
 test('Sales are still rejected if the amount physically tendered is insufficient',()=>{
  assert.throws(()=>makeSaleRequest({businessId:u,branchId:b,sessionId:b,cart,products:[item],discount:'0',

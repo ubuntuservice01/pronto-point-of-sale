@@ -63,7 +63,7 @@ const menuItems = [
  ['transfers','Transferências'],
  ['restock','Reposição de stock'],
  ['stock_usage','Perdas e ofertas'],
- ['restaurant','Mesas e comandas'],
+ ['restaurant','Mesas e pedidos'],
  ['kitchen','Cozinha'],
  ['counter','Pedidos do balcão'],
 ];

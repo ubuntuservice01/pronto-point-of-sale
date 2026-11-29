@@ -145,7 +145,7 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
   const modules=BUSINESS_MODULES.filter(module=>businessType!=='pharmacy'||module.id!=='restaurant');
   const presets=BUSINESS_MODULE_PRESETS.filter(preset=>businessType!=='pharmacy'||preset.id!=='restaurant');
   body='<section class="shop-box"><h3>Personalizar o menu da equipa</h3>'+
-   '<p class="shop-help">Estas opções aplicam-se a todas as filiais deste negócio. Cada colaborador vê as opções que o seu perfil permite. Os registos, as permissões e os acessos próprios de Comanda e Cozinha são preservados.</p>'+
+   '<p class="shop-help">Estas opções aplicam-se a todas as filiais deste negócio. Cada colaborador vê as opções que o seu perfil permite. Os registos, as permissões e os acessos de Atendimento de mesas e Cozinha são preservados.</p>'+
    (enabledModules===undefined?'<p role="status">Não foi possível carregar a configuração. Volte a abrir as definições quando tiver ligação.</p>':
     '<form id="shop-business-modules-form" class="shop-form">'+
     '<label class="owner-settings-days">Configuração inicial<select id="shop-business-module-preset">'+
@@ -271,7 +271,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  const mobileKeys=customKeys.length
   ?(canSell?[...customKeys.slice(0,2),'sell',...customKeys.slice(2)]:customKeys)
   :(canSell?[...leading,'sell',...trailing]:allowedQuick.slice(0,4));
- const mobileName=key=>({products:'Produtos',history:'Vendas',team:'Equipa',restaurant:'Comandas',
+ const mobileName=key=>({products:'Produtos',history:'Vendas',team:'Equipa',restaurant:'Mesas',
   counter:'Pedidos',stock_check:'Conferência',shopping_list:'Lista',restock:'Reposição',stock_usage:'Perdas',
   held:'Em espera',pharmacy:'Receitas',trace:'Rastreio',debts:'Dívidas'})[key]||nav.find(([view])=>view===key)?.[1];
  const shortcutIcon=key=>icon(['stock_check','restock','stock_usage','trace'].includes(key)?'inventory':key);
@@ -455,7 +455,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    '<label>Função<select name="role" required>'+
    '<option value="cashier">Caixa / Vendedor</option><option value="manager">Gerente</option>'+
    '<option value="stock">Stock</option><option value="finance">Financeiro</option>'+
-   (grant.businessType==='pharmacy'?'':'<option value="kitchen">Cozinha</option><option value="comanda">Comanda</option>')+'</select></label>'+
+   (grant.businessType==='pharmacy'?'':'<option value="kitchen">Cozinha</option><option value="comanda">Atendimento de mesas</option>')+'</select></label>'+
    renderStaffBranchChoices(branches,[])+
    '<button type="submit" class="shop-submit">Criar conta e mostrar senha</button></form>'+
    '<p class="shop-help">Após criar a conta, copie o email e a palavra-passe inicial e envie-os por mensagem privada. No primeiro acesso, o colaborador altera a palavra-passe provisória e depois cria o seu PIN de cinco dígitos. Não é enviado email.</p>',
@@ -464,7 +464,8 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  }else{
   body=section('Vendas registadas nesta filial',
    '<div class="shop-history">'+(data?.sales.length?data.sales.map(s=>
-    '<div><strong>'+MONEY(s.amount)+'</strong><small>'+esc(s.method)+' · '+esc(safeDate(s.date))+'</small><span>Ref. '+esc(s.id.slice(0,8))+'</span></div>').join(''):
+    '<div><strong>'+MONEY(s.amount)+'</strong><small>'+esc(s.method)+' · '+esc(safeDate(s.date))+'</small><span>Ref. '+esc(s.id.slice(0,8))+'</span>'+
+    (canSell?'<button type="button" class="secondary" data-shop-reprint-sale="'+esc(s.id)+'">Reimprimir recibo</button>':'')+'</div>').join(''):
     '<p class="shop-help">Ainda não existem vendas registadas nesta loja.</p>')+'</div>',
    'Apresentação limitada às últimas 20 vendas autorizadas. Não substitui os relatórios fiscais.');
  }

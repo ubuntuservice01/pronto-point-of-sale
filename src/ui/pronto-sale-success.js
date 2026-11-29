@@ -34,10 +34,27 @@ export function confirmedSaleReceipt({request,result,products,shop,branch,seller
   payments,cashReceived:Number(request.cash_received_cents||0),change,
   credit:Boolean(result.debt_id||request.due_on),duplicate:Boolean(result.duplicate)};
 }
+export function savedSaleReceipt({sale,items,payments,shop,branch,seller='',settlement=null}){
+ const stamp=new Date(sale.created_at);
+ const subtotal=Number(sale.subtotal_cents),discount=Number(sale.discount_cents),total=Number(sale.total_cents);
+ if(!sale.id||!Number.isFinite(stamp.getTime())||![subtotal,discount,total].every(integer)||subtotal-discount!==total)
+  throw Error('receipt_amount_invalid');
+ const lines=items.map(item=>({
+  name:String(item.snapshot_name),qty:Number(item.qty),
+  unitCents:Number(item.unit_price_cents),lineCents:Number(item.line_total_cents)
+ }));
+ if(lines.some(item=>!Number.isFinite(item.qty)||item.qty<=0||![item.unitCents,item.lineCents].every(integer)))
+  throw Error('receipt_items_unavailable');
+ const allocations=payments.map(row=>({name:methods[row.method]||String(row.method),cents:Number(row.amount_cents)}));
+ if(allocations.some(row=>!integer(row.cents)))throw Error('receipt_amount_invalid');
+ return {id:sale.id,date:formatDate(stamp),shop,branch,seller,items:lines,subtotal,discount,total,
+  payments:allocations,cashReceived:settlement?.cashReceived??null,change:settlement?.change??null,
+  duplicate:settlement?.duplicate===true,credit:sale.method==='credit',historical:!settlement,refunded:sale.status==='refunded'};
+}
 export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=false}={}){
  const b=normalizeDocumentBranding(branding,r.shop);
  const preferences=normalizeSaleReceiptPreferences(receiptPreferences);
- const rows=r.items.map(p=>'<tr><td>'+esc(p.name)+'<small>'+esc(p.qty)+' × '+MONEY(p.unitCents)+' / '+esc(p.unit)+'</small></td>'+
+ const rows=r.items.map(p=>'<tr><td>'+esc(p.name)+'<small>'+esc(p.qty)+' × '+MONEY(p.unitCents)+(p.unit?' / '+esc(p.unit):'')+'</small></td>'+
   '<td>'+MONEY(p.lineCents)+'</td></tr>').join('');
  const pay=r.payments.map(p=>'<div><span>'+esc(p.name)+'</span><strong>'+MONEY(p.cents)+'</strong></div>').join('');
  return '<div class="pronto-receipt-content">'+
@@ -57,12 +74,13 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
   (r.discount?'<div><span>Desconto</span><strong>−'+MONEY(r.discount)+'</strong></div>':'')+
   '<div class="pronto-receipt-grand"><span>Total</span><strong>'+MONEY(r.total)+'</strong></div>'+
   pay+
-  (r.payments.some(p=>p.name==='Dinheiro')?'<div><span>Dinheiro recebido</span><strong>'+MONEY(r.cashReceived)+'</strong></div>'+
+  (r.cashReceived!=null&&r.change!=null&&r.payments.some(p=>p.name==='Dinheiro')?'<div><span>Dinheiro recebido</span><strong>'+MONEY(r.cashReceived)+'</strong></div>'+
    '<div><span>Troco</span><strong>'+MONEY(r.change)+'</strong></div>':'')+
-  (r.credit?'<p>Venda a crédito — pagamento pendente.</p>':'')+
+  (r.credit?'<p>'+(r.historical?'Venda a crédito.':'Venda a crédito — pagamento pendente.')+'</p>':'')+
+  (r.refunded?'<p>Venda devolvida.</p>':'')+
   '</div><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span>'+'<p>Comprovativo operacional; não substitui documento fiscal. Gerado pelo Pronto POS.</p></footer></div>';
 }
-export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint}={}){
+export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale'}={}){
  if(!receipt?.id)throw Error('sale_not_confirmed');
  return new Promise(resolve=>{
   const defaultPaper=normalizeSaleReceiptPreferences(receiptPreferences).paperFormat;
@@ -73,10 +91,10 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
   dialog.setAttribute('aria-modal','true');
   dialog.innerHTML='<div class="pronto-sale-success-head"><div class="pronto-sale-success-icon" aria-hidden="true">✓</div>'+
    '<button type="button" class="pronto-dialog-x" data-sale-done="close" aria-label="Fechar janela">×</button></div>'+
-   '<h2 id="pronto-sale-success-title">Venda concluída!</h2>'+
-   '<p class="pronto-sale-success-copy">A venda foi confirmada no sistema. Escolha o próximo passo.</p>'+
+   '<h2 id="pronto-sale-success-title">'+({table:'Pagamento confirmado',reprint:'Recibo da venda'}[context]||'Venda concluída!')+'</h2>'+
+   (context==='reprint'?'':'<p class="pronto-sale-success-copy">A venda foi confirmada no sistema. Escolha o próximo passo.</p>')+
    '<div class="pronto-sale-success-total">'+MONEY(receipt.total)+'</div>'+
-   (receipt.payments.some(p=>p.name==='Dinheiro')?
+   (receipt.change!=null&&receipt.payments.some(p=>p.name==='Dinheiro')?
     '<div class="pronto-sale-success-change"><span>Troco a entregar</span><strong>'+MONEY(receipt.change)+'</strong></div>':'')+
    '<p class="pronto-sale-success-ref">Referência: '+esc(receipt.id.slice(0,8))+'</p>'+
    (receipt.duplicate?'<p class="pronto-sale-success-note">Esta venda já estava registada. Não foi duplicada.</p>':'')+
@@ -87,9 +105,9 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
      '<option value="'+value+'"'+(paperOverride===value?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></div>'+
    '<p class="pronto-sale-print-help">Seleccione a impressora e o tamanho do papel na janela de impressão. Para rolo térmico, use margens zero e desactive os cabeçalhos.</p>'+
    '<div class="pronto-sale-success-actions">'+
-    '<button type="button" class="pronto-dialog-button pronto-dialog-button-primary" data-sale-done="new">+ Nova venda</button>'+
-    '<button type="button" class="pronto-dialog-button pronto-sale-print-action" data-sale-done="print">Imprimir recibo</button>'+
-    '<button type="button" class="pronto-dialog-button pronto-dialog-button-cancel" data-sale-done="close">Fechar</button>'+
+    (context==='sale'?'<button type="button" class="pronto-dialog-button pronto-dialog-button-primary" data-sale-done="new">+ Nova venda</button>':'')+
+    '<button type="button" class="pronto-dialog-button '+(context==='sale'?'pronto-sale-print-action':'pronto-dialog-button-primary')+'" data-sale-done="print">Imprimir recibo</button>'+
+    '<button type="button" class="pronto-dialog-button pronto-dialog-button-cancel" data-sale-done="close">'+(context==='sale'?'Fechar':'Concluir')+'</button>'+
    '</div>';
   doc.body.append(dialog);
   let complete=false;
@@ -115,7 +133,7 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
    if(e.target.id==='pronto-sale-paper-width')saveReceiptPaperOverride(e.target.value);
   });
   dialog.addEventListener('cancel',e=>{e.preventDefault();done('close');});
-  try{dialog.showModal();dialog.querySelector('[data-sale-done="new"]')?.focus();}
+  try{dialog.showModal();dialog.querySelector(context==='sale'?'[data-sale-done="new"]':'[data-sale-done="print"]')?.focus();}
   catch{dialog.remove();resolve('close');}
  });
 }

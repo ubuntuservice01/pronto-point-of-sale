@@ -2,8 +2,8 @@ import {esc} from './supabase-shop-core.js';
 import {renderRestaurantTabs,restaurantServicePayload} from './restaurant-tabs-ui.js';
 
 const messages={
- tab_open:'Comanda aberta.',item_add:'Pedido registado.',bill_request:'O caixa foi avisado.',
- bill_resume:'Atendimento retomado.',counter_cancel:'Pedido de cancelamento registado.',tab_cancel:'Comanda encerrada.'
+ tab_open:'Atendimento aberto.',item_add:'Pedido registado.',bill_request:'O caixa foi avisado.',
+ bill_resume:'Atendimento retomado.',counter_cancel:'Pedido de cancelamento registado.',tab_cancel:'Atendimento encerrado.'
 };
 
 export function mountComandaDashboard({root,client,account,onLogout}){
@@ -16,7 +16,7 @@ export function mountComandaDashboard({root,client,account,onLogout}){
   const focused=root.querySelector(':focus')?.id;
   const options=(list,selected)=>list.map(i=>'<option value="'+esc(i.id)+'"'+
    (i.id===selected?' selected':'')+'>'+esc(i.name)+'</option>').join('');
-  root.innerHTML='<main class="shop-content"><section class="shop-box"><h2>Comanda</h2>'+
+  root.innerHTML='<main class="shop-content"><section class="shop-box"><h2>Atendimento de mesas</h2>'+
    '<div class="shop-form">'+(account.grants.length>1?'<label>Empresa<select id="comanda-company">'+
    options(account.grants,businessId)+'</select></label>':'<p>'+esc(account.grants[0].name)+'</p>')+
    '<label>Balcão<select id="comanda-branch">'+options(branches,branchId)+'</select></label>'+

@@ -14,7 +14,7 @@ import {catalogFeedback} from './ui/pronto-catalog-controls.js';
 import {showProntoFeedback,clearProntoFeedback,clearProntoLoadingFeedback,prontoFeedbackKind} from './ui/pronto-feedback.js';
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {customerMessage} from './customer-copy.js';
-import {confirmedSaleReceipt,showSaleCompleteModal,printSaleReceipt} from './ui/pronto-sale-success.js';
+import {confirmedSaleReceipt,savedSaleReceipt,showSaleCompleteModal,printSaleReceipt} from './ui/pronto-sale-success.js';
 import {saveOfflineCash,restoreOfflineCash,clearOfflineCash,offlineCashKeys} from './supabase-cash-offline.js';
 import {readStaffBranchChoices} from './supabase-team-management-ui.js';
 import {showProntoCredentials} from './pronto-credentials-ui.js';
@@ -531,11 +531,36 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   });
  };
  const cashData=fields=>({business_id:grant.id,branch_id:branchId,...fields});
+ const updateTablePayment=form=>{
+  const cash=form.elements.method.value==='cash';
+  const input=form.elements.cash_received,change=form.querySelector('[data-restaurant-change]');
+  form.querySelector('[data-restaurant-cash]').hidden=!cash;
+  change.hidden=!cash;
+  input.required=cash;
+  form.querySelectorAll('[data-restaurant-digital]').forEach(el=>el.hidden=cash);
+  if(!cash)return;
+  if(!input.value.trim()){change.textContent='Indique o valor recebido para calcular o troco.';return;}
+  try{
+   const remaining=toCents(input.value)-Number(form.dataset.restaurantTotal);
+   change.textContent=remaining<0?'Falta receber '+MONEY(-remaining):'Troco a entregar · '+MONEY(remaining);
+  }catch{change.textContent='Indique um valor de dinheiro válido.';}
+ };
  const receiptSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='taloes'&&Boolean(receiptPreferences);
  const makeReceiptPreview=form=>({
   receipt:sampleSaleReceipt(grant.name,branches.find(branch=>branch.id===branchId)?.name||''),
   branding,logoUrl:brandLogoUrl,receiptPreferences:receiptSettingsFromForm(form)
  });
+ const showSavedReceipt=async(saleId,context,settlement=null)=>{
+  const stored=await client.saleReceipt(grant.id,branchId,saleId);
+  const receipt=savedSaleReceipt({...stored,
+   shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',
+   seller:stored.sale.seller_id===account.userId?account.email:'',settlement});
+  const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
+  void showSaleCompleteModal(receipt,{context,receiptPreferences,onPrint:paperFormat=>{
+   try{printSaleReceipt(receipt,{...printOptions,paperFormat});}
+   catch{showMessage('Não foi possível abrir a impressão. Podes tentar novamente em Vendas recentes.',true);}
+  }});
+ };
  const processSale=async()=>{
   if(!pending)return;
   if(disconnected()){showMessage('Sem internet: a venda não foi concluída. Guarde o rascunho encriptado e volte a tentar depois de restabelecer a ligação.',true);return;}
@@ -665,6 +690,16 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  root.addEventListener('click',async event=>{
   const el=event.target.closest('button');
   if(!el||busy||signal.aborted)return;
+  if(el.hasAttribute('data-shop-reprint-sale')){
+   const saleId=el.dataset.shopReprintSale;
+   if(view!=='history'||!authorizedView('history')||!authorizedView('sell')||!data?.sales.some(sale=>sale.id===saleId))return;
+   if(disconnected())return showMessage('Ligue-se à internet para consultar o recibo.',true);
+   busy=true;
+   try{await showSavedReceipt(saleId,'reprint');}
+   catch{showMessage('Não foi possível abrir o recibo. Actualize as vendas e tente novamente.',true);}
+   finally{finishBusy();}
+   return;
+  }
   if(el.hasAttribute('data-shop-receipt-test')){
    const form=el.closest('#shop-receipt-settings-form');
    if(!form||!receiptSettingsOpen())return;
@@ -1171,6 +1206,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  },{capture:true,signal});
  root.addEventListener('input',event=>{
   const el=event.target;
+  if(el.form?.dataset.shopForm==='restaurant_tab_pay'&&['method','cash_received'].includes(el.name)){
+   updateTablePayment(el.form);return;
+  }
   if(el.form?.id==='shop-receipt-settings-form'&&receiptSettingsOpen()){
    const preview=el.form.querySelector('#shop-receipt-settings-preview');
    if(preview)preview.innerHTML=renderReceiptSettingsPreview(makeReceiptPreview(el.form));
@@ -1634,11 +1672,19 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    try{
     const result=await client.restaurantAction(command,{...scope,operation_id:pendingRestaurant.id});
     pendingRestaurant=null;
-    try{await refresh();}catch{return showMessage('Operação confirmada. Actualize para ver o registo.',true);}
     if(command==='tab_pay'){
-     showMessage('Comanda fechada. Venda '+result.sale_id.slice(0,8)+' · Troco '+MONEY(result.change_cents)+'.');
-    }else showMessage({table_create:'Mesa adicionada.',tab_open:'Comanda aberta.',item_add:'Pedido registado.',
-     kitchen_update:'Estado da cozinha actualizado.',tab_cancel:'Comanda cancelada.',
+     // The payment has committed. Refresh or receipt failures cannot repeat the charge.
+     try{await refresh();}catch{restaurant=null;render();}
+     showMessage('Pagamento confirmado. Venda '+result.sale_id.slice(0,8)+' · Troco '+MONEY(result.change_cents)+'.');
+     try{
+      await showSavedReceipt(result.sale_id,'table',{cashReceived:payload.cash_received_cents,
+       change:result.change_cents,duplicate:result.duplicate});
+     }catch{showMessage('Pagamento confirmado. Consulte Vendas recentes para imprimir o recibo.',true);}
+     return;
+    }
+    try{await refresh();}catch{return showMessage('Operação confirmada. Actualize para ver o registo.',true);}
+    showMessage({table_create:'Mesa adicionada.',tab_open:'Atendimento aberto.',item_add:'Pedido registado.',
+     kitchen_update:'Estado da cozinha actualizado.',tab_cancel:'Atendimento cancelado.',
      bill_request:'Conta pedida.',bill_resume:'Atendimento retomado.',counter_deliver:'Entrega registada.',
      counter_cancel:'Cancelamento registado.',counter_review:'Decisão registada.'}[command]);
    }catch(error){

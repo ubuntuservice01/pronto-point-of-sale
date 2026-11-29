@@ -1,5 +1,5 @@
 export const BUSINESS_MODULES = [
- {id:'restaurant',label:'Restauração',views:['restaurant','kitchen','counter'],description:'Mesas e comandas, Cozinha e Pedidos do balcão'},
+ {id:'restaurant',label:'Restauração',views:['restaurant','kitchen','counter'],description:'Mesas e pedidos, Cozinha e Pedidos do balcão'},
  {id:'purchases',label:'Compras e fornecedores',views:['suppliers','purchases','shopping_list'],description:'Fornecedores, Compras e Lista de compras'},
  {id:'credit',label:'Clientes e dívidas',views:['customers','debts'],description:'Clientes e Gestão de dívidas'},
  {id:'expenses',label:'Despesas',views:['expenses'],description:'Registo e consulta de despesas'},
