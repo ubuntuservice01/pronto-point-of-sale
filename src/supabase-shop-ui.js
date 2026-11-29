@@ -1,3 +1,4 @@
+import {cashNoticeLabels,cashNoticeText,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
 import {renderOperationsDashboard} from './operations-dashboard.js';
 import {renderSaleReceiptSettings} from './sale-receipt-settings-ui.js';
 import {renderShopBrand,shopAppearanceStyle} from './shop-appearance.js';
@@ -248,7 +249,7 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopNotificationPanel({stock,transfers,restock,canViewAlerts}){
+export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,canViewAlerts}){
  const transferItems=(transfers?.items||[]).slice(0,3).map(item=>
   '<li class="shop-notification-item shop-notification-transfer">'+
   '<button type="button" data-incoming-transfer="'+esc(item.id)+'"><strong>Transferência à espera de recepção</strong>'+
@@ -257,22 +258,33 @@ export function renderShopNotificationPanel({stock,transfers,restock,canViewAler
   '<li class="shop-notification-item shop-notification-restock">'+
   '<button type="button" data-restock-notice="'+esc(item.id)+'"><strong>Pedido de reposição por decidir</strong>'+
   '<span>'+esc(restockNoticeText(item))+'</span></button></li>').join('');
+ const cashQueues=[['cash',cash],['shift_handover',shift]];
+ const cashItems=cashQueues.flatMap(([target,notices])=>{
+  const labels=cashNoticeLabels[target];
+  return (notices?.items||[]).slice(0,3).map(item=>
+   '<li class="shop-notification-item shop-notification-cash">'+
+   '<button type="button" '+labels.item+'="'+esc(item.id)+'"><strong>'+labels.notice+'</strong>'+
+   '<span>'+esc(cashNoticeText(item))+'</span></button></li>');
+ }).join('');
+ const cashLinks=cashQueues.filter(([,notices])=>notices?.total>3).map(([target,notices])=>
+  '<button type="button" '+cashNoticeLabels[target].all+' class="shop-notification-all">Ver '+
+  cashNoticeLabels[target].list.toLowerCase()+' ('+notices.total+')</button>').join('');
  const stockItems=stock.items.slice(0,5).map(item=>
   '<li class="shop-notification-item shop-notification-'+item.kind+'"><strong>'+esc(item.title)+'</strong><span>'+esc(item.detail)+'</span></li>').join('');
- const total=stock.total+(transfers?.total||0)+(restock?.total||0);
+ const total=stock.total+(transfers?.total||0)+(restock?.total||0)+(cash?.total||0)+(shift?.total||0);
  return '<div class="shop-notification-popover" id="shop-notification-panel" role="region" aria-label="Alertas da loja">'+
   '<div class="shop-notification-heading"><strong>Notificações</strong><small>'+total+' alerta(s)</small></div>'+
-  (total?'<ul class="shop-notification-list">'+transferItems+restockItems+stockItems+'</ul>':
+  (total?'<ul class="shop-notification-list">'+cashItems+transferItems+restockItems+stockItems+'</ul>':
    '<p class="shop-notification-empty">Não existem alertas para esta filial neste momento.</p>')+
   (transfers?.total>3?'<button type="button" data-incoming-all class="shop-notification-all">Ver transferências a receber ('+
    transfers.total+')</button>':'')+
   (restock?.total>3?'<button type="button" data-restock-notice-all class="shop-notification-all">Ver reposições por decidir ('+
    restock.total+')</button>':'')+
-  (canViewAlerts?'<button type="button" data-shop-notifications-all class="shop-notification-all">Ver todos os alertas de stock'+
+  cashLinks+(canViewAlerts?'<button type="button" data-shop-notifications-all class="shop-notification-all">Ver todos os alertas de stock'+
    (stock.total>5?' ('+stock.total+')':'')+'</button>':'')+'</div>';
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,canGoBack=false,canGoForward=false}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,canGoBack=false,canGoForward=false}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -282,7 +294,12 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  const incomingNotices=canReceiveTransfer(grant.role)&&nav.some(([key])=>key==='transfers')?transferNotices:null;
  const canDecideRestock=canReceiveTransfer(grant.role)&&nav.some(([key])=>key==='restock');
  const pendingRestockNotices=canDecideRestock?restockNotices:null;
- const notificationCount=stockNotifications.total+(incomingNotices?.total||0)+(pendingRestockNotices?.total||0);
+ const cashNotices=canReceiveCashNotice(grant.role)?cashNoticeState:null;
+ const shiftNotices=canReceiveCashNotice(grant.role)?shiftNoticeState:null;
+ const notificationCount=stockNotifications.total+(incomingNotices?.total||0)+(pendingRestockNotices?.total||0)+
+  (cashNotices?.head?.total||0)+(shiftNotices?.head?.total||0);
+ const cashQueue=(target,state)=>state?'<div id="shop-'+target+'-notices">'+renderCashNoticeQueue({
+  target,incoming:state.page||state.head,selected:state.selected,role:grant.role,userId:account.userId})+'</div>':'';
  const badgeText=count=>count>99?'99+':String(count);
  const alertLabel='Alertas'+(stockNotifications.total?' ('+stockNotifications.total+')':'');
  const badge=(count,attribute)=>'<span class="shop-alert-count" '+attribute+' aria-label="'+count+
@@ -314,7 +331,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    shortcutIcon(key)+'</span><small>'+name+'</small></button>';
  }).join('');
  const notificationPopover=notificationsOpen?renderShopNotificationPanel({
-  stock:stockNotifications,transfers:incomingNotices,restock:pendingRestockNotices,canViewAlerts}):'';
+  stock:stockNotifications,transfers:incomingNotices,restock:pendingRestockNotices,cash:cashNotices?.head,shift:shiftNotices?.head,canViewAlerts}):'';
  const prodCards=view==='sell'?renderShopProductResults(products,query,{fast:cashierMode,cart,saleFilter,catalogPreferences}):'';
  const holdLabel=cart.length+' artigo'+(cart.length===1?'':'s');
  const holdEnabled=cart.length>0&&!pending;
@@ -468,10 +485,13 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    field('unit_cost','Custo por unidade (MT, opcional)','','type="number" min="0" step="0.01"')+
    '<button class="shop-submit" type="submit">Registar entrada de stock</button></form>',grant.businessType==='pharmacy'?'Lote e validade são obrigatórios. Não é permitido receber medicamentos vencidos; o servidor valida os dados.':'Cria um lote e um movimento de entrada, sem alterar vendas anteriores.')+'</div>';
  }else if(view==='cash'){
-  body=section('Troca de operador','<button type="button" data-shop-view="shift_handover">Passagem de turno</button>')+
-   renderCashManagement({cash:cashState,account,role:grant.role,pendingOffline});
+  body=cashQueue('cash',cashNotices)+section('Troca de operador','<button type="button" data-shop-view="shift_handover">Passagem de turno</button>')+
+   renderCashManagement({cash:cashState,account,role:grant.role,pendingOffline,
+    selectedSessionId:cashNotices?.selected?.record?.id});
  }else if(view==='shift_handover'&&['owner','manager','cashier'].includes(grant.role)){
-  body=renderShiftHandover({snapshot:shiftHandover,catalog:data.products,role:grant.role,userId:account.userId});
+  body=cashQueue('shift_handover',shiftNotices)+
+   renderShiftHandover({snapshot:shiftHandover,catalog:data.products,role:grant.role,userId:account.userId,
+    selectedSessionId:shiftNotices?.selected?.record?.session_id});
  }else if(view==='audit'&&grant.role==='owner'){
   body=renderAuditView({audit,search:auditSearch});
  }else if(view==='team'&&grant.role==='owner'){

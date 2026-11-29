@@ -126,3 +126,18 @@ test('Restock decisions are counted with transfers and stock but hidden from req
  assert.doesNotMatch(render({grant:cashier,notificationsOpen:true,restockNotices}),/data-restock-notice/);
  assert.doesNotMatch(render({enabledModules:[],notificationsOpen:true,restockNotices}),/data-restock-notice/);
 });
+test('Cashiers see actionable cash and shift notices in the bell without stock alerts',()=>{
+ const id='11111111-aaaa-4111-8111-111111111111';
+ const cashier={id:'44444444-4444-4444-8444-444444444444',name:'ISA FISH',role:'cashier'};
+ const cashNoticeState={head:{total:2,items:[{id,terminal:'Caixa <1>',operator:'Ana'}]}};
+ const shiftNoticeState={head:{total:1,items:[{id,terminal:'Caixa 2',operator:'Manuel'}]}};
+ const html=render({grant:cashier,cashNoticeState,shiftNoticeState,notificationsOpen:true});
+ assert.match(html,/aria-label="Notificações: 3 alerta\(s\)"/);
+ assert.match(html,/data-cash-notice/);
+ assert.match(html,/data-shift-notice/);
+ assert.match(html,/Caixa &lt;1&gt;/);
+ assert.doesNotMatch(html,/data-shop-notifications-all/);
+ const finance={...cashier,role:'finance'};
+ assert.doesNotMatch(render({grant:finance,cashNoticeState,shiftNoticeState,notificationsOpen:true}),
+  /data-(?:cash|shift)-notice/);
+});

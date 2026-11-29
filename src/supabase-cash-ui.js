@@ -48,6 +48,31 @@ const fmtTime=value=>{
  if(!value)return '—';
  const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'}):'—';
 };
+const cashCloseForm=id=>'<form data-shop-form="cash_close" class="shop-form">'+
+ '<input type="hidden" name="session_id" value="'+esc(id)+'">'+
+ '<label>Dinheiro contado (MT)<input type="number" name="counted_cash" min="0" step="0.01" required></label>'+
+ '<button class="shop-submit" type="submit">Confirmar contagem e encerrar</button></form>';
+
+function cashInterventionForm(s,closingOnly=false){
+ return '<form data-shop-form="cash_remote" class="shop-form">'+
+  '<input type="hidden" name="session_id" value="'+esc(s.id)+'">'+
+  '<label>Intervenção<select name="remote_action">'+
+  (s.status==='blocked'?'<option value="unblock">Desbloquear sessão</option>':
+   closingOnly?'':'<option value="block">Bloquear sessão</option>')+
+  '<option value="admin_close">Fecho administrativo sem conferência</option></select></label>'+
+  '<label>Motivo<input name="reason" minlength="12" maxlength="250" required></label>'+
+  '<button type="submit" class="shop-submit">Confirmar intervenção</button></form>';
+}
+
+export function renderCashNoticeSession(s,{role,userId}){
+ const ownPending=s.status==='pending'&&s.operator_id===userId;
+ return '<article class="cash-session-card"><div class="cash-session-heading"><strong>'+esc(s.operator)+'</strong>'+
+  '<span class="cash-state '+statusClass[s.status]+'">'+stateLabels[s.status]+'</span></div>'+
+  '<p class="shop-help">Terminal '+esc(s.terminal)+' · Fecho solicitado em '+esc(fmtTime(s.requested_at))+'</p>'+
+  (ownPending?cashCloseForm(s.id):
+   role==='owner'&&s.status!=='closed'?cashInterventionForm(s,true):'')+'</article>';
+}
+
 function sessionCard(s,{owner,blind,userId}){
  const canOperate=s.status!=='closed',isMine=s.operatorId===userId;
  return '<article class="cash-session-card">'+
@@ -71,10 +96,7 @@ function sessionCard(s,{owner,blind,userId}){
    '<input type="hidden" name="session_id" value="'+esc(s.id)+'">'+
    '<label>Justificar a diferença sem alterar a contagem<input name="reason" minlength="8" maxlength="500" required placeholder="Descreva o motivo da falta ou sobra"></label>'+
    '<button class="shop-submit" type="submit">Guardar justificação auditada</button></form>':'')+
-  (s.status==='pending'&&isMine?
-   '<form data-shop-form="cash_close" class="shop-form">'+
-   '<label>Dinheiro contado (MT)<input type="number" name="counted_cash" min="0" step="0.01" required></label>'+
-   '<button class="shop-submit" type="submit">Confirmar contagem e encerrar</button></form>':'')+
+  (s.status==='pending'&&isMine?cashCloseForm(s.id):'')+
   (s.status==='open'&&isMine?
    '<form data-shop-form="cash_request_close" class="shop-form">'+
    '<button class="shop-submit" type="submit">Solicitar fecho de caixa</button></form>'+
@@ -86,23 +108,16 @@ function sessionCard(s,{owner,blind,userId}){
    '<p class="shop-help">Quando não houver Internet, o movimento será guardado de forma encriptada, mas só afectará o saldo depois da sincronização confirmada. Guarde a frase.</p>'+
    '<label><input name="physical_confirmed" type="checkbox" required> Confirmo que o dinheiro foi efectivamente movimentado</label>'+
    '<button type="submit" class="shop-submit">Registar movimento</button></form>':'')+
-  (owner&&canOperate?
-   '<form data-shop-form="cash_remote" class="shop-form">'+
-   '<input type="hidden" name="session_id" value="'+esc(s.id)+'">'+
-   '<label>Intervenção<select name="remote_action">'+
-   (s.status==='blocked'?'<option value="unblock">Desbloquear sessão</option>':'<option value="block">Bloquear sessão</option>')+
-   '<option value="admin_close">Fecho administrativo sem conferência</option></select></label>'+
-   '<label>Motivo<input name="reason" minlength="12" maxlength="250" required></label>'+
-   '<button type="submit" class="shop-submit">Confirmar intervenção</button></form>':'')+
+  (owner&&canOperate?cashInterventionForm(s):'')+
   '</article>';
 }
-export function renderCashManagement({cash,account,role='cashier',pendingOffline=0}){
+export function renderCashManagement({cash,account,role='cashier',pendingOffline=0,selectedSessionId=null}){
  if(!cash)return '<section class="shop-box"><h3>Gestão de caixa</h3><p>A actualizar sessões…</p></section>';
  const owner=role==='owner',canReview=role==='owner'||role==='manager',canOperate=['owner','manager','cashier'].includes(role);
  const ownOpen=ownOpenSession(cash,account.userId);
  const mine=cash.sessions.filter(s=>s.operatorId===account.userId);
  const activeMine=mine.find(s=>['pending','blocked'].includes(s.status));
- const selected=cash.sessions.filter(s=>canReview||s.operatorId===account.userId);
+ const selected=cash.sessions.filter(s=>s.id!==selectedSessionId&&(canReview||s.operatorId===account.userId));
  return '<div class="cash-control">'+
   (pendingOffline?'<section class="shop-box"><h3>Movimentos offline por confirmar ('+pendingOffline+')</h3>'+
    '<p class="cash-warning">Estes movimentos foram guardados de forma encriptada. Ainda não alteraram o saldo. Não feche o caixa antes de os enviar e confirmar.</p>'+
@@ -125,6 +140,6 @@ export function renderCashManagement({cash,account,role='cashier',pendingOffline
   '<section class="shop-box"><h3>'+(owner?'Supervisão e histórico de sessões':'As minhas sessões')+'</h3>'+
   (canReview?'<button type="button" data-cash-export class="secondary">Exportar histórico CSV</button>':'')+
   (selected.length?selected.map(s=>sessionCard(s,{owner,blind:cash.policy.blindClose,userId:account.userId})).join(''):
-   '<p class="shop-help">Ainda não existem sessões de caixa nesta filial.</p>')+
+   selectedSessionId?'':'<p class="shop-help">Ainda não existem sessões de caixa nesta filial.</p>')+
   '</section></div>';
 }
