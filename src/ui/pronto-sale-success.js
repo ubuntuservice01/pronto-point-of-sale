@@ -170,15 +170,15 @@ export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUr
   page.classList.add('pronto-sale-print-a4');
   pageStyle.textContent='@page{size:A4 portrait;margin:12mm}';
  }else{
-  const {paper,content,left}=thermalReceiptLayout(format,position);
-  page.style.setProperty('--pronto-paper-width',paper+'mm');
+  const {paper:width,content,left}=thermalReceiptLayout(format,position);
+  page.style.setProperty('--pronto-paper-width',width+'mm');
   page.style.setProperty('--pronto-content-width',content+'mm');
   page.style.setProperty('--pronto-content-left',left+'mm');
   // A real paper height keeps the browser from falling back to an A4 page.
   page.classList.add('pronto-sale-print-measure');
   receiptHeight=thermalPageHeightMm(Math.max(page.getBoundingClientRect().height,page.scrollHeight));
   page.classList.remove('pronto-sale-print-measure');
-  pageStyle.textContent=thermalPageRule(paper,receiptHeight);
+  pageStyle.textContent=thermalPageRule(width,receiptHeight);
  }
  doc.head.append(pageStyle);
  doc.body.classList.add('pronto-printing');
