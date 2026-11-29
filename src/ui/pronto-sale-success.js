@@ -1,10 +1,10 @@
 // Confirmed sale summary. Only successful server responses may reach this screen.
 // Printable document is explicitly an operational receipt, not a fiscal invoice.
-import {windowsReceiptPrinter,receiptDeviceError} from './pronto-windows-print.js';
+import {windowsReceiptPrinter,receiptDeviceError,savedWindowsReceiptPosition} from './pronto-windows-print.js';
 import {esc,MONEY} from '../supabase-shop-core.js';
 import {normalizeDocumentBranding} from '../supabase-document-branding.js';
 import {RECEIPT_PAPER_LABELS,normalizeSaleReceiptPreferences,receiptPaperFormat} from '../sale-receipt-preferences.js';
-import {savedReceiptPaperOverride,saveReceiptPaperOverride,thermalPaperWidth,thermalPageHeightMm,thermalPageRule} from './pronto-thermal-paper.js';
+import {savedReceiptPaperOverride,saveReceiptPaperOverride,thermalReceiptLayout,thermalPageHeightMm,thermalPageRule} from './pronto-thermal-paper.js';
 const methods={cash:'Dinheiro',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência',bank:'Banco'};
 const integer=x=>Number.isSafeInteger(Number(x))&&Number(x)>=0;
 const formatDate=stamp=>new Intl.DateTimeFormat('pt-PT',{
@@ -154,7 +154,7 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
 }
 const activeReceiptPrints=new WeakMap();
 
-export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUrl='',receiptPreferences,paperWidth,paperFormat,example=false,send=null}={}){
+export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUrl='',receiptPreferences,paperWidth,paperFormat,position,example=false,send=null}={}){
  if(!r?.id)throw Error('sale_not_confirmed');
  activeReceiptPrints.get(doc)?.();
  const format=receiptPaperFormat(paperFormat??paperWidth)||savedReceiptPaperOverride()||
@@ -170,14 +170,15 @@ export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUr
   page.classList.add('pronto-sale-print-a4');
   pageStyle.textContent='@page{size:A4 portrait;margin:12mm}';
  }else{
-  const width=thermalPaperWidth(format);
-  page.style.setProperty('--pronto-paper-width',width+'mm');
-  page.style.setProperty('--pronto-content-width',width-4+'mm');
+  const {paper,content,left}=thermalReceiptLayout(format,position);
+  page.style.setProperty('--pronto-paper-width',paper+'mm');
+  page.style.setProperty('--pronto-content-width',content+'mm');
+  page.style.setProperty('--pronto-content-left',left+'mm');
   // A real paper height keeps the browser from falling back to an A4 page.
   page.classList.add('pronto-sale-print-measure');
   receiptHeight=thermalPageHeightMm(Math.max(page.getBoundingClientRect().height,page.scrollHeight));
   page.classList.remove('pronto-sale-print-measure');
-  pageStyle.textContent=thermalPageRule(width,receiptHeight);
+  pageStyle.textContent=thermalPageRule(paper,receiptHeight);
  }
  doc.head.append(pageStyle);
  doc.body.classList.add('pronto-printing');
@@ -212,7 +213,7 @@ export async function queueWindowsSaleReceipt(receipt,options,printer=windowsRec
   const config=await printer.settings();
   if(!config.ok||!config.settings)problem=config.code||'printer_unconfigured';
   else{
-   const result=await printSaleReceipt(receipt,{...options,paperFormat:config.settings.format,send:job=>printer.queue(job)});
+   const result=await printSaleReceipt(receipt,{...options,paperFormat:config.settings.format,position:savedWindowsReceiptPosition(),send:job=>printer.queue(job)});
    if(result.ok)return;
    problem=result.code;
   }

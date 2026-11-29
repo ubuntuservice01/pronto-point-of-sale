@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {printSaleReceipt} from '../src/ui/pronto-sale-success.js';
-import {thermalPaperWidth,savedThermalPaperWidth,saveThermalPaperWidth,thermalPageHeightMm,thermalPageRule} from '../src/ui/pronto-thermal-paper.js';
+import {thermalPaperWidth,savedThermalPaperWidth,saveThermalPaperWidth,thermalPageHeightMm,thermalPageRule,thermalReceiptLayout} from '../src/ui/pronto-thermal-paper.js';
 
 test('thermal widths are restricted to 58 or 80 mm and saved per device',()=>{
  const values=new Map();
@@ -46,7 +46,7 @@ test('cashier receipt is prepared for a narrow roll before invoking system print
  printSaleReceipt(receipt,{doc,win,paperWidth:58});
  assert.equal(printed,true);
  assert.equal(page.style.properties['--pronto-paper-width'],'58mm');
- assert.equal(page.style.properties['--pronto-content-width'],'54mm');
+ assert.equal(page.style.properties['--pronto-content-width'],'48mm');
  assert.equal(printStyle.textContent,'@page{size:58mm 107mm;margin:0}');
  assert.match(page.innerHTML,/Arroz/);
  assert.ok(doc.body.classList.values.has('pronto-printing'));
@@ -63,4 +63,11 @@ test('cashier receipt styles isolate the ticket from full-page report printing',
  assert.match(css,/width:var\(--pronto-paper-width\)/);
  assert.match(css,/body\.pronto-printing > :not\(#pronto-sale-print\)/);
  assert.match(reports,/@page\{size:A4/); // Management reports still use A4.
+});
+
+test('80 mm receipts stay within 72 mm and move only within the printable area',()=>{
+ assert.deepEqual(['left','center','right'].map(position=>thermalReceiptLayout('80',position)),[
+  {paper:80,content:70,left:4},{paper:80,content:70,left:5},{paper:80,content:70,left:6}
+ ]);
+ assert.deepEqual(thermalReceiptLayout('80','invalid'),thermalReceiptLayout('80','center'));
 });

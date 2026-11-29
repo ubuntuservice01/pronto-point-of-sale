@@ -1,3 +1,4 @@
+import {thermalReceiptStyle} from './ui/pronto-thermal-paper.js';
 import {windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {esc} from './supabase-shop-core.js';
 import {receiptMarkup} from './ui/pronto-sale-success.js';
@@ -17,10 +18,10 @@ export function receiptSettingsFromForm(form){
  });
 }
 
-export function renderReceiptSettingsPreview({receipt,branding,logoUrl,receiptPreferences}){
- const format=receiptPreferences.paperFormat;
- const width=format==='a4'?186:Number(format);
- return '<div class="shop-receipt-preview" style="--receipt-preview-width:'+width+'mm">'+
+export function renderReceiptSettingsPreview({receipt,branding,logoUrl,receiptPreferences,paperFormat,position}){
+ const format=paperFormat||receiptPreferences.paperFormat;
+ const style=format==='a4'?'--pronto-paper-width:186mm':thermalReceiptStyle(format,position);
+ return '<div class="shop-receipt-preview" style="'+style+'">'+
   receiptMarkup(receipt,{branding,logoUrl,receiptPreferences,example:true})+'</div>';
 }
 
