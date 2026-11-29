@@ -69,12 +69,18 @@ function simulatedSupabase(state){
    return reply(200,{started_at:new Date(start).toISOString(),trial_expires_at:new Date(start+10*864e5).toISOString(),
     expires_at:new Date(start+10*864e5).toISOString(),is_trial:true,expired:false});
   }
-  if(path==='/auth/v1/user')return reply(200,{id:USER,email:s.email,app_metadata:{}});
+ if(path.startsWith('/auth/v1/token?grant_type=password')&&s.staff)return reply(200,session);
+  if(path==='/auth/v1/user'){
+   if(method==='PUT')s.provisional=false;
+   return reply(200,{id:USER,email:s.email,app_metadata:{pronto_password_change_required:s.provisional===true}});
+  }
   if(path==='/rest/v1/rpc/pronto_admin_status')return reply(200,false);
-  if(path.startsWith('/rest/v1/pronto_memberships?'))return reply(200,s.hasShop||state.shopCreated?[{business_id:SHOP,role:'owner',active:true}]:[]);
+  if(path.startsWith('/rest/v1/pronto_memberships?'))return reply(200,s.staff&&!s.hiddenMembership?[{business_id:SHOP,role:'kitchen',active:true}]:s.hasShop||state.shopCreated?[{business_id:SHOP,role:'owner',active:true}]:[]);
   if(path.startsWith('/rest/v1/pronto_businesses?'))return reply(200,[{id:SHOP,name:'Mercearia da Ana',status:'active'}]);
-  if(path==='/rest/v1/rpc/pronto_my_access_status')return reply(200,{allowed:true,reason:'open'});
-  if(path==='/rest/v1/rpc/pronto_session_pin')return reply(200,{configured:false});
+  if(path==='/rest/v1/rpc/pronto_kitchen_businesses')return reply(200,[{id:SHOP,name:'Restaurante de teste',status:'active',business_type:'restaurant'}]);
+  if(path==='/rest/v1/rpc/pronto_kitchen_queue')return reply(200,{branches:[],orders:[],has_more:false});
+  if(path==='/rest/v1/rpc/pronto_my_access_status')return reply(200,s.staff?{allowed:true,reason:'open'}:{allowed:false,reason:'not_associated'});
+  if(path==='/rest/v1/rpc/pronto_session_pin')return reply(200,payload.p_action==='status'?{configured:false}:{ok:true});
   if(path==='/auth/v1/logout')return reply(204);
   state.unexpected.push(method+' '+path);
   return reply(404,{message:'not_simulated'});
@@ -268,6 +274,21 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   assert.equal(count('/auth/v1/signup'),0,'logged-in activation never signs up');
   await js('document.querySelector("#pronto-activation-continue").click(),true');
   await until(pinScreen,'PIN screen after activation from login');
+
+  const staffLogin={email:'cozinha@loja.test',password:'senha-provisoria-123'};
+  await fresh({email:staffLogin.email,staff:true,provisional:true});
+  await fill('#pronto-auth-check-form',staffLogin);
+  await until('/Criar nova palavra-passe/.test(document.querySelector("#pronto-pin-title")?.textContent)','staff provisional password screen');
+  await fill('#pronto-pin-form',{current_password:staffLogin.password,new_password:'outra-senha-forte-123',confirm_password:'outra-senha-forte-123'});
+  await until('/Criar PIN/.test(document.querySelector("#pronto-pin-title")?.textContent)','staff PIN setup');
+  await fill('#pronto-pin-form',{new:'14725',confirm:'14725'});
+  await until('!!document.querySelector("#kitchen-branch")&&document.body.innerText.includes("Restaurante de teste")','staff kitchen workspace');
+  assert.equal(count('/rest/v1/rpc/pronto_self_service_register'),0);
+
+  await fresh({email:staffLogin.email,staff:true,provisional:true,hiddenMembership:true});
+  await fill('#pronto-auth-check-form',staffLogin);
+  await until('!!document.querySelector("#pronto-auth-check-logout")','staff membership unavailable');
+  assert.equal(await js('!!document.querySelector("#pronto-complete-registration")'),false);
 
   assert.deepEqual(state.unexpected,[],'unsimulated Supabase calls');
   assert.deepEqual(state.leaked,[],'requests to external hosts');

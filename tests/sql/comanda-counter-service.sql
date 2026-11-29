@@ -24,6 +24,12 @@ begin
  perform set_config('request.jwt.claim.sub',v_owner::text,true);
  perform public.pronto_owner_assign_staff_with_branches(v_company,v_attendant,'Conta Comanda','comanda',array[v_branch]);
  perform set_config('request.jwt.claim.sub',v_attendant::text,true);
+ if (select count(*) from public.pronto_memberships where user_id=v_attendant and business_id=v_company and active)<>1 then
+  raise exception 'restaurant_staff_login_membership_hidden';
+ end if;
+ if exists(select 1 from public.pronto_memberships where user_id<>v_attendant) then
+  raise exception 'restaurant_staff_other_memberships_visible';
+ end if;
  if jsonb_array_length(public.pronto_comanda_branches(v_company))<>1 then raise exception 'comanda_branch_scope'; end if;
  begin
   perform public.pronto_restaurant_snapshot(v_company,v_other);

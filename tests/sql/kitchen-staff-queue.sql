@@ -41,6 +41,12 @@ begin
  perform set_config('request.jwt.claim.sub',v_owner::text,true);
  perform public.pronto_owner_assign_staff_with_branches(v_business,v_cook,'Operador Cozinha','kitchen',array[v_a,v_b]);
  perform set_config('request.jwt.claim.sub',v_cook::text,true);
+ if (select count(*) from public.pronto_memberships where user_id=v_cook and business_id=v_business and active)<>1 then
+  raise exception 'restaurant_staff_login_membership_hidden';
+ end if;
+ if exists(select 1 from public.pronto_memberships where user_id<>v_cook) then
+  raise exception 'restaurant_staff_other_memberships_visible';
+ end if;
  v_result:=public.pronto_kitchen_businesses();
  if v_result#>>'{0,name}' is distinct from 'Kitchen test' or jsonb_array_length(v_result)<>1 then
   raise exception 'kitchen_grants';
