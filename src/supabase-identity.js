@@ -20,7 +20,7 @@ import {normalizeReturnSnapshot} from './supabase-returns-ui.js';
 import {normalizeInventorySnapshot} from './supabase-inventory-ui.js';
 import {normalizeStockConference} from './stock-conference-ui.js';
 import {normalizeReports} from './supabase-reports-ui.js';
-import {normalizeDocumentBranding,serializeDocumentBranding} from './supabase-document-branding.js';
+import {normalizeDocumentBranding,serializeDocumentBranding,documentLogoIssue,DOCUMENT_LOGO_TYPES} from './supabase-document-branding.js';
 import {normalizeTransferSnapshot} from './supabase-transfers-ui.js';
 import {normalizeStaffSnapshot} from './supabase-team-management-ui.js';
 import {normalizeSuspendedCash} from './supabase-staff-cash-ui.js';
@@ -502,10 +502,8 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   return normalizeDocumentBranding(rows[0]);
  }
  async function uploadDocumentLogo(businessId,file){
-  if(!uuid(businessId)||!file||typeof file.size!=='number'||file.size<1||file.size>2097152)
-   throw Error('document_logo_invalid');
-  const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type];
-  if(!ext)throw Error('document_logo_invalid');
+  if(!uuid(businessId)||documentLogoIssue(file))throw Error('document_logo_invalid');
+  const ext=DOCUMENT_LOGO_TYPES[file.type];
   if(sessionLocked)throw Error('pin_screen_locked');
   if(!session)throw Error('supabase_unauthorized');
   await ensureFresh();
@@ -515,7 +513,13 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
     'Content-Type':file.type,'x-upsert':'false'},
    cache:'no-store',credentials:'omit',redirect:'error',body:file
   });
-  if(!response.ok)throw Error('document_logo_upload_failed');
+  if(!response.ok){
+   const result=await response.json().catch(()=>null);
+   if([401,403].includes(response.status)||/row.level security|accessdenied|unauthorized/i.test(
+    String(result?.message||'')+' '+String(result?.error||'')+' '+String(result?.code||'')
+   ))throw Error('document_logo_access_denied');
+   throw Error('document_logo_upload_failed');
+  }
   return path;
  }
  async function documentLogoUrl(path){

@@ -33,7 +33,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML} from './supabase-document-branding.js';
+import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
 const maputoDate=(time=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit'}).format(time);
@@ -1252,18 +1252,34 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(el.name==='document_logo'&&el.form?.id==='shop-document-settings-form'){
    const form=el.form,file=el.files[0];
+   const preview=form.querySelector('[data-document-logo-preview]');
+   const current=form.querySelector('[data-document-logo-current]');
+   const status=form.querySelector('#shop-document-logo-status');
+   const report=message=>{el.setCustomValidity(message);status.textContent=message;};
+   report('');
    selectedAppearanceLogo.delete(form);
+   preview.hidden=true;preview.removeAttribute('src');current.hidden=false;
    updateAppearancePreview(form);
-   if(file&&file.size>0&&file.size<=2097152&&['image/png','image/jpeg','image/webp'].includes(file.type)){
-    const reader=new FileReader();
-    reader.addEventListener('load',()=>{
-     if(form.isConnected&&el.files[0]===file){
-      selectedAppearanceLogo.set(form,reader.result);
-      updateAppearancePreview(form);
-     }
-    });
-    reader.readAsDataURL(file);
-   }
+   if(!file)return;
+   const issue=documentLogoIssue(file);
+   if(issue){report(issue);return;}
+   const stillSelected=()=>form.isConnected&&el.files[0]===file;
+   const unreadable=()=>{if(stillSelected())report('Não foi possível abrir a imagem. Escolha outro ficheiro.');};
+   const reader=new FileReader();
+   reader.addEventListener('error',unreadable,{once:true});
+   reader.addEventListener('load',()=>{
+    if(!stillSelected())return;
+    const image=new Image();
+    image.src=reader.result;
+    void image.decode().then(()=>{
+     if(!stillSelected())return;
+     selectedAppearanceLogo.set(form,reader.result);
+     preview.src=reader.result;preview.hidden=false;current.hidden=true;
+     status.textContent='Logótipo seleccionado e pronto para guardar.';
+     updateAppearancePreview(form);
+    }).catch(unreadable);
+   },{once:true});
+   reader.readAsDataURL(file);
    return;
   }
   if(el.id==='shop-sale-catalog-filter'&&view==='sell'){
@@ -1416,6 +1432,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    catch(error){return showMessage(error.message==='document_nuit_invalid'
     ?'Introduza os 9 dígitos do NUIT da empresa.':'Confirme o nome comercial e o e-mail.',true);}
    const file=form.elements.namedItem('document_logo').files[0];
+   if(file){
+    const issue=documentLogoIssue(file);
+    if(issue)return showMessage(issue,true);
+    if(!selectedAppearanceLogo.has(form))return showMessage('Aguarde pela pré-visualização do logótipo antes de guardar.',true);
+   }
    busy=true;showMessage('A guardar personalização na nuvem...');
    try{
     if(file&&file.size>0)raw.logoPath=await client.uploadDocumentLogo(grant.id,file);
@@ -1426,7 +1447,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      catch{/* The saved settings can be shown with the default logo. */}
     }
     render();showMessage('Personalização guardada.');
-   }catch(e){showMessage('Não foi possível guardar a personalização: '+String(e.message||'erro'),true);}
+   }catch(error){
+    const message={
+     document_logo_access_denied:'O envio do logótipo foi recusado. Actualize a página e confirme que entrou como proprietário.',
+     document_logo_upload_failed:'Não foi possível enviar o logótipo. Verifique a ligação e tente novamente.'
+    }[error.message];
+    showMessage(message||'Não foi possível guardar a personalização. Actualize a página e tente novamente.',true);
+   }
    finally{finishBusy();}
    return;
   }
