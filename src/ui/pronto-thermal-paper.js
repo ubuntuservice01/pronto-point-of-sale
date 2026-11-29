@@ -45,3 +45,22 @@ export function thermalPageRule(width,heightMm){
  const height=Math.max(60,Math.ceil(Number(heightMm)||60));
  return `@page{size:${paper}mm ${height}mm;margin:0}`;
 }
+
+// Keep the content inside the printable area of common thermal rolls.
+export const RECEIPT_POSITIONS=Object.freeze({left:'Esquerda',center:'Centro',right:'Direita'});
+
+export function receiptPosition(value){
+ return Object.hasOwn(RECEIPT_POSITIONS,value)?value:'center';
+}
+
+export function thermalReceiptLayout(format,position){
+ const paper=thermalPaperWidth(format);
+ const content=paper-10;
+ const left=4+({left:0,center:1,right:2}[receiptPosition(position)]);
+ return {paper,content,left};
+}
+
+export function thermalReceiptStyle(format,position){
+ const {paper,content,left}=thermalReceiptLayout(format,position);
+ return '--pronto-paper-width:'+paper+'mm;--pronto-content-width:'+content+'mm;--pronto-content-left:'+left+'mm';
+}

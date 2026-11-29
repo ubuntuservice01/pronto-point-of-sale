@@ -249,7 +249,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   hydrateProductPhotos();
-  void mountWindowsReceiptSettings(root.querySelector('[data-windows-print-settings]'));
+  void mountWindowsReceiptSettings(root.querySelector('[data-windows-print-settings]'),undefined,updateReceiptPreview);
  };
  const catalogSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='catalogo'&&Boolean(catalogPreferences);
  const updateSaleResults=()=>{
@@ -743,8 +743,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const receiptSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='taloes'&&Boolean(receiptPreferences);
  const makeReceiptPreview=form=>({
   receipt:sampleSaleReceipt(grant.name,branches.find(branch=>branch.id===branchId)?.name||''),
-  branding,logoUrl:brandLogoUrl,receiptPreferences:receiptSettingsFromForm(form)
+  branding,logoUrl:brandLogoUrl,receiptPreferences:receiptSettingsFromForm(form),
+  paperFormat:root.querySelector('[data-windows-printer-format]')?.value,
+  position:root.querySelector('[data-windows-printer-position]')?.value
  });
+ const updateReceiptPreview=()=>{
+  const form=root.querySelector('#shop-receipt-settings-form');
+  const preview=form?.querySelector('#shop-receipt-settings-preview');
+  if(preview)preview.innerHTML=renderReceiptSettingsPreview(makeReceiptPreview(form));
+ };
  const printConfirmedReceipt=(receipt,options,paperFormat)=>{
   const desktop=windowsReceiptPrinter();
   if(desktop)return queueWindowsSaleReceipt(receipt,options,desktop).then(()=>showMessage('Recibo enviado para a fila de impressão.'));
@@ -908,7 +915,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const form=el.closest('#shop-receipt-settings-form');
    if(!form||!receiptSettingsOpen())return;
    const {receipt,...options}=makeReceiptPreview(form);
-   const paperFormat=root.querySelector('[data-windows-printer-format]')?.value||options.receiptPreferences.paperFormat;
+   const paperFormat=options.paperFormat||options.receiptPreferences.paperFormat;
    try{printSaleReceipt(receipt,{...options,paperFormat,example:true});}
    catch{showMessage('Não foi possível abrir a impressão de teste neste dispositivo.',true);}
    return;
@@ -1448,8 +1455,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    updateTablePayment(el.form);return;
   }
   if(el.form?.id==='shop-receipt-settings-form'&&receiptSettingsOpen()){
-   const preview=el.form.querySelector('#shop-receipt-settings-preview');
-   if(preview)preview.innerHTML=renderReceiptSettingsPreview(makeReceiptPreview(el.form));
+   updateReceiptPreview();
    return;
   }
   if(el.form?.id==='shop-document-settings-form'&&
