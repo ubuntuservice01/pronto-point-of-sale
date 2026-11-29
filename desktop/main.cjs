@@ -1,0 +1,96 @@
+const {app,BrowserWindow,ipcMain,shell}=require('electron');
+const path=require('node:path');
+const fs=require('node:fs/promises');
+const {WEB_ORIGIN,trustedPage,formatSettings,receiptPrintOptions}=require('./local-print.cjs');
+
+let window;
+let printInProgress=false;
+let savingPrinter=false;
+const settingsPath=()=>path.join(app.getPath('userData'),'impressora.json');
+
+async function printerSettings(){
+ try{return formatSettings(JSON.parse(await fs.readFile(settingsPath(),'utf8')));}
+ catch(error){
+  if(error instanceof SyntaxError||error.code==='ENOENT')return null;
+  throw error;
+ }
+}
+
+async function savePrinterSettings(value){
+ const savedAt=settingsPath(),temporary=savedAt+'.tmp';
+ await fs.mkdir(path.dirname(savedAt),{recursive:true});
+ await fs.writeFile(temporary,JSON.stringify(value),'utf8');
+ await fs.rename(temporary,savedAt);
+}
+
+function printHandler(channel,handler){
+ ipcMain.handle('pronto-print:'+channel,async(event,value)=>{
+  const contents=window?.webContents;
+  if(!contents||contents!==event.sender||event.senderFrame!==contents.mainFrame||!trustedPage(event.senderFrame.url))
+   return {ok:false,code:'forbidden'};
+  try{return await handler(contents,value);}
+  catch{return {ok:false,code:'device_error'};}
+ });
+}
+
+printHandler('settings',async contents=>({
+ ok:true,settings:await printerSettings(),
+ printers:(await contents.getPrintersAsync()).map(p=>({name:p.name,label:p.displayName||p.name}))
+}));
+
+printHandler('save',async(contents,value)=>{
+ if(printInProgress||savingPrinter)return {ok:false,code:'busy'};
+ const valid=formatSettings(value);
+ if(!valid)return {ok:false,code:'invalid_settings'};
+ savingPrinter=true;
+ try{
+  if(!(await contents.getPrintersAsync()).some(p=>p.name===valid.printer))return {ok:false,code:'printer_missing'};
+  await savePrinterSettings(valid);
+  return {ok:true};
+ }finally{savingPrinter=false;}
+});
+
+printHandler('queue',async(contents,job)=>{
+ if(printInProgress||savingPrinter)return {ok:false,code:'busy'};
+ printInProgress=true;
+ try{
+  const settings=await printerSettings();
+  if(!settings)return {ok:false,code:'printer_unconfigured'};
+  const options=receiptPrintOptions(settings,job);
+  if(!options)return {ok:false,code:'invalid_settings'};
+  if(!(await contents.getPrintersAsync()).some(p=>p.name===settings.printer))return {ok:false,code:'printer_missing'};
+  if(contents.isDestroyed()||!trustedPage(contents.getURL()))return {ok:false,code:'forbidden'};
+  return await new Promise(resolve=>contents.print(options,success=>
+   resolve(success?{ok:true}:{ok:false,code:'device_error'})));
+ }finally{printInProgress=false;}
+});
+
+function createWindow(){
+ window=new BrowserWindow({
+  title:'Pronto POS',width:1280,height:850,minWidth:640,minHeight:480,autoHideMenuBar:true,
+  webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}
+ });
+ window.webContents.on('will-navigate',event=>{if(!trustedPage(event.url))event.preventDefault();});
+ window.webContents.on('will-redirect',event=>{
+  if(event.isMainFrame&&!trustedPage(event.url))event.preventDefault();
+ });
+ window.webContents.setWindowOpenHandler(({url})=>{
+  // Existing report and document previews write their HTML to an empty window.
+  if(url==='about:blank')return {action:'allow',overrideBrowserWindowOptions:{
+   webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:undefined}
+  }};
+  if(trustedPage(url)||url.startsWith('https://wa.me/'))void shell.openExternal(url).catch(()=>{});
+  return {action:'deny'};
+ });
+ window.on('closed',()=>{window=null;});
+ window.loadURL(WEB_ORIGIN).catch(()=>{});
+}
+
+if(app.requestSingleInstanceLock()){
+ app.on('second-instance',()=>{
+  if(window?.isMinimized())window.restore();
+  window?.focus();
+ });
+ app.whenReady().then(createWindow);
+ app.on('window-all-closed',()=>app.quit());
+}else app.quit();

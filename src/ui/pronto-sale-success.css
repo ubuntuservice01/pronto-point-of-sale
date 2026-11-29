@@ -53,3 +53,8 @@ dialog.pronto-sale-success-dialog{max-width:480px;text-align:center;padding:26px
 .shop-receipt-preview{max-width:min(100%,var(--receipt-preview-width));margin:14px auto 0;padding:2mm;border:1px solid #d9e3e8;background:#fff}
 .pronto-receipt-footer-note{white-space:pre-wrap}
 @media(max-width:440px){.pronto-sale-paper-setting{display:grid}.pronto-sale-paper-setting select{width:100%}}
+
+.pronto-sale-print-error{color:#8d2434;font-size:13px;line-height:1.5;text-align:left}
+[data-windows-print-settings]{border:1px solid #dce9e4;border-radius:10px;padding:12px;margin:12px 0}
+[data-windows-print-settings] h4,[data-windows-printer-status]{margin:0}
+[data-windows-printer-status]:empty{display:none}
