@@ -341,3 +341,25 @@
 .kitchen-state[data-kitchen-state="ready"]{background:#def4e7;color:#195b38}
 .kitchen-state[data-kitchen-state="cancelled"]{background:#fbe5e7;color:#882537}
 .kitchen-duration strong{font-variant-numeric:tabular-nums}
+
+.operations-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
+.operations-heading h2,.operations-heading h3{margin:0}
+.operations-heading p{margin:4px 0 0}
+.shop-form.operations-filter{display:grid;grid-template-columns:minmax(180px,1.2fr) repeat(2,minmax(124px,.7fr)) minmax(185px,1fr) auto;align-items:end;gap:12px;margin-top:16px}
+.operations-filter label{min-width:0}
+.operations-filter button{margin:0;white-space:nowrap;padding-inline:14px}
+.operations-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:16px 0 0}
+.operations-metric{display:flex;flex-direction:column;gap:4px;min-height:90px;padding:12px;border:1px solid #dce9e4;border-radius:10px;background:#f6faf8}
+.operations-metric dt{font-size:.9rem;line-height:1.35;color:#345d52}
+.operations-metric dd{margin:0;font-size:1.45rem;font-weight:750}
+.operations-link{min-height:44px;padding:6px 10px;border:1px solid #b4d8ce;border-radius:9px;color:#086655;background:#eff8f4}
+.operations-metric .operations-link{font-size:.85rem}
+.operations-list{list-style:none;padding:0;margin:0}
+.operations-event{display:flex;justify-content:space-between;gap:8px 18px;padding:13px 0;border-bottom:1px solid #e1ebe7;overflow-wrap:anywhere}
+.operations-event p{margin:4px 0 0}
+.operations-event-time{display:grid;gap:3px;text-align:right;align-content:start}
+.operations-event-time time{font-size:.84rem;color:#416259}
+.operations-pages{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
+.operations-pages button{min-height:44px}
+@media(max-width:1050px){.shop-form.operations-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.operations-filter button{grid-column:1/-1}}
+@media(max-width:480px){.operations-filter label:first-child,.operations-filter label:nth-child(4){grid-column:1/-1}.operations-event{display:grid}.operations-event-time{text-align:left}}

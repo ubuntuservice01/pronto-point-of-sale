@@ -25,6 +25,7 @@ const viewRoles = {
  shopping_list:['owner','manager','stock','finance'],
  reports:['owner','manager','cashier','finance'],
  counter_summary:['owner'],
+ operations:['owner','manager'],
  branding:['owner'],
  settings:['owner'],
  team:['owner'],
@@ -38,6 +39,7 @@ const viewRoles = {
  counter:['owner','manager','cashier'],
 };
 const menuItems = [
+ ['operations','Painel de operações'],
  ['sell','Vender'],
  ['products','Produtos e stock'],
  ['cash','Caixa'],
@@ -70,7 +72,7 @@ const menuItems = [
 
 const pharmacyViews=['pharmacy','trace'];
 const restaurantViews=['restaurant','kitchen','counter'];
-const settingsViews=['team','settings','audit','branches'];
+const settingsViews=['team','settings','audit','branches','operations'];
 const validShopRole=role=>SHOP_NAVIGATION_ROLES.some(([id])=>id===role);
 
 export function canOpenShopView(view,role,businessType){
