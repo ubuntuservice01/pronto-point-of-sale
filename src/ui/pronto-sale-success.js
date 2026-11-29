@@ -1,3 +1,4 @@
+import {saleReference} from '../sale-reference.js';
 // Confirmed sale summary. Only successful server responses may reach this screen.
 // Printable document is explicitly an operational receipt, not a fiscal invoice.
 import {windowsReceiptPrinter,receiptDeviceError,savedWindowsReceiptPosition} from './pronto-windows-print.js';
@@ -10,7 +11,7 @@ const integer=x=>Number.isSafeInteger(Number(x))&&Number(x)>=0;
 const formatDate=stamp=>new Intl.DateTimeFormat('pt-PT',{
  timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'
 }).format(stamp);
-export function confirmedSaleReceipt({request,result,products,shop,branch,seller,at=new Date()}){
+export function confirmedSaleReceipt({request,result,products,shop,branch,seller,at=new Date(),referenceDate=at}){
  if(!result||typeof result.sale_id!=='string'||!result.sale_id||
   !request||!Array.isArray(request.items)||!request.items.length)throw Error('sale_not_confirmed');
  const catalog=new Map((products||[]).map(p=>[p.id,p]));
@@ -30,7 +31,7 @@ export function confirmedSaleReceipt({request,result,products,shop,branch,seller
  })):[];
  const change=integer(result.change_cents)?Number(result.change_cents):
   Math.max(0,Number(request.cash_received_cents||0)-(payments.find(x=>x.name==='Dinheiro')?.cents||0));
- return {id:result.sale_id,date:formatDate(at),shop:String(shop||'Loja'),
+ return {id:result.sale_id,reference:saleReference(result.sale_id,referenceDate),date:formatDate(at),shop:String(shop||'Loja'),
   branch:String(branch||''),seller:String(seller||''),items,subtotal,discount,total,
   payments,cashReceived:Number(request.cash_received_cents||0),change,
   credit:Boolean(result.debt_id||request.due_on),duplicate:Boolean(result.duplicate)};
@@ -48,7 +49,7 @@ export function savedSaleReceipt({sale,items,payments,shop,branch,seller='',sett
   throw Error('receipt_items_unavailable');
  const allocations=payments.map(row=>({name:methods[row.method]||String(row.method),cents:Number(row.amount_cents)}));
  if(allocations.some(row=>!integer(row.cents)))throw Error('receipt_amount_invalid');
- return {id:sale.id,date:formatDate(stamp),shop,branch,seller,items:lines,subtotal,discount,total,
+ return {id:sale.id,reference:saleReference(sale.id,stamp),date:formatDate(stamp),shop,branch,seller,items:lines,subtotal,discount,total,
   payments:allocations,cashReceived:settlement?.cashReceived??null,change:settlement?.change??null,
   duplicate:settlement?.duplicate===true,credit:sale.method==='credit',historical:!settlement,refunded:sale.status==='refunded'};
 }
@@ -67,7 +68,7 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
   (b.email?'<p>'+esc(b.email)+'</p>':'')+
   (r.branch?'<p>Filial: '+esc(r.branch)+'</p>':'')+'</header>'+
   '<p><b>'+(example?'Teste de impressão · Exemplo':'Comprovativo de venda')+'</b></p>'+
-  '<p>Ref.: '+esc(r.id)+'</p><p>Data: '+esc(r.date)+'</p>'+
+  (r.reference?'<p>Ref.: '+esc(r.reference)+'</p>':'')+'<p>Data: '+esc(r.date)+'</p>'+
   (r.seller?'<p>Operador: '+esc(r.seller)+'</p>':'')+
   '<table><thead><tr><th>Artigo</th><th>Valor</th></tr></thead><tbody>'+rows+'</tbody></table>'+
   '<div class="pronto-receipt-totals">'+
@@ -97,7 +98,7 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
    '<div class="pronto-sale-success-total">'+MONEY(receipt.total)+'</div>'+
    (receipt.change!=null&&receipt.payments.some(p=>p.name==='Dinheiro')?
     '<div class="pronto-sale-success-change"><span>Troco a entregar</span><strong>'+MONEY(receipt.change)+'</strong></div>':'')+
-   '<p class="pronto-sale-success-ref">Referência: '+esc(receipt.id.slice(0,8))+'</p>'+
+   (receipt.reference?'<p class="pronto-sale-success-ref">Referência: '+esc(receipt.reference)+'</p>':'')+
    (receipt.duplicate?'<p class="pronto-sale-success-note">Esta venda já estava registada. Não foi duplicada.</p>':'')+
    (desktop?'<p class="pronto-sale-print-help">Usa a impressora guardada nas definições deste computador.</p>':
    '<div class="pronto-sale-paper-setting"><label for="pronto-sale-paper-width">Papel neste dispositivo</label>'+

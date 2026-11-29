@@ -1,3 +1,4 @@
+import {saleReference} from './sale-reference.js';
 import {thermalReceiptStyle} from './ui/pronto-thermal-paper.js';
 import {windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {esc} from './supabase-shop-core.js';
@@ -5,7 +6,7 @@ import {receiptMarkup} from './ui/pronto-sale-success.js';
 import {normalizeSaleReceiptPreferences,RECEIPT_PAPER_LABELS} from './sale-receipt-preferences.js';
 
 export function sampleSaleReceipt(shop,branch){
- return {id:'EXEMPLO',date:'01/01/2026, 10:00',shop,branch,seller:'',
+ return {id:'EXEMPLO',reference:saleReference('EXEMPLO','2026-01-01T08:00:00Z'),date:'01/01/2026, 10:00',shop,branch,seller:'',
   items:[{name:'Produto de exemplo',qty:2,unit:'un',unitCents:7500,lineCents:15000}],
   subtotal:15000,discount:0,total:15000,payments:[{name:'Dinheiro',cents:15000}],
   cashReceived:20000,change:5000};

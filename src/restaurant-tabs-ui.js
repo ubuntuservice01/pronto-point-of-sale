@@ -1,3 +1,4 @@
+import {saleReference} from './sale-reference.js';
 import {esc,MONEY,toQuantity} from './supabase-shop-core.js';
 
 import {renderKitchenStatus} from './kitchen-timing.js';
@@ -162,5 +163,5 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
  return header+'<div class="shop-two">'+tables+start+'</div>'+orders+
   (!comanda&&paid.length?'<section class="shop-box"><h3>Mesas pagas recentemente</h3>'+
    paid.map(t=>'<p>'+label(t)+' · '+MONEY(t.total_cents)+' · '+time(t.closed_at)+
-    ' · Venda '+esc(t.sale_id?.slice(0,8))+'</p>').join('')+'</section>':'');
+    ' · Venda '+esc(saleReference(t.sale_id,t.closed_at)||'—')+'</p>').join('')+'</section>':'');
 }
