@@ -7,7 +7,7 @@
   color: #16372e;
 }
 
-body:has(.shop-layout) .pronto-support {
+body:has(.shop-layout) > .pronto-support {
   bottom: calc(58px + env(safe-area-inset-bottom));
 }
 
@@ -43,32 +43,39 @@ body:has(.shop-layout) .pronto-support {
 }
 
 .pronto-support-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 18px;
-  border: 1.5px solid currentColor;
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 1;
+  display: block;
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 
-.pronto-support-icon::after {
-  position: absolute;
-  right: 3px;
-  bottom: -3px;
-  width: 4px;
-  height: 4px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  background: #086c55;
-  transform: skewY(-36deg);
-  content: "";
+@media (prefers-reduced-motion: no-preference) {
+  .pronto-support:not([open]) > summary:not(:hover, :focus-visible) .pronto-support-icon {
+    animation: pronto-support-float 2.8s ease-in-out infinite;
+  }
 }
 
-.pronto-support > summary:hover .pronto-support-icon::after {
-  background: #075c49;
+@keyframes pronto-support-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.pronto-pin-backdrop > .pronto-support {
+  z-index: 4;
+}
+
+@media (max-width: 550px) {
+  .pronto-pin-backdrop > .pronto-support > summary {
+    justify-content: center;
+    box-sizing: border-box;
+    width: 49px;
+    min-height: 49px;
+    padding: 0;
+  }
+
+  .pronto-pin-backdrop .pronto-support-label {
+    display: none;
+  }
 }
 
 .pronto-support-panel {
@@ -119,7 +126,7 @@ body:has(.shop-layout) .pronto-support {
 }
 
 @media (max-width: 830px) {
-  body:has(.shop-layout) .pronto-support {
+  body:has(.shop-layout) > .pronto-support {
     bottom: calc(100px + env(safe-area-inset-bottom));
   }
 }
