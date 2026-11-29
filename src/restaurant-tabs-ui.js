@@ -1,6 +1,6 @@
 import {esc,MONEY,toQuantity} from './supabase-shop-core.js';
 
-const kitchenLabels={queued:'Na fila',preparing:'Em preparação',ready:'Pronto'};
+import {renderKitchenStatus} from './kitchen-timing.js';
 const dateTime=new Intl.DateTimeFormat('pt-MZ',{
  timeZone:'Africa/Maputo',dateStyle:'short',timeStyle:'short'
 });
@@ -54,7 +54,7 @@ export function renderCounterQueue({snapshot,role}){
   '<button type="button" data-shop-view="restaurant">Ver comandas</button></div></section>';
  if(!snapshot)return header;
  const priority={pending:0,cancel_review:1,cancelled:2,delivered:3};
- const orders=snapshot.tabs.flatMap(t=>t.items.filter(i=>i.counter_status).map(i=>({t,i})))
+ const orders=snapshot.tabs.flatMap(t=>t.items.filter(i=>i.counter_status&&!i.kitchen_status).map(i=>({t,i})))
   .sort((a,b)=>priority[a.i.counter_status]-priority[b.i.counter_status]||Date.parse(a.i.added_at)-Date.parse(b.i.added_at));
  const cards=orders.map(({t,i})=>{
   const deliver=t.state==='open'&&i.counter_status==='pending'?
@@ -88,17 +88,21 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
  const open=snapshot.tabs.filter(t=>t.state==='open')
   .sort((a,b)=>Number(Boolean(b.bill_requested_at))-Number(Boolean(a.bill_requested_at)));
  if(kitchen){
-  const queue=open.flatMap(t=>t.items.filter(i=>i.kitchen_status).map(i=>({t,i})))
+  const queue=open.flatMap(t=>t.items.filter(i=>i.kitchen_status&&i.kitchen_status!=='cancelled').map(i=>({t,i})))
    .sort((a,b)=>Number(a.i.kitchen_status==='ready')-Number(b.i.kitchen_status==='ready')||
     Date.parse(a.i.added_at)-Date.parse(b.i.added_at));
   return header+'<section class="shop-box"><h3>Fila deste balcão</h3>'+
    (queue.map(({t,i})=>'<article class="credit-debt-item"><strong>'+label(t)+' · '+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+'</strong>'+
-    '<span class="credit-tag">'+esc(kitchenLabels[i.kitchen_status])+'</span>'+
+    renderKitchenStatus(i)+
     '<p>Enviado em '+time(i.added_at)+'</p>'+
     (i.kitchen_note?'<p>'+esc(i.kitchen_note)+'</p>':'')+
     (i.kitchen_status==='ready'?'':'<form class="shop-form" data-shop-form="restaurant_kitchen_update">'+
      hidden('tab_id',t.id)+hidden('item_id',i.id)+hidden('status',i.kitchen_status==='queued'?'preparing':'ready')+
-     '<button type="submit">'+(i.kitchen_status==='queued'?'Começar preparação':'Marcar como pronto')+'</button></form>')+
+     '<button class="shop-submit" type="submit">'+(i.kitchen_status==='queued'?'Começar preparação':'Marcar como pronto')+'</button></form>')+
+    (['queued','preparing'].includes(i.kitchen_status)&&['owner','manager'].includes(role)?
+     '<details><summary>Cancelar pedido da cozinha</summary>'+
+     actionForm('kitchen_cancel',t,'<label>Motivo<textarea name="reason" required minlength="3" maxlength="180"></textarea></label>'+
+      '<button type="submit">Confirmar cancelamento</button>',i)+'</details>':'')+
     '</article>').join('')||'<p class="shop-help">Não há pedidos de cozinha para mostrar.</p>')+'</section>';
  }
 
@@ -124,8 +128,8 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
    const counterPending=t.items.some(i=>['pending','cancel_review'].includes(i.counter_status));
    const activeItems=t.items.some(i=>i.counter_status!=='cancelled');
    const lines=t.items.map(i=>'<li>'+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+
-    (i.kitchen_status?' · '+esc(kitchenLabels[i.kitchen_status]):'')+
-    (i.counter_status?' · '+esc(counterLabels[i.counter_status])+counterHistory(i):'')+
+    (i.kitchen_status?' '+renderKitchenStatus(i)+(i.cancel_reason?'<p>Motivo: '+esc(i.cancel_reason)+'</p>':''):'')+
+    (i.counter_status&&!i.kitchen_status?' · '+esc(counterLabels[i.counter_status])+counterHistory(i):'')+
     (['pending','delivered'].includes(i.counter_status)?cancelButton(t,i):'')+'</li>').join('');
    const add=t.bill_requested_at?'':'<form class="shop-form" data-shop-form="restaurant_item_add">'+hidden('tab_id',t.id)+
     '<label>Produto<select name="product_id" required><option value="">Seleccione</option>'+

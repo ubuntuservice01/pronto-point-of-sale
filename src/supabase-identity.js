@@ -842,13 +842,14 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    method:'POST',payload:{p_action:action,p_data:data}
   });
  }
- async function kitchenQueue(businessId,branchId,cursor=null){
+ async function kitchenQueue(businessId,branchId,cursor=null,today=false){
   if(!uuid(businessId)||(branchId!==null&&!uuid(branchId))||
    (cursor!==null&&(!uuid(cursor.id)||!Number.isFinite(Date.parse(cursor.time)))))throw Error('kitchen_scope');
-  const result=await call('/rest/v1/rpc/pronto_kitchen_queue',{
+  const result=await call(today?'/rest/v1/rpc/pronto_kitchen_today':'/rest/v1/rpc/pronto_kitchen_queue',{
    method:'POST',payload:{p_business:businessId,p_branch:branchId,p_after_time:cursor?.time??null,p_after_id:cursor?.id??null}
   });
-  if(!Array.isArray(result?.branches)||!Array.isArray(result.orders)||typeof result.has_more!=='boolean')
+  if(!Array.isArray(result?.branches)||!Array.isArray(result.orders)||typeof result.has_more!=='boolean'||
+   (today&&(!result.date||!Number.isSafeInteger(result.counts?.total))))
    throw Error('kitchen_invalid_response');
   return result;
  }
@@ -858,6 +859,15 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    method:'POST',payload:{p_business:businessId,p_tab:tabId,p_item:itemId,p_status:status}
   });
   if(result?.id!==itemId||result.status!==status)throw Error('kitchen_invalid_response');
+  return result;
+ }
+ async function kitchenCancel(businessId,branchId,tabId,itemId,reason){
+  if(![businessId,branchId,tabId,itemId].every(uuid)||typeof reason!=='string'||
+   reason.length<3||reason.length>180)throw Error('kitchen_scope');
+  const result=await call('/rest/v1/rpc/pronto_kitchen_cancel',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId,p_tab:tabId,p_item:itemId,p_reason:reason}
+  });
+  if(result?.id!==itemId)throw Error('kitchen_invalid_response');
   return result;
  }
  async function comandaBranches(businessId){
@@ -1095,5 +1105,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }

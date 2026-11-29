@@ -1,3 +1,4 @@
+import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js';
 import {esc} from './supabase-shop-core.js';
 import {renderRestaurantTabs,restaurantServicePayload} from './restaurant-tabs-ui.js';
 
@@ -37,7 +38,10 @@ export function mountComandaDashboard({root,client,account,onLogout}){
    if(signal.aborted||sequence!==request||client.isScreenLocked?.())return;
    const changed=nextBranch!==branchId||JSON.stringify(next)!==JSON.stringify(snapshot)||
     JSON.stringify(allowed)!==JSON.stringify(branches);
-   if(quiet&&nextBranch===branchId&&root.querySelector('form :focus, details[open]'))return;
+   if(quiet&&nextBranch===branchId&&root.querySelector('form :focus, details[open]')){
+    refreshKitchenStatuses(root,next?.tabs||[]);
+    return;
+   }
    if(nextBranch!==branchId)activeTabId='';
    branches=allowed;branchId=nextBranch;snapshot=next;
    if(!next?.tabs.some(t=>t.id===activeTabId&&t.state==='open'))activeTabId='';
@@ -99,6 +103,7 @@ export function mountComandaDashboard({root,client,account,onLogout}){
  },{signal});
  const timer=setInterval(()=>{if(!document.hidden)void refresh(true);},5000);
  signal.addEventListener('abort',()=>clearInterval(timer),{once:true});
+ startPreparationTimers(root,signal);
  render();void refresh();
  return ()=>controller.abort();
 }

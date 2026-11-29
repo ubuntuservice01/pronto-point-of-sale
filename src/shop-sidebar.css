@@ -320,3 +320,24 @@
 .shop-layout .shop-history [data-shop-reprint-sale]{min-height:44px}
 .shop-layout .restaurant-checkout [hidden]{display:none}
 .shop-layout .shop-history>div{flex-wrap:wrap}
+
+.kitchen-content{max-width:1040px;margin-inline:auto}
+.kitchen-sections{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.kitchen-sections button{min-height:44px;padding:8px 14px;border:1px solid #b1d7ca;border-radius:10px;background:#f2f9f6;color:#125447}
+.kitchen-sections button[aria-pressed="true"]{background:#08715d;color:#fff;border-color:#08715d}
+.kitchen-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:0 0 16px}
+.kitchen-counts div{border:1px solid #dcebe5;border-radius:10px;padding:10px 12px;background:#f6faf8}
+.kitchen-counts dt,.kitchen-duration{color:#325f55;font-size:.875rem}
+.kitchen-counts dd{margin:2px 0 0;font-size:1.3rem;font-weight:700}
+.kitchen-tickets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.kitchen-ticket.cash-session-card{margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.kitchen-ticket .cash-session-heading{flex-wrap:wrap}
+.kitchen-ticket p,.kitchen-ticket h3{margin:0;overflow-wrap:anywhere}
+.kitchen-ticket button{margin-top:auto}
+.kitchen-tickets+.credit-debt-actions{margin-top:12px}
+.kitchen-status{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.kitchen-status .credit-tag{margin:0}
+.kitchen-state[data-kitchen-state="preparing"]{background:#fff0ce;color:#6a4200}
+.kitchen-state[data-kitchen-state="ready"]{background:#def4e7;color:#195b38}
+.kitchen-state[data-kitchen-state="cancelled"]{background:#fbe5e7;color:#882537}
+.kitchen-duration strong{font-variant-numeric:tabular-nums}
