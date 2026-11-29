@@ -13,7 +13,7 @@ export function mountSupportChat(support,doc=document){
  const dialog=doc.createElement('dialog');
  dialog.className='pronto-support-chat';
  dialog.setAttribute('aria-labelledby','pronto-chat-title');
- dialog.innerHTML='<header><div><h2 id="pronto-chat-title">Assistente Pronto POS</h2><p>Gunde Service</p></div>'+
+ dialog.innerHTML='<header><div><h2 id="pronto-chat-title">Assistente Pronto POS</h2><p>Ubuntu Service</p></div>'+
   '<button type="button" data-chat-close aria-label="Fechar conversa">×</button></header>'+
   '<div class="pronto-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>'+
   '<div class="pronto-chat-topics" aria-label="Temas de ajuda"></div>'+
@@ -51,7 +51,7 @@ export function mountSupportChat(support,doc=document){
   input.value='';previousId='';
   const personalized=firstName&&!support.closest('.pronto-pin-backdrop')&&
    !doc.querySelector('#app .login-shell');
-  append((personalized?'Olá, '+firstName+'!':'Olá!')+' Sou o assistente virtual da Gunde Service para o Pronto POS. Em que posso ajudar?','assistant');
+  append((personalized?'Olá, '+firstName+'!':'Olá!')+' Sou o assistente virtual da Ubuntu Service para o Pronto POS. Em que posso ajudar?','assistant');
   suggest(starterTopics);
  }
  opener.addEventListener('click',()=>{
