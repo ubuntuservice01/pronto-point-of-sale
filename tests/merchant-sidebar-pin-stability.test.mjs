@@ -49,7 +49,8 @@ test('Every merchant submit prevents default before inspecting busy state',()=>{
  assert.ok(part.indexOf('event.preventDefault();')>0);
  assert.ok(part.indexOf('event.preventDefault();')<part.indexOf('if(busy)return;'));
  assert.match(js,/if\(el\.hasAttribute\('data-shop-menu-toggle'\)\)/);
- assert.match(js,/view=el\.dataset\.shopView;menuOpen=false;/);
+ assert.match(js,/openShopView\(el\.dataset\.shopView\)/);
+ assert.match(js,/view=target;menuOpen=false;/);
  const admin=read('src/supabase-admin-dashboard.js');
  for(const start of ["const submit=async event=>{","const controlForm=async event=>{"]){
   const position=admin.indexOf(start);

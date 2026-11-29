@@ -8,6 +8,10 @@ export function normalizeMozambiquePhone(value){
  return null;
 }
 const validEmail = value => typeof value === 'string' && value.length > 3 && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+import {normalizeSaleReceiptPreferences} from './sale-receipt-preferences.js';
+import {EMPTY_SALE_CATALOG,normalizeSaleCatalogPreferences} from './sale-catalog-preferences.js';
+import {normalizeRoleNavigation} from './shop-navigation.js';
+import {normalizeBusinessModules} from './business-modules.js';
 import {normalizeAdminOverview} from './supabase-admin-model.js';
 import {normalizeMerchantSnapshot} from './supabase-shop-core.js';
 import {normalizeCreditSnapshot} from './supabase-credit-ui.js';
@@ -412,10 +416,74 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   return provisionAccount({businessId,email,name,role,scope:'owner',branchIds});
  }
 
+ async function saleCatalogPreferences(businessId,branchId){
+  if(!uuid(businessId)||!uuid(branchId))throw Error('sale_catalog_scope');
+  const rows=await call('/rest/v1/pronto_sale_catalog_preferences?select=favorite_product_ids,category_order&business_id=eq.'+businessId+'&branch_id=eq.'+branchId);
+  if(!Array.isArray(rows)||rows.length>1)throw Error('sale_catalog_response');
+  return rows.length?normalizeSaleCatalogPreferences(rows[0]):EMPTY_SALE_CATALOG;
+ }
+ async function saveSaleCatalogPreferences(businessId,branchId,preferences){
+  if(!uuid(businessId)||!uuid(branchId))throw Error('sale_catalog_scope');
+  const values={favorite_product_ids:preferences.favoriteProductIds,category_order:preferences.categoryOrder};
+  normalizeSaleCatalogPreferences(values);
+  const rows=await call('/rest/v1/pronto_sale_catalog_preferences?on_conflict=business_id,branch_id',{
+   method:'POST',prefer:'resolution=merge-duplicates,return=representation',
+   payload:{business_id:businessId,branch_id:branchId,...values}
+  });
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('sale_catalog_save_failed');
+  return normalizeSaleCatalogPreferences(rows[0]);
+ }
+ async function shopNavigationPreferences(businessId){
+  if(!uuid(businessId))throw Error('shop_navigation_scope');
+  const rows=await call('/rest/v1/pronto_shop_navigation_preferences?select=role,start_view,shortcut_views&business_id=eq.'+businessId);
+  if(!Array.isArray(rows))throw Error('shop_navigation_response');
+  return rows.map(normalizeRoleNavigation);
+ }
+ async function saveShopNavigation(businessId,role,start,shortcuts){
+  if(!uuid(businessId))throw Error('shop_navigation_scope');
+  const settings=normalizeRoleNavigation({role,start_view:start,shortcut_views:shortcuts});
+  const rows=await call('/rest/v1/pronto_shop_navigation_preferences?on_conflict=business_id,role',{
+   method:'POST',prefer:'resolution=merge-duplicates,return=representation',
+   payload:{business_id:businessId,role:settings.role,start_view:settings.startView,shortcut_views:settings.shortcutViews}
+  });
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('shop_navigation_save_failed');
+  return normalizeRoleNavigation(rows[0]);
+ }
+ async function businessModules(businessId){
+  if(!uuid(businessId))throw Error('business_modules_scope');
+  const rows=await call('/rest/v1/pronto_business_module_preferences?select=enabled_modules&business_id=eq.'+businessId);
+  if(!Array.isArray(rows)||rows.length>1)throw Error('business_modules_response');
+  return rows.length?normalizeBusinessModules(rows[0].enabled_modules):null;
+ }
+ async function saveBusinessModules(businessId,enabledModules){
+  if(!uuid(businessId))throw Error('business_modules_scope');
+  const rows=await call('/rest/v1/pronto_business_module_preferences?on_conflict=business_id',{
+   method:'POST',prefer:'resolution=merge-duplicates,return=representation',
+   payload:{business_id:businessId,enabled_modules:normalizeBusinessModules(enabledModules)}
+  });
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('business_modules_save_failed');
+  return normalizeBusinessModules(rows[0].enabled_modules);
+ }
+ async function saleReceiptPreferences(businessId){
+  if(!uuid(businessId))throw Error('sale_receipt_scope');
+  const rows=await call('/rest/v1/pronto_sale_receipt_preferences?select=paper_format,show_logo,footer_note&business_id=eq.'+businessId);
+  if(!Array.isArray(rows)||rows.length>1)throw Error('sale_receipt_response');
+  return normalizeSaleReceiptPreferences(rows[0]);
+ }
+ async function saveSaleReceiptPreferences(businessId,preferences){
+  if(!uuid(businessId))throw Error('sale_receipt_scope');
+  const {paperFormat,showLogo,footerNote}=normalizeSaleReceiptPreferences(preferences);
+  const rows=await call('/rest/v1/pronto_sale_receipt_preferences?on_conflict=business_id',{
+   method:'POST',prefer:'resolution=merge-duplicates,return=representation',
+   payload:{business_id:businessId,paper_format:paperFormat,show_logo:showLogo,footer_note:footerNote}
+  });
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('sale_receipt_save_failed');
+  return normalizeSaleReceiptPreferences(rows[0]);
+ }
  async function documentSettings(businessId){
   if(!uuid(businessId))throw Error('document_scope');
   const [settings,business]=await Promise.all([
-   call('/rest/v1/pronto_document_settings?select=display_name,phone,address,email,primary_color,secondary_color,template,footer_note,logo_path&business_id=eq.'+businessId),
+   call('/rest/v1/pronto_document_settings?select=display_name,nuit,phone,address,email,primary_color,secondary_color,template,footer_note,logo_path,app_branding_enabled&business_id=eq.'+businessId),
    call('/rest/v1/pronto_businesses?select=name,phone,address&id=eq.'+businessId)
   ]);
   if(!Array.isArray(settings)||!Array.isArray(business)||!business.length)throw Error('document_scope');
@@ -1011,5 +1079,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,importProductsCSV,manageBranch,transferSnapshot,transferAction,restockSnapshot,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }

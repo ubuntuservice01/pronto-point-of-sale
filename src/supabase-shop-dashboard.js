@@ -1,3 +1,10 @@
+import {createShopRouteHistory} from './shop-route-history.js';
+import {receiptSettingsFromForm,renderReceiptSettingsPreview,sampleSaleReceipt} from './sale-receipt-settings-ui.js';
+import {renderShopAppearancePreview} from './shop-appearance.js';
+import {categoryFilterValue,saleCatalogCategories,saleCatalogDraft,FAVORITE_PRODUCT_LIMIT} from './sale-catalog-preferences.js';
+import {renderFavoriteCandidates} from './sale-catalog-ui.js';
+import {canOpenShopView,defaultShopView,shopStartView,SHOP_NAVIGATION_ROLES,shopNavigationChoices} from './shop-navigation.js';
+import {BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {restaurantServicePayload} from './restaurant-tabs-ui.js';
 import {stockUsageCategories} from './stock-usage-ui.js';
 import {readShiftCounts} from './shift-handover-ui.js';
@@ -43,13 +50,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  if(!account?.grants?.length||account.ubuntuAdmin)throw Error('shop_access_required');
  const aborter=new AbortController(),signal=aborter.signal;
  let grant=account.grants[0],branches=[],branchId='',data=null,cart=[],
-  view=['owner','manager','cashier'].includes(account.grants[0].role)?'sell':
-   account.grants[0].role==='stock'?'products':'history',
+  view=defaultShopView(grant.role),
   method='cash',discount='0',query='',notice='',busy=false,pending=null,pendingCSV=null,
   credit=null,selectedCustomerId='',customerQuery='',debtFilter='open',creditDue='',pendingPayment=null,
   finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],resumedHoldId=null,holdIdToSave=null,returns=null,selectedReturnSaleId='',pendingReturn=null,pendingCashMove=null,inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',report=null,pharmacy=null,pharmacyTrace=null,traceFrom=maputoDate(new Date(Date.now()-29*86400000)),traceTo=maputoDate(),reportFrom=maputoDate(new Date(Date.now()-29*86400000)),reportTo=maputoDate(),reportScope='branch',branchManagement=null,
-  transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null;
+  transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',enabledModules,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null;
+ let navigationPreferences,navigationRole='cashier',receiptPreferences;
+ let catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='';
  const valueModeProducts=new Set();
+ const routeHistory=createShopRouteHistory();
  let trialStatus=null,trialStatusBusinessId='';
  let restock=null,pendingRestock=null;
  let stockUsage=null,pendingStockUsage=null,stockUsageShift='';
@@ -57,6 +66,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  let counterSummary=null;
  let counterSummaryFilters={from:maputoDate(),to:maputoDate(),branchId:null};
  let productPhotoPreviewURL=null;
+ let lastLogoRetry=0;
  const clearProductPhotoPreview=()=>{
   if(productPhotoPreviewURL){URL.revokeObjectURL(productPhotoPreviewURL);productPhotoPreviewURL=null;}
  };
@@ -120,7 +130,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   finally{pinMetricBusy=false;}
  };
 
- const authorizedView=target=>({sell:['owner','manager','cashier'],products:['owner','manager','stock'],cash:['owner','manager','cashier'],shift_handover:['owner','manager','cashier'],history:['owner','manager','cashier','finance'],customers:['owner','manager','cashier','finance'],debts:['owner','manager','cashier','finance'],suppliers:['owner','manager','stock','finance'],purchases:['owner','manager','stock','finance'],expenses:['owner','manager','finance'],held:['owner','manager','cashier'],returns:['owner','manager'],pharmacy:grant.businessType==='pharmacy'?['owner','manager','cashier']:[],trace:grant.businessType==='pharmacy'?['owner','manager','stock','finance']:[],inventory:['owner','manager','stock','finance'],stock_check:['owner','manager','stock','finance'],alerts:['owner','manager','stock','finance'],shopping_list:['owner','manager','stock','finance'],reports:['owner','manager','cashier','finance'],counter_summary:['owner'],branding:['owner'],settings:['owner'],team:['owner'],audit:['owner'],branches:['owner'],transfers:['owner','manager','stock','finance'],restock:['owner','manager','stock','cashier'],stock_usage:['owner','manager','cashier'],restaurant:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],kitchen:grant.businessType==='pharmacy'?[]:['owner','manager','cashier'],counter:grant.businessType==='pharmacy'?[]:['owner','manager','cashier']})[target]?.includes(grant.role)===true;
+ const authorizedView=target=>canOpenShopView(target,grant.role,grant.businessType);
  const disconnected=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
  const leave=async()=>{
   closeScanner?.();clearPinKPIs(account.userId);
@@ -169,15 +179,62 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    });
   }
  };
+ const selectedAppearanceLogo=new WeakMap();
+ const readBrandingForm=form=>{
+  const fields=new FormData(form);
+  return normalizeDocumentBranding({
+   displayName:fields.get('display_name'),nuit:fields.get('nuit'),address:fields.get('address'),
+   phone:fields.get('phone'),email:fields.get('email'),
+   primaryColor:fields.get('primary_color'),secondaryColor:fields.get('secondary_color'),
+   footerNote:fields.get('footer_note'),template:fields.get('template'),
+   logoPath:branding?.logoPath||'',appBrandingEnabled:fields.has('app_branding_enabled')
+  },grant.name);
+ };
+ const updateAppearancePreview=form=>{
+  const preview=form.querySelector('#shop-appearance-preview');
+  if(preview)preview.innerHTML=renderShopAppearancePreview(
+   readBrandingForm(form),selectedAppearanceLogo.get(form)||brandLogoUrl,grant.name);
+ };
+ const accessibleRoute=route=>authorizedView(route.view)&&showBusinessMenuItem(route.view,enabledModules);
  const render=()=>{
   if(!data||accessBlocked)return;
   clearProductPhotoPreview();
+  routeHistory.record(view,settingsSection);
   root.innerHTML=renderShopScreen({trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
-   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection});
+   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,
+   canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   hydrateProductPhotos();
  };
+ const catalogSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='catalogo'&&Boolean(catalogPreferences);
+ const updateSaleResults=()=>{
+  const results=root.querySelector('#shop-product-results');
+  if(!results)return;
+  results.innerHTML=renderShopProductResults(data?.products||[],query,{fast:cashierMode,cart,saleFilter,catalogPreferences});
+  hydrateProductPhotos(results);
+ };
+ const resetCatalogScope=()=>{
+  catalogPreferences=undefined;catalogDraft=undefined;favoriteSearch='';saleFilter='';
+ };
+ const loadSaleCatalog=async()=>{
+  if(!authorizedView('sell'))return undefined;
+  try{return await client.saleCatalogPreferences?.(grant.id,branchId);}
+  catch{return undefined;}
+ };
+ const loadShopPreference=async method=>{
+  try{return await client[method]?.(grant.id);}
+  catch{return undefined;}
+ };
  const refresh=async(selectFirst=false)=>{
+  const preferences=Promise.all([loadShopPreference('businessModules'),loadShopPreference('shopNavigationPreferences'),
+   authorizedView('sell')?loadShopPreference('saleReceiptPreferences'):undefined]);
+  const applyPreferences=([modules,navigation,receipt])=>{
+   if(modules!==undefined)enabledModules=modules;
+   if(navigation!==undefined)navigationPreferences=navigation;
+   if(receipt!==undefined)receiptPreferences=receipt;
+  };
   if(selectFirst){
+   routeHistory.clear();resetCatalogScope();receiptPreferences=undefined;
+   enabledModules=undefined;navigationPreferences=undefined;navigationRole='cashier';
    restaurant=null;pendingRestaurant=null;
    restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';
    counterSummary=null;
@@ -188,8 +245,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    branches=await client.merchantBranches(grant.id);
    if(!branches.length)throw Error('shop_no_branch');
    branchId=branches[0].id;cart=[];pending=null;method='cash';discount='0';query='';credit=null;selectedCustomerId='';customerQuery='';debtFilter='open';creditDue='';finance=null;supplierId='';purchaseLines=1;heldSales=[];resumedHoldId=null;holdIdToSave=null;returns=null;selectedReturnSaleId='';inventory=null;selectedProductId='';inventoryQuery='';report=null;pharmacyTrace=null;stockConference=null;reportScope='branch';audit=null;auditPage=0;auditSearch='';
-   view=['owner','manager','cashier'].includes(grant.role)?'sell':grant.role==='stock'?'products':'history';
+   applyPreferences(await preferences);
+   view=shopStartView(grant,navigationPreferences,enabledModules);
   }
+  const nextCatalog=loadSaleCatalog();
   data=await client.merchantSnapshot(grant.id,branchId,grant.businessType);
   if(view==='shift_handover')shiftHandover=await client.shiftHandoverSnapshot(grant.id,branchId);
   if(['restaurant','kitchen','counter'].includes(view))restaurant=await client.restaurantSnapshot(grant.id,branchId);
@@ -210,9 +269,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    }
    return {settings,logoUrl};
   };
-  const [nextBrand,nextCash,nextBranches,nextStaff,nextStaffCash,nextAudit,
+  const [nextPreferences,nextCatalogPreferences,nextBrand,nextCash,nextBranches,nextStaff,nextStaffCash,nextAudit,
    nextTransfers,nextCredit,nextFinance,nextHolds,nextReturns,nextInventory,nextPharmacy,nextPharmacyTrace]=await Promise.all([
-    loadBranding(),
+    preferences,nextCatalog,loadBranding(),
     typeof client.cashControl==='function'?client.cashControl('snapshot',cashData({})):null,
     grant.role==='owner'?client.manageBranch('list',{business_id:grant.id}):null,
     grant.role==='owner'?client.ownerStaffSnapshot(grant.id):null,
@@ -227,6 +286,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     grant.businessType==='pharmacy'&&view==='pharmacy'&&typeof client.pharmacySnapshot==='function'?client.pharmacySnapshot(grant.id,branchId):null,
     grant.businessType==='pharmacy'&&view==='trace'&&authorizedView('trace')&&typeof client.pharmacyTraceSnapshot==='function'?client.pharmacyTraceSnapshot(grant.id,branchId,traceFrom,traceTo):null
    ]);
+  applyPreferences(nextPreferences);
+  if(nextCatalogPreferences!==undefined)catalogPreferences=nextCatalogPreferences;
+  if(saleFilter==='favorites'&&!data.products.some(product=>catalogPreferences?.favoriteProductIds.includes(product.id)))saleFilter='';
+  if(saleFilter.startsWith('category:')&&!data.products.some(product=>categoryFilterValue(product.category||'')===saleFilter))saleFilter='';
   branding=nextBrand.settings;brandLogoUrl=nextBrand.logoUrl;
   cashState=nextCash?normalizeCashControl(nextCash):null;
   pendingCashOffline=offlineCount();
@@ -252,6 +315,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    showMessage('Não foi possível abrir os dados da loja. Confirme a licença e a ligação à internet.',true);
   }finally{finishBusy();
    if(loading){if(succeeded)void loading.finish();else loading.cancel();}
+  }
+  if(first&&succeeded){
+   if(view==='reports')await loadReports();
+   if(view==='stock_check')await loadStockConference();
   }
  };
  const lockedScreen=(reason)=>{
@@ -464,6 +531,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   });
  };
  const cashData=fields=>({business_id:grant.id,branch_id:branchId,...fields});
+ const receiptSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='taloes'&&Boolean(receiptPreferences);
+ const makeReceiptPreview=form=>({
+  receipt:sampleSaleReceipt(grant.name,branches.find(branch=>branch.id===branchId)?.name||''),
+  branding,logoUrl:brandLogoUrl,receiptPreferences:receiptSettingsFromForm(form)
+ });
  const processSale=async()=>{
   if(!pending)return;
   if(disconnected()){showMessage('Sem internet: a venda não foi concluída. Guarde o rascunho encriptado e volte a tentar depois de restabelecer a ligação.',true);return;}
@@ -485,11 +557,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    showMessage((wasRepeated?'Venda anteriormente registada, sem duplicação. ':result.debt_id?'Venda a crédito registada. ':'Venda concluída. ')+
     'Referência: '+String(result.sale_id||'').slice(0,8)+'.');
    // The decision appears only after a confirmed server commit, never on failure.
-   void showSaleCompleteModal(receipt).then(action=>{
-    if(action==='print'){
-     try{printSaleReceipt(receipt,{branding,logoUrl:brandLogoUrl});}
-     catch{showMessage('Venda confirmada. Não foi possível abrir a impressão neste dispositivo.',true);}
-    }else if(action==='new'){
+   const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
+   void showSaleCompleteModal(receipt,{receiptPreferences,onPrint:paperFormat=>{
+    try{printSaleReceipt(receipt,{...printOptions,paperFormat});}
+    catch{showMessage('Venda confirmada. Não foi possível abrir a impressão neste dispositivo.',true);}
+   }}).then(action=>{
+    if(action==='new'){
      view='sell';render();
      root.querySelector('#shop-search')?.focus();
     }
@@ -571,25 +644,44 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const trigger=root.querySelector('[data-shop-notifications]');
   trigger?.setAttribute('aria-expanded','false');trigger?.focus({preventScroll:true});
  },{signal});
+ const openShopView=(target,section=null)=>{
+  if(!authorizedView(target))return;
+  closeScanner?.();view=target;menuOpen=false;notificationsOpen=false;notice='';
+  if(section!==null&&settingsSection!==section){
+   settingsSection=section;catalogDraft=undefined;favoriteSearch='';
+  }
+  if(view==='audit')audit=null;
+  if(view==='shift_handover')shiftHandover=null;
+  if(view==='restock')restock=null;
+  if(view==='stock_usage')stockUsage=null;
+  if(['restaurant','kitchen','counter'].includes(view))restaurant=null;
+  render();
+  if(view==='reports')void loadReports();
+  if(view==='counter_summary')void loadCounterSummary();
+  if(view==='audit')void loadAudit();
+  if(view==='stock_check')void loadStockConference();
+  if(['shift_handover','restock','stock_usage','restaurant','kitchen','counter','pharmacy','trace'].includes(view))void safeLoad();
+ };
  root.addEventListener('click',async event=>{
   const el=event.target.closest('button');
   if(!el||busy||signal.aborted)return;
+  if(el.hasAttribute('data-shop-receipt-test')){
+   const form=el.closest('#shop-receipt-settings-form');
+   if(!form||!receiptSettingsOpen())return;
+   const {receipt,...options}=makeReceiptPreview(form);
+   try{printSaleReceipt(receipt,{...options,paperFormat:options.receiptPreferences.paperFormat,example:true});}
+   catch{showMessage('Não foi possível abrir a impressão de teste neste dispositivo.',true);}
+   return;
+  }
   if(el.hasAttribute('data-document-preview')){
    if(grant.role!=='owner')return;
    const form=root.querySelector('#shop-document-settings-form');
    if(!form)return;
-   const fields=new FormData(form);
-   const draft=normalizeDocumentBranding({
-    displayName:fields.get('display_name'),address:fields.get('address'),
-    phone:fields.get('phone'),email:fields.get('email'),
-    primaryColor:fields.get('primary_color'),secondaryColor:fields.get('secondary_color'),
-    footerNote:fields.get('footer_note'),template:fields.get('template'),
-    logoPath:branding?.logoPath||''
-   },grant.name);
+   const draft=readBrandingForm(form);
    const win=window.open('','_blank');
    if(!win)return showMessage('Autorize a janela de pré-visualização.',true);
    win.document.write(brandedDocumentHTML({
-    branding:draft,logoUrl:brandLogoUrl,title:'Pré-visualização de documento',
+    branding:draft,logoUrl:selectedAppearanceLogo.get(form)||brandLogoUrl,title:'Pré-visualização de documento',
     subtitle:'Exemplo da identidade visual. Nenhum dado comercial é utilizado.',
     meta:[['Período','A definir'],['Filial','A definir']],
     sections:[{title:'Exemplo de tabela',columns:['Descrição','Quantidade','Valor (MT)'],rows:[]}],
@@ -970,8 +1062,37 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(el.hasAttribute('data-shop-sell-tab')){if(!authorizedView('sell'))return;view='sell';render();return;}
   if(el.hasAttribute('data-shop-settings-section')){
    if(grant.role!=='owner'||view!=='settings')return;
-   settingsSection=el.dataset.shopSettingsSection;render();
+   settingsSection=el.dataset.shopSettingsSection;catalogDraft=undefined;favoriteSearch='';render();
    root.querySelector('.owner-settings-heading')?.scrollIntoView({block:'start',behavior:'smooth'});
+   return;
+  }
+  if(el.matches('[data-catalog-favorite],[data-catalog-move],[data-catalog-order-reset]')){
+   if(!catalogSettingsOpen())return;
+   catalogDraft??=saleCatalogDraft(catalogPreferences,data.products);
+   const id=el.dataset.catalogFavorite;
+   if(id!==undefined){
+    if(!data.products.some(product=>product.id===id))return;
+    const favorites=catalogDraft.favoriteProductIds;
+    if(favorites.includes(id))catalogDraft.favoriteProductIds=favorites.filter(value=>value!==id);
+    else if(favorites.length<FAVORITE_PRODUCT_LIMIT)favorites.push(id);
+    else return showMessage('Pode guardar até '+FAVORITE_PRODUCT_LIMIT+' favoritos por filial.',true);
+   }else if(el.hasAttribute('data-catalog-order-reset')){
+    catalogDraft.categoryOrder=[];
+   }else{
+    const categories=saleCatalogCategories(data.products,catalogDraft.categoryOrder);
+    const index=categories.indexOf(el.dataset.catalogCategory);
+    const next=index+(el.dataset.catalogMove==='up'?-1:1);
+    if(index<0||next<0||next>=categories.length)return;
+    [categories[index],categories[next]]=[categories[next],categories[index]];
+    catalogDraft.categoryOrder=categories;
+   }
+   render();
+   if(id!==undefined)root.querySelector('#shop-catalog-favorite-search')?.focus({preventScroll:true});
+   else if(el.dataset.catalogMove){
+    const buttons=[...root.querySelectorAll('[data-catalog-move]:not(:disabled)')]
+     .filter(button=>button.dataset.catalogCategory===el.dataset.catalogCategory);
+    (buttons.find(button=>button.dataset.catalogMove===el.dataset.catalogMove)||buttons[0])?.focus({preventScroll:true});
+   }
    return;
   }
   if(el.hasAttribute('data-shop-pin-change')||el.hasAttribute('data-shop-pin-lock')){
@@ -981,7 +1102,19 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!control)return showMessage('O controlo de PIN está indisponível nesta sessão.',true);
    control.click();return;
   }
-  if(el.hasAttribute('data-shop-view')){if(!authorizedView(el.dataset.shopView))return;closeScanner?.();view=el.dataset.shopView;menuOpen=false;notificationsOpen=false;notice='';render();if(view==='reports')void loadReports();if(view==='counter_summary')void loadCounterSummary();if(view==='audit'){audit=null;void loadAudit();}if(view==='shift_handover'){shiftHandover=null;render();void safeLoad();}if(view==='restock'){restock=null;render();void safeLoad();}if(view==='stock_usage'){stockUsage=null;render();void safeLoad();}if(['restaurant','kitchen','counter'].includes(view)){restaurant=null;render();void safeLoad();}if(view==='pharmacy'||view==='trace')void safeLoad();if(view==='stock_check')void loadStockConference();return;}
+  if(el.hasAttribute('data-shop-route')){
+   if(lockPending())return;
+   const direction=el.dataset.shopRoute;
+   const destination=routeHistory.move(direction==='back'?-1:1,accessibleRoute);
+   if(destination){
+    openShopView(destination.view,destination.section);
+    const arrows=root.querySelectorAll('[data-shop-route]:not(:disabled)');
+    ([...arrows].find(button=>button.dataset.shopRoute===direction)||arrows[0])?.focus({preventScroll:true});
+    window.scrollTo({top:0});
+   }
+   return;
+  }
+  if(el.hasAttribute('data-shop-view')){openShopView(el.dataset.shopView);return;}
   if(el.hasAttribute('data-counter-summary-page')){
    const page=Number(el.dataset.counterSummaryPage);
    if(view==='counter_summary'&&Number.isInteger(page)&&page>=0)void loadCounterSummary(page);
@@ -1021,12 +1154,39 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    }
   }
  },{signal});
+ // A signed logo can expire while the seller keeps the workspace open.
+ root.addEventListener('error',event=>{
+  const image=event.target;
+  if(!image.matches?.('[data-shop-appearance-logo]')||image.getAttribute('src')==='/icon.svg')return;
+  image.src='/icon.svg';
+  const path=branding?.logoPath,businessId=grant.id;
+  if(!image.closest('.shop-header')||!path||typeof client.documentLogoUrl!=='function'||Date.now()-lastLogoRetry<30000)return;
+  lastLogoRetry=Date.now();
+  void client.documentLogoUrl(path).then(url=>{
+   if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==businessId||branding?.logoPath!==path)return;
+   brandLogoUrl=url;
+   const current=root.querySelector('.shop-header [data-shop-appearance-logo]');
+   if(current)current.src=url;
+  }).catch(()=>{});
+ },{capture:true,signal});
  root.addEventListener('input',event=>{
   const el=event.target;
+  if(el.form?.id==='shop-receipt-settings-form'&&receiptSettingsOpen()){
+   const preview=el.form.querySelector('#shop-receipt-settings-preview');
+   if(preview)preview.innerHTML=renderReceiptSettingsPreview(makeReceiptPreview(el.form));
+   return;
+  }
+  if(el.form?.id==='shop-document-settings-form'&&
+    ['display_name','primary_color','secondary_color','app_branding_enabled'].includes(el.name)){
+   updateAppearancePreview(el.form);return;
+  }
   if(el.id==='shop-search'){
    query=el.value;
-   const results=root.querySelector('#shop-product-results');
-   if(results){results.innerHTML=renderShopProductResults(data?.products||[],query,{fast:cashierMode,cart});hydrateProductPhotos(results);}
+   updateSaleResults();
+  }else if(el.id==='shop-catalog-favorite-search'&&catalogSettingsOpen()){
+   favoriteSearch=el.value;
+   const container=root.querySelector('#shop-catalog-favorite-candidates');
+   if(container)container.innerHTML=renderFavoriteCandidates(data.products,catalogDraft||saleCatalogDraft(catalogPreferences,data.products),favoriteSearch);
   }else if(el.id==='shop-inventory-search'){
    inventoryQuery=el.value;
    const term=inventoryQuery.toLocaleLowerCase();
@@ -1090,6 +1250,44 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    }
    return;
   }
+  if(el.name==='document_logo'&&el.form?.id==='shop-document-settings-form'){
+   const form=el.form,file=el.files[0];
+   selectedAppearanceLogo.delete(form);
+   updateAppearancePreview(form);
+   if(file&&file.size>0&&file.size<=2097152&&['image/png','image/jpeg','image/webp'].includes(file.type)){
+    const reader=new FileReader();
+    reader.addEventListener('load',()=>{
+     if(form.isConnected&&el.files[0]===file){
+      selectedAppearanceLogo.set(form,reader.result);
+      updateAppearancePreview(form);
+     }
+    });
+    reader.readAsDataURL(file);
+   }
+   return;
+  }
+  if(el.id==='shop-sale-catalog-filter'&&view==='sell'){
+   saleFilter=el.value;updateSaleResults();return;
+  }
+  if(el.id==='shop-navigation-role'){
+   if(!busy&&grant.role==='owner'&&view==='settings'&&settingsSection==='navegacao'&&
+     SHOP_NAVIGATION_ROLES.some(([role])=>role===el.value)){
+    navigationRole=el.value;render();
+    root.querySelector('#shop-navigation-role')?.focus({preventScroll:true});
+   }
+   return;
+  }
+  if(el.id==='shop-business-module-preset'){
+   const preset=BUSINESS_MODULE_PRESETS.find(option=>option.id===el.value);
+   if(preset)el.form.querySelectorAll('input[name="enabled_module"]').forEach(input=>{
+    input.checked=preset.modules.includes(input.value);
+   });
+   return;
+  }
+  if(el.name==='enabled_module'){
+   el.form.querySelector('#shop-business-module-preset').value='';
+   return;
+  }
   if(el.name==='unit'){
    const box=el.closest('form')?.querySelector('input[name="allow_fractional"]');
    if(box){box.disabled=!allowsFractionalSale({unit:el.value,allowFractional:true});if(box.disabled)box.checked=false;}
@@ -1099,13 +1297,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const next=account.grants.find(x=>x.id===el.value);
    if(!next||busy)return;
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de empresa.',true);
-   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
+   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
   }
   if(el.id==='shop-branch-select'){
    if(busy){el.value=branchId;return;}
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
    if(!branches.some(b=>b.id===el.value))return;
-   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   routeHistory.clear();resetCatalogScope();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}
@@ -1140,6 +1338,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
  },{signal});
  root.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&event.target.id==='shop-catalog-favorite-search'){event.preventDefault();return;}
   if(event.key!=='Enter'||event.target.id!=='shop-search')return;
   event.preventDefault();
   if(lockPending())return;
@@ -1153,25 +1352,80 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   // Prevent browser navigation on every submit, including duplicate taps during an async save.
   event.preventDefault();
   if(busy)return;
+  if(form.id==='shop-receipt-settings-form'){
+   if(!receiptSettingsOpen())return;
+   if(disconnected())return showMessage('Ligue-se à internet para guardar as preferências de impressão.',true);
+   busy=true;showMessage('A guardar os talões...');
+   try{
+    receiptPreferences=await client.saveSaleReceiptPreferences(grant.id,receiptSettingsFromForm(form));
+    render();showMessage('Preferências de impressão guardadas para o negócio.');
+   }catch{showMessage('Não foi possível guardar os talões. Tente novamente.',true);}
+   finally{finishBusy();}
+   return;
+  }
+  if(form.id==='shop-catalog-settings-form'){
+   if(!catalogSettingsOpen())return;
+   if(disconnected())return showMessage('Ligue-se à internet para guardar o catálogo.',true);
+   const settings=saleCatalogDraft(catalogDraft||catalogPreferences,data.products);
+   busy=true;showMessage('A guardar o catálogo de venda...');
+   try{
+    catalogPreferences=await client.saveSaleCatalogPreferences(grant.id,branchId,settings);
+    catalogDraft=undefined;favoriteSearch='';saleFilter='';
+    render();showMessage('Catálogo guardado para esta filial.');
+   }catch{showMessage('Não foi possível guardar o catálogo. Sincronize os dados e tente novamente.',true);}
+   finally{finishBusy();}
+   return;
+  }
+  if(form.id==='shop-navigation-form'){
+   if(grant.role!=='owner'||view!=='settings'||settingsSection!=='navegacao'||!navigationPreferences)return;
+   if(disconnected())return showMessage('Ligue-se à internet para guardar as preferências.',true);
+   const fields=new FormData(form);
+   const start=fields.get('start_view')||null;
+   const shortcuts=fields.getAll('shortcut_view').filter(Boolean);
+   const startChoices=shopNavigationChoices(navigationRole,grant.businessType);
+   const shortcutChoices=shopNavigationChoices(navigationRole,grant.businessType,{shortcuts:true});
+   if((start&&!startChoices.some(([key])=>key===start))||
+     shortcuts.some(shortcut=>!shortcutChoices.some(([key])=>key===shortcut))){
+    return showMessage('Escolha opções disponíveis para este perfil.',true);
+   }
+   if(new Set(shortcuts).size!==shortcuts.length)return showMessage('Escolha atalhos diferentes.',true);
+   busy=true;showMessage('A guardar preferências de navegação...');
+   try{
+    const saved=await client.saveShopNavigation(grant.id,navigationRole,start,shortcuts);
+    navigationPreferences=[...navigationPreferences.filter(row=>row.role!==saved.role),saved];
+    render();showMessage('Preferências guardadas. O ecrã inicial aplica-se na próxima entrada no negócio.');
+   }catch{showMessage('Não foi possível guardar as preferências. Tente novamente.',true);}
+   finally{finishBusy();}
+   return;
+  }
+  if(form.id==='shop-business-modules-form'){
+   if(grant.role!=='owner'||view!=='settings'||settingsSection!=='modulos'||enabledModules===undefined)return;
+   if(disconnected())return showMessage('Ligue-se à internet para guardar os módulos.',true);
+   busy=true;showMessage('A guardar os módulos do negócio...');
+   try{
+    enabledModules=await client.saveBusinessModules(grant.id,new FormData(form).getAll('enabled_module'));
+    render();showMessage('Módulos guardados para todas as filiais.');
+   }catch{showMessage('Não foi possível guardar os módulos. Tente novamente.',true);}
+   finally{finishBusy();}
+   return;
+  }
   if(form.id==='shop-document-settings-form'){
    if(grant.role!=='owner'||disconnected())return showMessage('Apenas o proprietário online pode guardar a personalização.',true);
-   const fields=new FormData(form);
-   const raw=normalizeDocumentBranding({
-    displayName:fields.get('display_name'),address:fields.get('address'),
-    phone:fields.get('phone'),email:fields.get('email'),
-    primaryColor:fields.get('primary_color'),secondaryColor:fields.get('secondary_color'),
-    footerNote:fields.get('footer_note'),template:fields.get('template'),
-    logoPath:branding?.logoPath||''
-   },grant.name);
+   const raw=readBrandingForm(form);
    try{serializeDocumentBranding(raw);}
-   catch{return showMessage('Confirme o nome comercial e o e-mail.',true);}
-   const file=fields.get('document_logo');
+   catch(error){return showMessage(error.message==='document_nuit_invalid'
+    ?'Introduza os 9 dígitos do NUIT da empresa.':'Confirme o nome comercial e o e-mail.',true);}
+   const file=form.elements.namedItem('document_logo').files[0];
    busy=true;showMessage('A guardar personalização na nuvem...');
    try{
     if(file&&file.size>0)raw.logoPath=await client.uploadDocumentLogo(grant.id,file);
     branding=await client.saveDocumentSettings(grant.id,raw);
-    brandLogoUrl=branding.logoPath?await client.documentLogoUrl(branding.logoPath):'';
-    render();showMessage('Personalização guardada e aplicada aos documentos.');
+    brandLogoUrl='';
+    if(branding.logoPath){
+     try{brandLogoUrl=await client.documentLogoUrl(branding.logoPath);}
+     catch{/* The saved settings can be shown with the default logo. */}
+    }
+    render();showMessage('Personalização guardada.');
    }catch(e){showMessage('Não foi possível guardar a personalização: '+String(e.message||'erro'),true);}
    finally{finishBusy();}
    return;

@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeRoleNavigation,shopStartView} from '../src/shop-navigation.js';
+import {renderOwnerSettings,renderShopScreen} from '../src/supabase-shop-ui.js';
+
+const grant={id:'shop',name:'Restaurante',businessType:'general',role:'cashier'};
+const cashier={role:'cashier',startView:'counter',shortcutViews:['cash','counter','inventory']};
+const finance={role:'finance',startView:'reports',shortcutViews:['expenses']};
+const navPreferences=[cashier,finance];
+
+test('the initial view respects the profile, hidden modules and business type',()=>{
+ assert.equal(shopStartView(grant,navPreferences,null),'counter');
+ assert.equal(shopStartView(grant,navPreferences,[]),'sell');
+ assert.equal(shopStartView({...grant,businessType:'pharmacy'},navPreferences,null),'sell');
+ assert.equal(shopStartView({...grant,role:'finance'},navPreferences,[]),'reports');
+ assert.equal(shopStartView({...grant,role:'stock'},navPreferences,null),'products');
+ assert.equal(shopStartView(grant,[{...cashier,startView:'expenses'}],null),'sell');
+ assert.equal(shopStartView(grant,[],null),'sell');
+});
+
+test('desktop and mobile shortcuts share saved preferences and keep the sell action available',()=>{
+ const args={account:{userId:'operator',email:'operator@example.test'},grants:[grant],grant,
+  branches:[{id:'branch',name:'Principal'}],branchId:'branch',data:{sessions:[],products:[],sales:[]},
+  cart:[],view:'counter',method:'cash',navigationPreferences:navPreferences};
+ const html=renderShopScreen(args);
+ const desktop=html.match(/<nav class="shop-desktop-shortcuts".*?<\/nav>/)[0];
+ assert.match(desktop,/data-shop-view="cash".*data-shop-view="counter" aria-current="page"/);
+ assert.doesNotMatch(desktop,/data-shop-view="(?:inventory|expenses)"/);
+ const mobile=html.match(/<nav class="shop-mobile-bottom.*?<\/nav>/)[0];
+ assert.match(mobile,/data-shop-view="cash".*data-shop-view="counter".*data-shop-view="sell".*data-shop-menu-toggle/);
+ const hidden=renderShopScreen({...args,enabledModules:[]});
+ assert.doesNotMatch(hidden,/data-shop-view="counter"/);
+ assert.match(hidden,/data-shop-view="cash"/);
+});
+
+test('the owner settings show existing choices for a selected role and hide unavailable data',()=>{
+ const html=renderOwnerSettings({selected:'navegacao',navigationRole:'cashier',
+  enabledModules:[],navigationPreferences:navPreferences});
+ assert.match(html,/value="counter" selected>Pedidos do balcão \(oculto no menu\)/);
+ assert.doesNotMatch(html,/value="(?:expenses|inventory)"/);
+ assert.match(html,/Guardar preferências/);
+ assert.doesNotMatch(renderOwnerSettings({selected:'navegacao'}),/Guardar preferências/);
+ assert.deepEqual(normalizeRoleNavigation({role:'stock',start_view:null,shortcut_views:[]}),
+  {role:'stock',startView:null,shortcutViews:[]});
+ assert.throws(()=>normalizeRoleNavigation({role:'comanda',start_view:'sell',shortcut_views:[]}),
+  /shop_navigation_invalid/);
+});

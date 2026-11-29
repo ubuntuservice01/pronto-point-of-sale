@@ -105,7 +105,7 @@ test('Checkout confirmation is shown only after successful server response, and 
  const css=read('src/ui/pronto-sale-success.css');
  const modal=read('src/ui/pronto-sale-success.js');
  const serverIndex=js.indexOf('const result=await client.merchantAction(pending.due_on?');
- const modalIndex=js.indexOf('showSaleCompleteModal(receipt)');
+ const modalIndex=js.indexOf('showSaleCompleteModal(receipt,');
  assert.ok(serverIndex>=0&&modalIndex>serverIndex);
  assert.match(js,/cash_required/);
  assert.match(js,/data-shop-held-tab/);
@@ -114,6 +114,6 @@ test('Checkout confirmation is shown only after successful server response, and 
  assert.match(css,/@media print/);
  assert.match(modal,/thermalPageRule\(width,receiptHeight\)/);
  assert.match(modal,/pronto-sale-paper-width/);
- assert.match(modal,/saveThermalPaperWidth/);
+ assert.match(modal,/saveReceiptPaperOverride/);
  assert.match(css,/body\.pronto-printing/);
 });
