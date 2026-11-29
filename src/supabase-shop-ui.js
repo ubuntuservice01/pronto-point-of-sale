@@ -1,3 +1,4 @@
+import {renderOperationsDashboard} from './operations-dashboard.js';
 import {renderSaleReceiptSettings} from './sale-receipt-settings-ui.js';
 import {renderShopBrand,shopAppearanceStyle} from './shop-appearance.js';
 import {EMPTY_SALE_CATALOG,saleCatalogProducts} from './sale-catalog-preferences.js';
@@ -247,7 +248,7 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,canGoBack=false,canGoForward=false}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,restock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,canGoBack=false,canGoForward=false}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -258,7 +259,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  const badgeText=count=>count>99?'99+':String(count);
  const alertLabel='Alertas'+(notificationCount?' ('+notificationCount+')':'');
  const badge=()=>'<span class="shop-alert-count" data-shop-alert-count aria-label="'+notificationCount+' alerta(s)"'+(notificationCount?'':' hidden')+'>'+badgeText(notificationCount)+'</span>';
- const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge():key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
+ const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='operations'?'reports':key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge():key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
  const quickKeys=['sell','products','cash','reports','inventory','history','alerts','customers','team','purchases'];
  // Five mobile slots: two secondary actions, central primary sale, one secondary action, More.
  // Roles without sale permission keep four authorised shortcuts; no forbidden action is introduced.
@@ -358,6 +359,9 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   body=(grant.role==='owner'?'<section class="shop-box"><button type="button" data-shop-view="counter_summary">Resumo dos balcões e turnos</button></section>':'')+
    renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
    allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)});
+ }else if(view==='operations'&&operations&&['owner','manager'].includes(grant.role)){
+  body=renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,
+   restaurantEnabled:grant.businessType!=='pharmacy'&&showBusinessMenuItem('restaurant',enabledModules)});
  }else if(view==='counter_summary'&&grant.role==='owner'){
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
