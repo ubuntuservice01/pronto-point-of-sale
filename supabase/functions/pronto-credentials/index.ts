@@ -97,7 +97,7 @@ Deno.serve(async request=>{
   }
   const assignment=branchIds===null?null:await assigned.json().catch(()=>null);
   if(branchIds!==null&&(!Array.isArray(assignment?.branch_ids)||assignment.branch_ids.length!==branchIds.length||
-   !branchIds.every(id=>assignment.branch_ids.includes(id))))
+    !branchIds.every((id:string)=>assignment.branch_ids.includes(id))))
    return json({error:"provision_partial_contact_support"},503);
   return json({ok:true,email,temporary_password:password,
    account_code:"POS-"+uid.slice(0,8).toUpperCase(),user_id:uid,role,business_id,...(assignment?{branch_ids:assignment.branch_ids}:{})},201);
