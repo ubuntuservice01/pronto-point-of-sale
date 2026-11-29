@@ -1,3 +1,4 @@
+import {saleReference} from '../src/sale-reference.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -51,6 +52,9 @@ test('Confirmed sales produce an escaped printable receipt with correct cash and
  assert.equal(receipt.items[0].name,'Arroz');
  const html=receiptMarkup(receipt);
  assert.match(html,/Comprovativo de venda/);
+ assert.match(receipt.reference,/^2110[A-Z][0-9][A-Z0-9]{4}$/);
+ assert.ok(html.includes('Ref.: '+receipt.reference));
+ assert.ok(!html.includes(receipt.id));
  assert.match(html,/3000,00 MT/);
  assert.match(html,/2,00 MT/);
  assert.match(html,/não substitui documento fiscal/);
@@ -71,6 +75,29 @@ test('Reprinting uses recorded prices, date and payments without inventing recei
  assert.match(html,/Dinheiro/);
  assert.doesNotMatch(html,/Troco|Dinheiro recebido|undefined/);
  assert.match(receiptMarkup({...receipt,cashReceived:850000,change:50000}),/500,00 MT/);
+});
+test('The short reference stays the same at checkout, reprint and in the sales history',()=>{
+ const id='55555555-5555-4555-8555-555555555555';
+ const createdAt='2026-11-29T22:15:00Z';
+ const sale={id,created_at:createdAt,subtotal_cents:299800,discount_cents:0,total_cents:299800,method:'cash'};
+ const items=[{snapshot_name:'Arroz',qty:'1',unit_price_cents:299800,line_total_cents:299800}];
+ const payments=[{method:'cash',amount_cents:299800}];
+ const request=makeSaleRequest({
+  businessId:u,branchId:b,sessionId:b,cart,products:[item],discount:'0',
+  allocations:[{method:'cash',amount:'2998'}],cashReceived:'3000',idempotencyKey:u
+ });
+ const original=confirmedSaleReceipt({request,result:{sale_id:id,total_cents:299800},
+  products:[item],at:new Date('2026-12-01T00:00:00Z'),referenceDate:createdAt});
+ const reprint=savedSaleReceipt({sale,items,payments});
+ assert.equal(original.reference,reprint.reference);
+ assert.match(reprint.reference,/^3011[A-Z][0-9][A-Z0-9]{4}$/);
+ assert.notEqual(saleReference(id.slice(0,-1)+'6',createdAt),reprint.reference);
+ const grant={id:u,name:'Loja',role:'owner'};
+ const history=renderShopScreen({view:'history',grant,grants:[grant],
+  account:{userId:u,email:'teste@example.com'},branches:[{id:b,name:'Principal'}],branchId:b,
+  data:{products:[],sales:[{id,amount:299800,method:'cash',date:createdAt}],sessions:[]},cart:[]});
+ assert.ok(history.includes('Ref. '+reprint.reference));
+ assert.ok(history.includes('data-shop-reprint-sale="'+id+'"'));
 });
 test('Sales are still rejected if the amount physically tendered is insufficient',()=>{
  assert.throws(()=>makeSaleRequest({businessId:u,branchId:b,sessionId:b,cart,products:[item],discount:'0',

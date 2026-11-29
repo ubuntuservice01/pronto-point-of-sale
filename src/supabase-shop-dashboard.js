@@ -766,6 +766,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
   void showSaleCompleteModal(receipt,{context,receiptPreferences,
    onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)});
+  return receipt;
  };
  const processSale=async()=>{
   if(!pending)return;
@@ -776,17 +777,30 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const receiptProducts=data.products.slice();
    const result=await client.merchantAction(pending.due_on?'credit_sale':'sale_complete',pending);
    const wasRepeated=result.duplicate===true;
-   const receipt=confirmedSaleReceipt({request:checkoutRequest,result,products:receiptProducts,
-    shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',seller:account.email});
    if(resumedHoldId&&typeof client.holdAction==='function'){
     try{await client.holdAction('hold_delete',cashData({hold_id:resumedHoldId}));resumedHoldId=null;}
     catch{/* Sale was committed; the held cart may require manual removal. */}
    }
    cart=[];pending=null;discount='0';method='cash';query='';creditDue='';
    try{await refresh();}catch{render();}
+   let createdAt=data?.sales.find(sale=>sale.id===result.sale_id)?.date||null;
+   if(!Number.isFinite(Date.parse(createdAt))&&typeof client.saleCreatedAt==='function'){
+    try{createdAt=await client.saleCreatedAt(grant.id,branchId,result.sale_id);}
+    catch{/* The reference can be recovered from the recorded sale in the history. */}
+   }
+   const stamp=Number.isFinite(Date.parse(createdAt))?new Date(createdAt):null;
+   let receipt;
+   try{
+    receipt=confirmedSaleReceipt({request:checkoutRequest,result,products:receiptProducts,
+     shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',seller:account.email,
+     at:stamp||undefined,referenceDate:stamp});
+   }catch{
+    showMessage('Venda confirmada. Consulte Vendas recentes para imprimir o recibo.',true);
+    return;
+   }
    void refreshPinMetrics(true);
    showMessage((wasRepeated?'Venda anteriormente registada, sem duplicação. ':result.debt_id?'Venda a crédito registada. ':'Venda concluída. ')+
-    'Referência: '+String(result.sale_id||'').slice(0,8)+'.');
+    (receipt.reference?'Referência: '+receipt.reference+'.':''));
    // The decision appears only after a confirmed server commit, never on failure.
    const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
    void showSaleCompleteModal(receipt,{receiptPreferences,
@@ -1940,10 +1954,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(command==='tab_pay'){
      // The payment has committed. Refresh or receipt failures cannot repeat the charge.
      try{await refresh();}catch{restaurant=null;render();}
-     showMessage('Pagamento confirmado. Venda '+result.sale_id.slice(0,8)+' · Troco '+MONEY(result.change_cents)+'.');
      try{
-      await showSavedReceipt(result.sale_id,'table',{cashReceived:payload.cash_received_cents,
+      const receipt=await showSavedReceipt(result.sale_id,'table',{cashReceived:payload.cash_received_cents,
        change:result.change_cents,duplicate:result.duplicate});
+      showMessage('Pagamento confirmado. Venda '+receipt.reference+' · Troco '+MONEY(result.change_cents)+'.');
      }catch{showMessage('Pagamento confirmado. Consulte Vendas recentes para imprimir o recibo.',true);}
      return;
     }

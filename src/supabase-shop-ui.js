@@ -1,3 +1,4 @@
+import {saleReference} from './sale-reference.js';
 import {cashNoticeLabels,cashNoticeText,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
 import {renderOperationsDashboard} from './operations-dashboard.js';
 import {renderSaleReceiptSettings} from './sale-receipt-settings-ui.js';
@@ -511,7 +512,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  }else{
   body=section('Vendas registadas nesta filial',
    '<div class="shop-history">'+(data?.sales.length?data.sales.map(s=>
-    '<div><strong>'+MONEY(s.amount)+'</strong><small>'+esc(s.method)+' · '+esc(safeDate(s.date))+'</small><span>Ref. '+esc(s.id.slice(0,8))+'</span>'+
+    '<div><strong>'+MONEY(s.amount)+'</strong><small>'+esc(s.method)+' · '+esc(safeDate(s.date))+'</small><span>Ref. '+esc(saleReference(s.id,s.date)||'—')+'</span>'+
     (canSell?'<button type="button" class="secondary" data-shop-reprint-sale="'+esc(s.id)+'">Reimprimir recibo</button>':'')+'</div>').join(''):
     '<p class="shop-help">Ainda não existem vendas registadas nesta loja.</p>')+'</div>',
    'Apresentação limitada às últimas 20 vendas autorizadas. Não substitui os relatórios fiscais.');
