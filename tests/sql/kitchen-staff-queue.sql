@@ -4,7 +4,8 @@ declare
  v_owner uuid:=gen_random_uuid(); v_cook uuid:=gen_random_uuid(); v_cashier uuid:=gen_random_uuid();
  v_business uuid; v_other uuid; v_plan uuid; v_a uuid; v_b uuid; v_c uuid; v_foreign uuid;
  v_product uuid; v_tab_a uuid; v_tab_b uuid; v_tab_c uuid; v_tab_foreign uuid;
- v_item_a uuid; v_item_c uuid; v_result jsonb; v_cursor jsonb;
+ v_item_a uuid; v_item_c uuid; v_cancelled uuid; v_result jsonb; v_cursor jsonb; v_started text;
+ v_midnight timestamptz:=date_trunc('day',now() at time zone 'Africa/Maputo') at time zone 'Africa/Maputo';
 begin
  insert into auth.users(id,email,is_anonymous) values
   (v_owner,v_owner||'@example.test',false),(v_cook,v_cook||'@example.test',false),
@@ -29,7 +30,7 @@ begin
  insert into pronto_private.restaurant_tabs(id,business_id,branch_id,customer_label,opened_by)
  values(gen_random_uuid(),v_other,v_foreign,'Mesa externa',v_owner) returning id into v_tab_foreign;
  insert into pronto_private.restaurant_tab_items(id,tab_id,product_id,product_name,unit,quantity,added_by,kitchen_status,added_at)
- values(gen_random_uuid(),v_tab_a,v_product,'Peixe','un',1,v_owner,'queued',now()-interval '1 minute') returning id into v_item_a;
+ values(gen_random_uuid(),v_tab_a,v_product,'Peixe','un',1,v_owner,'queued',greatest(v_midnight,now()-interval '1 minute')) returning id into v_item_a;
  insert into pronto_private.restaurant_tab_items(id,tab_id,product_id,product_name,unit,quantity,added_by,kitchen_status)
  values(gen_random_uuid(),v_tab_c,gen_random_uuid(),'Pedido noutro balcão','un',1,v_owner,'queued') returning id into v_item_c;
  insert into pronto_private.restaurant_tab_items(id,tab_id,product_id,product_name,unit,quantity,added_by,kitchen_status)
@@ -86,12 +87,63 @@ begin
   if sqlerrm<>'kitchen_access_denied' then raise; end if;
  end;
  perform public.pronto_kitchen_update(v_business,v_tab_a,v_item_a,'preparing');
+ v_result:=public.pronto_kitchen_queue(v_business,v_a,null,null);
+ v_started:=v_result#>>'{orders,0,kitchen_started_at}';
+ if v_started is null then raise exception 'preparation_started_at_missing'; end if;
+ perform public.pronto_kitchen_update(v_business,v_tab_a,v_item_a,'preparing');
  perform public.pronto_kitchen_update(v_business,v_tab_a,v_item_a,'ready');
+ v_result:=public.pronto_kitchen_today(v_business,null,null,null);
+ if v_result#>>'{counts,total}' is distinct from '56' or
+  v_result#>>'{counts,ready}' is distinct from '1' or v_result#>>'{counts,queued}' is distinct from '55' or
+  v_result#>>'{orders,0,kitchen_started_at}' is distinct from v_started or
+  v_result#>>'{orders,0,kitchen_ready_at}' is null then
+  raise exception 'daily_counts_or_preparation_duration_incorrect';
+ end if;
+ v_cursor:=v_result#>'{orders,49}';
+ v_result:=public.pronto_kitchen_today(v_business,null,(v_cursor->>'added_at')::timestamptz,(v_cursor->>'id')::uuid);
+ if jsonb_array_length(v_result->'orders')<>6 or v_result#>>'{counts,total}' is distinct from '56' then
+  raise exception 'daily_page_or_totals_incorrect';
+ end if;
+ begin
+  perform public.pronto_kitchen_today(v_business,v_c,null,null);
+  raise exception 'daily_scope_leak';
+ exception when insufficient_privilege then
+  if sqlerrm<>'kitchen_access_denied' then raise; end if;
+ end;
  v_result:=public.pronto_kitchen_queue(v_business,v_a,null,null);
  if jsonb_array_length(v_result->'orders') is distinct from 0 then raise exception 'ready_still_in_queue'; end if;
  perform set_config('request.jwt.claim.sub',v_cashier::text,true);
  v_result:=public.pronto_restaurant_snapshot(v_business,v_a);
- if v_result#>>'{tabs,0,items,0,kitchen_status}' is distinct from 'ready' then raise exception 'staff_ready_status_missing'; end if;
+ if v_result#>>'{tabs,0,items,0,kitchen_status}' is distinct from 'ready' or
+  v_result#>>'{tabs,0,items,0,kitchen_started_at}' is distinct from v_started then
+  raise exception 'shared_staff_status_missing';
+ end if;
+ reset role;
+ insert into pronto_private.restaurant_tab_items(id,tab_id,product_id,product_name,unit,quantity,added_by,kitchen_status)
+ values(gen_random_uuid(),v_tab_a,v_product,'Artigo cancelado','un',1,v_owner,'queued') returning id into v_cancelled;
+ insert into pronto_private.restaurant_tab_items(id,tab_id,product_id,product_name,unit,quantity,added_by,kitchen_status,added_at)
+ values(gen_random_uuid(),v_tab_a,v_product,'Pedido de ontem','un',1,v_owner,'queued',v_midnight-interval '1 second');
+ set local role authenticated;
+ begin
+  perform public.pronto_kitchen_cancel(v_business,v_a,v_tab_a,v_cancelled,'Pedido duplicado');
+  raise exception 'cashier_cancelled_kitchen_item';
+ exception when insufficient_privilege then
+  if sqlerrm<>'restaurant_access_denied' then raise; end if;
+ end;
+ perform set_config('request.jwt.claim.sub',v_owner::text,true);
+ perform public.pronto_kitchen_cancel(v_business,v_a,v_tab_a,v_cancelled,'Pedido duplicado');
+ perform public.pronto_kitchen_cancel(v_business,v_a,v_tab_a,v_cancelled,'Pedido duplicado');
+ perform set_config('request.jwt.claim.sub',v_cook::text,true);
+ v_result:=public.pronto_kitchen_today(v_business,v_a,null,null);
+ if v_result#>>'{counts,total}' is distinct from '2' or
+  v_result#>>'{counts,cancelled}' is distinct from '1' or not exists(
+   select 1 from jsonb_array_elements(v_result->'orders') o
+   where o->>'id'=v_cancelled::text and o->>'cancel_reason'='Pedido duplicado' and o->>'kitchen_cancelled_at' is not null
+  ) then raise exception 'daily_cancelled_or_local_date_incorrect'; end if;
+ v_result:=public.pronto_kitchen_queue(v_business,v_a,null,null);
+ if jsonb_array_length(v_result->'orders')<>1 or v_result#>>'{orders,0,product_name}' is distinct from 'Pedido de ontem' then
+  raise exception 'cancelled_in_queue_or_overnight_order_missing';
+ end if;
  perform set_config('request.jwt.claim.sub',v_owner::text,true);
  perform public.pronto_owner_staff_action('suspend',jsonb_build_object('business_id',v_business,'user_id',v_cook));
  perform set_config('request.jwt.claim.sub',v_cook::text,true);

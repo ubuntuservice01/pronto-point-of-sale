@@ -1,3 +1,4 @@
+import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js';
 import {createShopRouteHistory} from './shop-route-history.js';
 import {receiptSettingsFromForm,renderReceiptSettingsPreview,sampleSaleReceipt} from './sale-receipt-settings-ui.js';
 import {renderShopAppearancePreview} from './shop-appearance.js';
@@ -1645,7 +1646,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const value=name=>String(fields.get(name)||'').trim();
    let payload;
    if(command==='table_create')payload={name:value('name')};
-   else if(command==='kitchen_update'){
+   else if(command==='kitchen_cancel'){
+    if(!tab||tab.state!=='open')return;
+    const reason=value('reason');
+    if(reason.length<3||reason.length>180)return showMessage('Indique o motivo do cancelamento.',true);
+    payload={tab_id:tabId,item_id:value('item_id'),reason};
+   }else if(command==='kitchen_update'){
     if(!tab||tab.state!=='open')return;
     payload={tab_id:tabId,item_id:value('item_id'),status:value('status')};
    }else if(command==='tab_pay'){
@@ -1670,7 +1676,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(busy)return;
    busy=true;
    try{
-    const result=await client.restaurantAction(command,{...scope,operation_id:pendingRestaurant.id});
+    const result=await (command==='kitchen_cancel'?
+     client.kitchenCancel(scope.business_id,scope.branch_id,payload.tab_id,payload.item_id,payload.reason):
+     client.restaurantAction(command,{...scope,operation_id:pendingRestaurant.id}));
     pendingRestaurant=null;
     if(command==='tab_pay'){
      // The payment has committed. Refresh or receipt failures cannot repeat the charge.
@@ -1684,12 +1692,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     }
     try{await refresh();}catch{return showMessage('Operação confirmada. Actualize para ver o registo.',true);}
     showMessage({table_create:'Mesa adicionada.',tab_open:'Atendimento aberto.',item_add:'Pedido registado.',
-     kitchen_update:'Estado da cozinha actualizado.',tab_cancel:'Atendimento cancelado.',
+     kitchen_update:'Estado da cozinha actualizado.',kitchen_cancel:'Pedido da cozinha cancelado.',tab_cancel:'Atendimento cancelado.',
      bill_request:'Conta pedida.',bill_resume:'Atendimento retomado.',counter_deliver:'Entrega registada.',
      counter_cancel:'Cancelamento registado.',counter_review:'Decisão registada.'}[command]);
    }catch(error){
     const messages={restaurant_total_changed:'O total mudou. Actualize a comanda antes de cobrar.',
      restaurant_kitchen_pending:'Ainda há pedidos em preparação.',
+     restaurant_invalid_kitchen_status:'O estado do pedido da cozinha mudou. Actualize a lista.',
      restaurant_counter_pending:'Ainda há entregas ou cancelamentos por resolver.',
      restaurant_bill_pending:'Retome o atendimento antes de acrescentar pedidos.',
      restaurant_counter_invalid:'O estado do pedido mudou. Actualize a lista.',
@@ -2424,14 +2433,17 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  },{signal});
  const kitchenTimer=setInterval(async()=>{
   if(!['kitchen','restaurant','counter'].includes(view)||accessBlocked||busy||kitchenRefreshBusy||
-   disconnected()||document.hidden||client.isScreenLocked?.()||root.querySelector('form :focus, details[open]'))return;
+   disconnected()||document.hidden||client.isScreenLocked?.())return;
   const business=grant.id,branch=branchId;
   kitchenRefreshBusy=true;
   try{
    const next=await client.restaurantSnapshot(business,branch);
    if(['kitchen','restaurant','counter'].includes(view)&&!busy&&!accessBlocked&&grant.id===business&&branchId===branch&&
-    !root.querySelector('form :focus, details[open]')&&
     JSON.stringify(next)!==JSON.stringify(restaurant)){
+    if(root.querySelector('form :focus, details[open]')){
+     refreshKitchenStatuses(root,next.tabs);
+     return;
+    }
     restaurant=next;
     render();
    }
@@ -2439,6 +2451,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   finally{kitchenRefreshBusy=false;}
  },5000);
  signal.addEventListener('abort',()=>clearInterval(kitchenTimer),{once:true});
+ startPreparationTimers(root,signal);
  window.addEventListener('offline',()=>showMessage('Sem internet: as vendas não podem ser concluídas. Guarde um rascunho encriptado e recupere-o depois de entrar novamente com ligação.',true),{signal});
  window.addEventListener('online',()=>showMessage('Ligação restabelecida. Sincronize os movimentos offline pendentes em Caixa, se existirem.'),{signal});
  root.innerHTML='<main class="shop-loading" aria-hidden="true"></main>';
