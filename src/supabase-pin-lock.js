@@ -270,7 +270,8 @@ export async function mountProntoPinGate({
  // remain native keyboard forms; this single listener is aborted on cleanup.
  const onPinKeyboard=e=>{
   const entry=overlay?.querySelector('#pronto-pin-entry');
-  if(!entry||destroyed||processing||e.defaultPrevented||support?.contains(e.target))return;
+  if(!entry||destroyed||processing||e.defaultPrevented)return;
+  if(support?.contains(e.target))return;
   const key=pinKeyboardKey(e);
   if(!key)return;
   if(key==='Enter'){
