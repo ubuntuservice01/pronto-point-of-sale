@@ -365,7 +365,9 @@
 @media(max-width:480px){.operations-filter label:first-child,.operations-filter label:nth-child(4){grid-column:1/-1}.operations-event{display:grid}.operations-event-time{text-align:left}}
 
 .shop-layout .shop-notification-transfer{padding:0;border-left-color:#16866e;background:#edf8f4}
-.shop-layout .shop-notification-transfer button{display:grid;gap:4px;min-height:48px;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:11px 12px}
-.shop-layout .shop-notification-transfer button:hover,.shop-layout .shop-notification-transfer button:focus-visible{background:#dff1e9}
-.incoming-transfer-list{list-style:none;display:grid;gap:6px;padding:0;margin:10px 0}
-.incoming-transfer-list button{display:block;min-height:44px;width:100%;text-align:left;border:1px solid #cde3db;border-radius:8px;padding:8px 10px;background:#f2f8f5;color:#145e4e}
+.shop-layout .shop-notification-restock button,.shop-layout .shop-notification-transfer button{display:grid;gap:4px;min-height:48px;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:11px 12px}
+.shop-layout .shop-notification-restock button:hover,.shop-layout .shop-notification-restock button:focus-visible,.shop-layout .shop-notification-transfer button:hover,.shop-layout .shop-notification-transfer button:focus-visible{background:#dff1e9}
+.restock-decision-list,.incoming-transfer-list{list-style:none;display:grid;gap:6px;padding:0;margin:10px 0}
+.restock-decision-list button,.incoming-transfer-list button{display:block;min-height:44px;width:100%;text-align:left;border:1px solid #cde3db;border-radius:8px;padding:8px 10px;background:#f2f8f5;color:#145e4e}
+
+.shop-layout .shop-notification-restock{padding:0;border-left-color:#94641b;background:#fbf5e8}

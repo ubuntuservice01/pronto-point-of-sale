@@ -56,7 +56,7 @@ function renderTransferCard(t,branches,branchId,canWrite){
 export function renderIncomingTransfers({incoming,selected,branches,branchId}){
  const focus=selected?'<section class="shop-box" aria-label="Transferência seleccionada">'+
   '<h3 tabindex="-1" data-incoming-transfer-heading>Transferência '+esc(selected.id.slice(0,8))+'</h3>'+
-  (selected.transfer?renderTransferCard(selected.transfer,branches,branchId,true):
+  (selected.record?renderTransferCard(selected.record,branches,branchId,true):
    '<p role="status">'+esc(selected.error||'A abrir transferência…')+'</p>')+'</section>':'';
  if(!incoming?.total)return focus;
  const items=incoming.items.map(item=>'<li><button type="button" data-incoming-transfer="'+esc(item.id)+'">'+
