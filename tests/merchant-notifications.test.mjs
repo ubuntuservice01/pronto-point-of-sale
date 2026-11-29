@@ -96,3 +96,19 @@ test('Bell state, accessible close, scoped server refresh and context-switch gua
  assert.match(js,/event\.key!=='Escape'/);
  assert.match(js,/setInterval\(\(\)=>\{void refreshAlerts\(\);\},120000\)/);
 });
+test('Incoming transfers count only in the bell and are actionable for receiving roles',()=>{
+ const id='11111111-aaaa-4111-8111-111111111111';
+ const transferNotices={total:4,items:[{id,sourceName:'Armazém <Central>',createdAt:'2026-10-21T12:00:00Z'}]};
+ const html=render({notificationsOpen:true,transferNotices});
+ assert.match(html,/aria-label="Notificações: 8 alerta\(s\)"/);
+ assert.match(html,/data-shop-alert-count aria-label="4 alerta\(s\)"/);
+ assert.match(html,new RegExp('data-incoming-transfer="'+id+'"'));
+ assert.match(html,/Armazém &lt;Central&gt;/);
+ assert.match(html,/Ver transferências a receber \(4\)/);
+ const finance={id:'44444444-4444-4444-8444-444444444444',name:'ISA FISH',role:'finance'};
+ for(const fields of [{grant:finance},{enabledModules:[]}]){
+  const restricted=render({notificationsOpen:true,transferNotices,...fields});
+  assert.match(restricted,/aria-label="Notificações: 4 alerta\(s\)"/);
+  assert.doesNotMatch(restricted,/data-incoming-transfer/);
+ }
+});

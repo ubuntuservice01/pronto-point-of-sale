@@ -1,3 +1,4 @@
+import {canReceiveTransfer,renderIncomingTransfers} from './supabase-transfers-ui.js';
 import {operationsBranchOptions,renderOperationsResults} from './operations-dashboard.js';
 import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js';
 import {createShopRouteHistory} from './shop-route-history.js';
@@ -20,7 +21,7 @@ import {confirmedSaleReceipt,savedSaleReceipt,showSaleCompleteModal,printSaleRec
 import {saveOfflineCash,restoreOfflineCash,clearOfflineCash,offlineCashKeys} from './supabase-cash-offline.js';
 import {readStaffBranchChoices} from './supabase-team-management-ui.js';
 import {showProntoCredentials} from './pronto-credentials-ui.js';
-import {renderShopScreen,renderShopProductResults,shopPaymentPanel} from './supabase-shop-ui.js';
+import {renderShopScreen,renderShopProductResults,shopPaymentPanel,renderShopNotificationPanel} from './supabase-shop-ui.js';
 import {readMedicineFields,readPharmacyCategory,PHARMACY_OTHER} from './pharmacy.js';
 import {rxItems} from './pharmacy-review-ui.js';
 import {pharmacyTraceCSV} from './pharmacy-trace-ui.js';
@@ -64,6 +65,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  let trialStatus=null,trialStatusBusinessId='';
  let restock=null,pendingRestock=null;
  let stockUsage=null,pendingStockUsage=null,stockUsageShift='';
+ let transferNotices=null,transferNoticePage=null,selectedTransfer=null;
+ let incomingRequest=0,incomingBusy=false;
+ const resetIncomingTransfers=()=>{
+  incomingRequest++;incomingBusy=false;
+  transferNotices=null;transferNoticePage=null;selectedTransfer=null;
+ };
  let restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false;
  const initialOperations=()=>{
   const today=maputoDate();
@@ -209,7 +216,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
   root.innerHTML=renderShopScreen({trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
-   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,
+   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,transferNotices,transferNoticePage,selectedTransfer,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   hydrateProductPhotos();
  };
@@ -241,7 +248,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(receipt!==undefined)receiptPreferences=receipt;
   };
   if(selectFirst){
-   routeHistory.clear();resetCatalogScope();receiptPreferences=undefined;
+   routeHistory.clear();resetCatalogScope();resetIncomingTransfers();receiptPreferences=undefined;
    enabledModules=undefined;navigationPreferences=undefined;navigationRole='cashier';
    restaurant=null;pendingRestaurant=null;
    restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';
@@ -307,6 +314,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   heldSales=nextHolds;returns=nextReturns;inventory=nextInventory;pharmacy=nextPharmacy;pharmacyTrace=nextPharmacyTrace;
   if(credit&&selectedCustomerId&&!credit.customers.some(c=>c.id===selectedCustomerId&&c.active))selectedCustomerId='';
   render();
+  if(!transferNotices)void loadIncomingTransfers({interactive:true});
   void refreshPinMetrics();
  };
  const safeLoad=async(first=false,fullScreen=false)=>{
@@ -341,7 +349,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    not_associated:'A sua conta já não está associada a esta loja.'
   }[reason]||'Não é possível confirmar o acesso. Aguarde a ligação à internet.';
   clearPinKPIs(account.userId);
-  operationsSequence++;operations=initialOperations();
+  operationsSequence++;operations=initialOperations();resetIncomingTransfers();
   accessBlocked=true;notificationsOpen=false;data=null;restaurant=null;pendingRestaurant=null;shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
   root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
    '<h2>Acesso ao Pronto POS encerrado</h2><p role="alert">'+esc(message)+'</p>'+
@@ -390,17 +398,101 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    return false;
   }finally{accessCheckBusy=false;}
  };
- // Refresh only protected inventory data so the bell and menu counts follow real changes
- // in the current branch. Updating badges in place preserves open forms and drafts.
- let alertRefreshBusy=false;
+ const canViewIncoming=()=>canReceiveTransfer(grant.role)&&showBusinessMenuItem('transfers',enabledModules);
+ const updateNoticePopover=()=>{
+  const area=root.querySelector('.shop-notification-area');
+  const trigger=area?.querySelector('[data-shop-notifications]');
+  if(!trigger)return;
+  trigger.setAttribute('aria-expanded',String(notificationsOpen));
+  const current=area.querySelector('#shop-notification-panel');
+  if(!notificationsOpen){current?.remove();return;}
+  const canViewAlerts=authorizedView('alerts');
+  const stock=canViewAlerts?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays,grant.businessType):
+   {total:0,items:[]};
+  const template=document.createElement('template');
+  template.innerHTML=renderShopNotificationPanel({stock,transfers:canViewIncoming()?transferNotices:null,canViewAlerts});
+  const panel=template.content.firstElementChild;
+  if(current?.isEqualNode(panel))return;
+  const watchFocus=current?.contains(document.activeElement);
+  const focusedId=watchFocus?document.activeElement.dataset.incomingTransfer:null;
+  if(current)current.replaceWith(panel);else area.appendChild(panel);
+  if(watchFocus){
+   const button=focusedId&&Array.from(panel.querySelectorAll('[data-incoming-transfer]'))
+    .find(item=>item.dataset.incomingTransfer===focusedId);
+   (button||trigger).focus({preventScroll:true});
+  }
+ };
  const refreshAlertBadges=()=>{
   const count=authorizedView('alerts')?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays,grant.businessType).total:0;
-  root.querySelectorAll('[data-shop-alert-count]').forEach(badge=>{
-   badge.hidden=count===0;badge.textContent=count>99?'99+':String(count);
-   badge.setAttribute('aria-label',count+' alerta(s)');
-  });
+  const total=count+(canViewIncoming()?transferNotices?.total||0:0);
+  for(const [selector,value] of [['[data-shop-alert-count]',count],['[data-shop-bell-count]',total]]){
+   root.querySelectorAll(selector).forEach(badge=>{
+    badge.hidden=value===0;badge.textContent=value>99?'99+':String(value);
+    badge.setAttribute('aria-label',value+' alerta(s)');
+   });
+  }
   root.querySelector('[data-shop-view="alerts"]')?.setAttribute('aria-label','Alertas'+(count?' ('+count+')':''));
-  root.querySelector('[data-shop-notifications]')?.setAttribute('aria-label','Notificações: '+count+' alerta(s)');
+  root.querySelector('[data-shop-notifications]')?.setAttribute('aria-label','Notificações: '+total+' alerta(s)');
+ };
+ const updateIncomingSection=(focusTarget=null)=>{
+  const section=root.querySelector('#shop-incoming-transfers');
+  if(!section)return;
+  const active=section.contains(document.activeElement)?document.activeElement:null;
+  const template=document.createElement('template');
+  template.innerHTML=renderIncomingTransfers({incoming:transferNoticePage||transferNotices,selected:selectedTransfer,branches,branchId});
+  const next=Array.from(template.content.childNodes);
+  if(section.childNodes.length!==next.length||next.some((node,index)=>!node.isEqualNode(section.childNodes[index]))){
+   section.replaceChildren(template.content);
+   if(active&&!focusTarget){
+    const attributes=['data-incoming-transfer','data-incoming-page','data-transfer-receive',
+     'data-incoming-transfer-heading','data-incoming-list-heading'];
+    const attribute=attributes.find(name=>active.hasAttribute(name));
+    const replacement=attribute&&Array.from(section.querySelectorAll('['+attribute+']'))
+     .find(node=>node.getAttribute(attribute)===active.getAttribute(attribute));
+    (replacement||section.querySelector('h3'))?.focus({preventScroll:true});
+   }
+  }
+  if(focusTarget)section.querySelector(focusTarget)?.focus();
+ };
+ const loadIncomingTransfers=async({interactive=false,page=0,focusId=null}={})=>{
+  if(signal.aborted||accessBlocked||disconnected()||client.isScreenLocked?.()||!branchId||
+   !canViewIncoming()||typeof client.incomingTransfers!=='function'||
+   (!interactive&&(busy||incomingBusy||document.hidden)))return;
+  const business=grant.id,branch=branchId,request=++incomingRequest;
+  const current=()=>request===incomingRequest&&!signal.aborted&&!accessBlocked&&
+   grant.id===business&&branchId===branch&&canViewIncoming()&&!client.isScreenLocked?.();
+  incomingBusy=true;
+  try{
+   const openPage=!interactive&&view==='transfers'?transferNoticePage?.page:null;
+   const [result,olderPage]=await Promise.all([
+    client.incomingTransfers(business,branch,page,focusId),
+    openPage?client.incomingTransfers(business,branch,openPage).catch(()=>null):null
+   ]);
+   if(!current())return;
+   if(page===0)transferNotices=result;
+   if(view==='transfers'){
+    if(interactive)transferNoticePage=page===0?null:result;
+    else if(olderPage&&transferNoticePage?.page===openPage)transferNoticePage=olderPage;
+    if(transferNoticePage&&transferNoticePage.page*10>=result.total)transferNoticePage=null;
+    if(focusId&&selectedTransfer?.id===focusId)selectedTransfer={id:focusId,transfer:result.detail,
+     error:result.detail?'':'Esta transferência já não está disponível nesta filial.'};
+   }
+  }catch(error){
+   if(!current())return;
+   if(error.detail==='incoming_transfer_access_denied'||error.message==='supabase_unauthorized'){
+    transferNotices=null;transferNoticePage=null;selectedTransfer=null;
+   }else if(interactive&&focusId&&selectedTransfer?.id===focusId){
+    selectedTransfer={id:focusId,error:'Não foi possível consultar a transferência. Abra o aviso novamente.'};
+   }else if(interactive&&page>0)showMessage('Não foi possível actualizar a lista de transferências.',true);
+  }finally{
+   if(request===incomingRequest)incomingBusy=false;
+   if(current()){
+    refreshAlertBadges();updateNoticePopover();
+    const heading=interactive&&view==='transfers'?
+     (focusId&&page===0?'[data-incoming-transfer-heading]':'[data-incoming-list-heading]'):null;
+    updateIncomingSection(heading);
+   }
+  }
  };
  const refreshAlerts=async()=>{
   if(signal.aborted||accessBlocked||busy||alertRefreshBusy||disconnected()||document.hidden||
@@ -412,19 +504,24 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(signal.aborted||accessBlocked||grant.id!==business||branchId!==branch||account.userId!==user||client.isScreenLocked?.())return;
    inventory=next;
    refreshAlertBadges();
-   if(notificationsOpen||(view==='alerts'&&!root.querySelector('input:focus,textarea:focus,select:focus')))render();
+   updateNoticePopover();
+   if(view==='alerts'&&!root.querySelector('input:focus,textarea:focus,select:focus'))render();
   }catch{/* Keep the existing view; do not manufacture alerts on network failure. */}
   finally{alertRefreshBusy=false;}
  };
  const alertTimer=setInterval(()=>{void refreshAlerts();},120000);
  signal.addEventListener('abort',()=>clearInterval(alertTimer),{once:true});
+ const incomingTimer=setInterval(()=>{
+  void loadIncomingTransfers({focusId:view==='transfers'?selectedTransfer?.id||null:null});
+ },30000);
+ signal.addEventListener('abort',()=>clearInterval(incomingTimer),{once:true});
  const accessTimer=setInterval(()=>{void checkStaffAccess();},5000);
  signal.addEventListener('abort',()=>clearInterval(accessTimer),{once:true});
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){closeScanner?.();return;}
-  void checkStaffAccess().then(ok=>{if(ok)void refreshAlerts();});
+  void checkStaffAccess().then(ok=>{if(ok){void refreshAlerts();void loadIncomingTransfers({focusId:view==='transfers'?selectedTransfer?.id||null:null});}});
  },{signal});
- window.addEventListener('focus',()=>{void checkStaffAccess().then(ok=>{if(ok)void refreshAlerts();});},{signal});
+ window.addEventListener('focus',()=>{void checkStaffAccess().then(ok=>{if(ok){void refreshAlerts();void loadIncomingTransfers({focusId:view==='transfers'?selectedTransfer?.id||null:null});}});},{signal});
  const loadStockConference=async()=>{
   if(!authorizedView('stock_check')||disconnected()||client.isScreenLocked?.())
    return showMessage('A conferência precisa de um utilizador autorizado e ligação à Internet.',true);
@@ -723,6 +820,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const openShopView=(target,section=null)=>{
   if(!authorizedView(target))return;
   if(view==='operations'||target==='operations'){operationsSequence++;operations.loading=false;}
+  if(target!=='transfers'){transferNoticePage=null;selectedTransfer=null;}
   closeScanner?.();view=target;menuOpen=false;notificationsOpen=false;notice='';
   if(section!==null&&settingsSection!==section){
    settingsSection=section;catalogDraft=undefined;favoriteSearch='';
@@ -785,8 +883,30 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     view='sell';render();return;
    }
    if(el.hasAttribute('data-shop-notifications')){
-   notificationsOpen=!notificationsOpen;render();
+   notificationsOpen=!notificationsOpen;updateNoticePopover();
+   if(notificationsOpen)void loadIncomingTransfers({focusId:view==='transfers'?selectedTransfer?.id||null:null});
    root.querySelector('[data-shop-notifications]')?.focus({preventScroll:true});return;
+  }
+  if(el.hasAttribute('data-incoming-transfer')||el.hasAttribute('data-incoming-all')){
+   if(!canViewIncoming())return;
+   const id=el.dataset.incomingTransfer||null;
+   if(!id||view!=='transfers')transferNoticePage=null;
+   selectedTransfer=id?{id}:null;
+   openShopView('transfers');
+   window.scrollTo({top:0});
+   if(disconnected()&&selectedTransfer){
+    selectedTransfer.error='Ligue-se à Internet para consultar a transferência.';
+    updateIncomingSection();
+   }else void loadIncomingTransfers({interactive:true,focusId:id});
+   return;
+  }
+  if(el.hasAttribute('data-incoming-page')){
+   if(view==='transfers'){
+    const page=Number(el.dataset.incomingPage);
+    if(Number.isSafeInteger(page)&&page>=0)void loadIncomingTransfers({interactive:true,page,
+     focusId:selectedTransfer?.id||null});
+   }
+   return;
   }
   if(el.hasAttribute('data-shop-notifications-all')){
    if(!authorizedView('alerts'))return;
@@ -868,6 +988,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    void(async()=>{
     try{
      const result=await client.transferAction(mode,{business_id:grant.id,transfer_id:transferId});
+     await loadIncomingTransfers({interactive:true,focusId:selectedTransfer?.id||null});
      await refresh();
      showMessage((result.duplicate?'Operação já confirmada. ':mode==='receive'?'Stock recebido na filial de destino. ':'Stock devolvido à filial de origem. ')+
       'Ref. '+String(transferId).slice(0,8)+'.');
@@ -1415,7 +1536,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(busy){el.value=branchId;return;}
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
    if(!branches.some(b=>b.id===el.value))return;
-   routeHistory.clear();resetCatalogScope();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   routeHistory.clear();resetCatalogScope();resetIncomingTransfers();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}

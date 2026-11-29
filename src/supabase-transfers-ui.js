@@ -5,17 +5,29 @@ const qty=n=>new Intl.NumberFormat('pt-PT',{maximumFractionDigits:3}).format(Num
 const formField=(name,label,html)=>'<label>'+esc(label)+html+'</label>';
 const opts=items=>'<option value="">Seleccione</option>'+items.map(x=>
  '<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+export const canReceiveTransfer=role=>['owner','manager','stock'].includes(role);
+const normalizeTransfer=t=>({
+ id:t.id,sourceBranchId:t.source_branch_id,targetBranchId:t.target_branch_id,
+ status:t.status,reason:String(t.reason||''),createdAt:t.created_at,receivedAt:t.received_at,
+ lines:Array.isArray(t.lines)?t.lines.map(l=>({
+  productId:l.product_id,name:String(l.product_name||''),code:String(l.product_code||''),
+  quantity:Number(l.quantity)||0,lot:String(l.lot_number||'')
+ })):[]
+});
 export function normalizeTransferSnapshot(raw){
  if(!raw||!Array.isArray(raw.transfers))throw Error('transfer_snapshot_invalid');
- return {transfers:raw.transfers.map(t=>({
-  id:t.id,sourceBranchId:t.source_branch_id,targetBranchId:t.target_branch_id,
-  status:t.status,reason:String(t.reason||''),createdAt:t.created_at,receivedAt:t.received_at,
-  lines:Array.isArray(t.lines)?t.lines.map(l=>({
-   productId:l.product_id,name:String(l.product_name||''),code:String(l.product_code||''),
-   quantity:Number(l.quantity)||0,lot:String(l.lot_number||'')
-  })):[]
- }))};
+ return {transfers:raw.transfers.map(normalizeTransfer)};
 }
+export function normalizeIncomingTransfers(raw){
+ if(!raw||!Number.isSafeInteger(raw.total)||raw.total<0||!Number.isInteger(raw.page)||!Array.isArray(raw.items))
+  throw Error('incoming_transfer_snapshot_invalid');
+ return {total:raw.total,page:raw.page,items:raw.items.map(t=>({
+  id:t.id,sourceName:t.source_name||'Outra filial',createdAt:t.created_at
+ })),detail:raw.detail?normalizeTransfer(raw.detail):null};
+}
+const formatDate=new Intl.DateTimeFormat('pt-MZ',{dateStyle:'short',timeStyle:'short',timeZone:'Africa/Maputo'});
+export const transferNoticeText=item=>item.sourceName+' · Ref. '+item.id.slice(0,8)+
+ (Number.isFinite(Date.parse(item.createdAt))?' · '+formatDate.format(new Date(item.createdAt)):'');
 export function transferFormRows(products,count){
  return Array.from({length:Math.min(10,Math.max(1,count))},(_,i)=>
   '<div class="finance-purchase-line"><strong>Artigo '+(i+1)+'</strong>'+
@@ -27,29 +39,46 @@ export function transferFormRows(products,count){
    '<input type="number" name="quantity_'+i+'" min="0.001" step="0.001" required>')+
   '</div>').join('');
 }
+function renderTransferCard(t,branches,branchId,canWrite){
+ const source=branches.find(b=>b.id===t.sourceBranchId)?.name||'Filial origem';
+ const target=branches.find(b=>b.id===t.targetBranchId)?.name||'Filial destino';
+ return '<article class="credit-debt-item"><strong>'+esc(source)+' → '+esc(target)+'</strong>'+
+  '<span class="credit-tag">'+esc(t.status==='in_transit'?'Em trânsito':t.status==='received'?'Recebida':'Cancelada')+'</span>'+
+  '<p>'+t.lines.map(l=>esc(l.name)+' · '+qty(l.quantity)).join('; ')+'</p>'+
+  '<small>'+esc(t.reason)+' · '+esc(String(t.createdAt||'').slice(0,16))+'</small>'+
+  (canWrite&&t.status==='in_transit'?
+   '<div class="credit-debt-actions">'+
+   (t.targetBranchId===branchId?'<button type="button" data-transfer-receive="'+esc(t.id)+'">Confirmar recepção</button>':'')+
+   (t.sourceBranchId===branchId?'<button type="button" data-transfer-cancel="'+esc(t.id)+'">Cancelar expedição</button>':'')+
+   '</div>':'')+'</article>';
+}
+
+export function renderIncomingTransfers({incoming,selected,branches,branchId}){
+ const focus=selected?'<section class="shop-box" aria-label="Transferência seleccionada">'+
+  '<h3 tabindex="-1" data-incoming-transfer-heading>Transferência '+esc(selected.id.slice(0,8))+'</h3>'+
+  (selected.transfer?renderTransferCard(selected.transfer,branches,branchId,true):
+   '<p role="status">'+esc(selected.error||'A abrir transferência…')+'</p>')+'</section>':'';
+ if(!incoming?.total)return focus;
+ const items=incoming.items.map(item=>'<li><button type="button" data-incoming-transfer="'+esc(item.id)+'">'+
+  esc(transferNoticeText(item))+'</button></li>').join('');
+ return focus+'<section class="shop-box"><h3 tabindex="-1" data-incoming-list-heading>A receber nesta filial ('+incoming.total+')</h3>'+
+  (items?'<ul class="incoming-transfer-list">'+items+'</ul>':'')+
+  '<div class="credit-debt-actions">'+(incoming.page>0?'<button type="button" data-incoming-page="'+(incoming.page-1)+'">Anterior</button>':'')+
+  ((incoming.page+1)*10<incoming.total?'<button type="button" data-incoming-page="'+(incoming.page+1)+'">Seguinte</button>':'')+
+  '</div></section>';
+}
+
 export function renderTransfersView({snapshot,branches=[],branchId='',products=[],
- role='owner',lineCount=1,pendingTransfer=null}={}){
- if(!snapshot)return '<section class="shop-box"><h3>Transferências</h3><p></p></section>';
- const canWrite=['owner','manager','stock'].includes(role);
+ role='owner',lineCount=1,pendingTransfer=null,incoming=null,selected=null}={}){
+ const canWrite=canReceiveTransfer(role);
+ const notices=canWrite?'<div id="shop-incoming-transfers">'+
+  renderIncomingTransfers({incoming,selected,branches,branchId})+'</div>':'';
+ if(!snapshot)return notices+'<section class="shop-box"><h3>Transferências</h3><p></p></section>';
  const eligible=branches.filter(b=>b.id!==branchId&&b.active!==false);
- const names=new Map(branches.map(b=>[b.id,b.name]));
  const history=snapshot.transfers;
  const outgoing=history.filter(t=>t.status==='in_transit'&&t.sourceBranchId===branchId);
- const incoming=history.filter(t=>t.status==='in_transit'&&t.targetBranchId===branchId);
- const format=t=>{
-  const source=names.get(t.sourceBranchId)||'Filial origem';
-  const target=names.get(t.targetBranchId)||'Filial destino';
-  return '<article class="credit-debt-item"><strong>'+esc(source)+' → '+esc(target)+'</strong>'+
-   '<span class="credit-tag">'+esc(t.status==='in_transit'?'Em trânsito':t.status==='received'?'Recebida':'Cancelada')+'</span>'+
-   '<p>'+t.lines.map(l=>esc(l.name)+' · '+qty(l.quantity)).join('; ')+'</p>'+
-   '<small>'+esc(t.reason)+' · '+esc(String(t.createdAt||'').slice(0,16))+'</small>'+
-   (canWrite&&t.status==='in_transit'?
-    '<div class="credit-debt-actions">'+
-    (t.targetBranchId===branchId?'<button type="button" data-transfer-receive="'+esc(t.id)+'">Confirmar recepção</button>':'')+
-    (t.sourceBranchId===branchId?'<button type="button" data-transfer-cancel="'+esc(t.id)+'">Cancelar expedição</button>':'')+
-    '</div>':'')+'</article>';
- };
- return '<div class="shop-two"><section class="shop-box"><h3>Transferir stock</h3>'+
+ const pendingTotal=incoming?.total??history.filter(t=>t.status==='in_transit'&&t.targetBranchId===branchId).length;
+ return notices+'<div class="shop-two"><section class="shop-box"><h3>Transferir stock</h3>'+
   '<p class="shop-help">O envio retira imediatamente os artigos da origem. O destino só os recebe após confirmação. Não é uma venda e não altera o caixa.</p>'+
   (pendingTransfer?'<div class="shop-pending"><strong>Expedição por confirmar</strong>'+
    '<p>Consulte o histórico. Se precisar reenviar, será usada a mesma referência para evitar duplicação.</p>'+
@@ -65,8 +94,8 @@ export function renderTransfersView({snapshot,branches=[],branchId='',products=[
    '<button class="shop-submit" type="submit" '+(!eligible.length?'disabled':'')+'>Expedir para a outra filial</button></form>':
    '<p class="shop-help">A consulta está disponível. Só proprietário, gerente ou responsável de stock pode expedir e receber.</p>')+
   '</section><section class="shop-box"><h3>Movimentos entre filiais</h3>'+
-   '<p class="shop-help">A receber nesta filial: '+incoming.length+' · A enviar: '+outgoing.length+
+   '<p class="shop-help">A receber nesta filial: '+pendingTotal+' · A enviar: '+outgoing.length+
     '. Artigos em trânsito não estão disponíveis para venda.</p>'+
-   (history.length?history.map(format).join(''):'<p class="shop-help">Ainda não há transferências registadas.</p>')+
+   (history.length?history.map(t=>renderTransferCard(t,branches,branchId,canWrite)).join(''):'<p class="shop-help">Ainda não há transferências registadas.</p>')+
   '</section></div>';
 }
