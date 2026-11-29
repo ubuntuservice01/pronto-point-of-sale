@@ -1,7 +1,9 @@
+import {mountSupportChat} from './ui/pronto-support-chat.js';
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {selectProntoEntry} from './entry-mode.js';
 const support=document.querySelector('#pronto-support');
 if(support){
+ mountSupportChat(support);
  document.addEventListener('click',event=>{
   if(support.open&&!support.contains(event.target))support.open=false;
  });

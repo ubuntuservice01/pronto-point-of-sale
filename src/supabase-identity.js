@@ -156,7 +156,9 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }));
   // Only a privileged Auth administrator can flag provisional credentials.
   const requiresPasswordChange=user.app_metadata?.pronto_password_change_required===true;
+  const displayName=user.user_metadata?.display_name;
   return {userId:user.id,email:user.email||'',ubuntuAdmin,grants,
+   ...(typeof displayName==='string'&&displayName.trim()?{displayName:displayName.trim().slice(0,120)}:{}),
    ...(requiresPasswordChange?{requiresPasswordChange:true}:{})};
  }
  async function selfServiceSignUp(email,password,ownerName){
