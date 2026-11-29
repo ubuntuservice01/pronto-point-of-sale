@@ -292,7 +292,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    });
    return;
   }
-  if(!admin&&!account.grants.length&&staffAccess?.reason!=='blocked'&&staffAccess?.reason!=='outside_schedule'&&staffAccess?.reason!=='suspended'&&staffAccess?.reason!=='business_unavailable'){
+  if(staffAccess?.reason==='not_associated'&&!account.requiresPasswordChange){
    shell('<h2>Conta confirmada</h2><p>A sua conta existe, mas o negócio ainda não foi activado. Conclua apenas a activação para começar os 10 dias gratuitos.</p>'+
     '<button type="button" class="primary full" id="pronto-complete-registration">Activar o meu negócio</button>'+
     '<button type="button" class="secondary full" id="pronto-self-logout">Terminar sessão</button>');
