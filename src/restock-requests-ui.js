@@ -8,11 +8,50 @@ const requestTime=new Intl.DateTimeFormat('pt-MZ',{
  dateStyle:'short',timeStyle:'short',timeZone:'Africa/Maputo'
 });
 
-export function renderRestockRequests({snapshot,products,role}){
+export const restockNoticeText=item=>item.target_name+' · '+item.product_name+' · '+item.quantity+' '+item.unit;
+
+function renderRestockCard(r){
+ const pending=r.status==='pending';
+ const approval=pending&&r.can_dispatch?
+  '<form data-shop-form="restock_dispatch" class="shop-form">'+
+  '<input type="hidden" name="request_id" value="'+esc(r.id)+'">'+
+  '<button type="submit">Aprovar e expedir</button></form>':
+  pending&&r.can_reject?'<p class="shop-help">A expedição exige acesso à filial de destino.</p>':'';
+ const rejection=pending&&r.can_reject?'<details><summary>Recusar pedido</summary>'+
+  '<form data-shop-form="restock_reject" class="shop-form">'+
+  '<input type="hidden" name="request_id" value="'+esc(r.id)+'">'+
+  '<label>Motivo<input name="reason" required minlength="3" maxlength="250"></label>'+
+  '<button type="submit">Confirmar recusa</button></form></details>':'';
+ return '<article class="credit-debt-item"><strong>'+esc(r.product_name)+' · '+esc(r.quantity)+' '+esc(r.unit)+'</strong>'+
+  '<span class="credit-tag">'+esc(labels[r.status]||r.status)+'</span>'+
+  '<p>'+esc(r.source_name)+' → '+esc(r.target_name)+' · '+esc(requestTime.format(new Date(r.created_at)))+'</p>'+
+  (r.rejection_reason?'<p>Motivo da recusa · '+esc(r.rejection_reason)+'</p>':'')+
+  (r.transfer_id?'<p>Transferência '+esc(r.transfer_id.slice(0,8))+'</p>':'')+
+  approval+rejection+'</article>';
+}
+
+export function renderRestockDecisions({incoming,selected}){
+ const detail=selected?'<section class="shop-box" aria-label="Pedido de reposição seleccionado">'+
+  '<h3 tabindex="-1" data-notice-detail-heading>Pedido de reposição '+esc(selected.id.slice(0,8))+'</h3>'+
+  (selected.record?renderRestockCard(selected.record):
+   '<p role="status">'+esc(selected.error||'A abrir pedido…')+'</p>')+'</section>':'';
+ if(!incoming?.total)return detail;
+ const items=incoming.items.map(item=>'<li><button type="button" data-restock-notice="'+esc(item.id)+'">'+
+  esc(restockNoticeText(item))+' · Ref. '+esc(item.id.slice(0,8))+'</button></li>').join('');
+ return detail+'<section class="shop-box"><h3 tabindex="-1" data-notice-list-heading>Reposições por decidir ('+
+  incoming.total+')</h3>'+(items?'<ul class="restock-decision-list">'+items+'</ul>':'')+
+  '<div class="credit-debt-actions">'+(incoming.page>0?'<button type="button" data-restock-notice-page="'+(incoming.page-1)+'">Anterior</button>':'')+
+  ((incoming.page+1)*10<incoming.total?'<button type="button" data-restock-notice-page="'+(incoming.page+1)+'">Seguinte</button>':'')+
+  '</div></section>';
+}
+
+export function renderRestockRequests({snapshot,products,role,incoming=null,decision=null}){
+ const decisions=role==='cashier'?'':'<div id="shop-restock-decisions">'+
+  renderRestockDecisions({incoming,selected:decision})+'</div>';
  const header='<section class="shop-box"><h3>Pedidos de reposição</h3>'+
   '<p class="shop-help">Peça stock a outra filial. O armazém aprova e expede. A confirmação da recepção é feita em Transferências.</p>'+
   (role==='cashier'?'':'<button type="button" data-shop-view="transfers">Abrir transferências</button>')+'</section>';
- if(!snapshot)return header+'<section class="shop-box"><p class="shop-help">Actualize para consultar os pedidos deste balcão.</p></section>';
+ if(!snapshot)return header+decisions+'<section class="shop-box"><p class="shop-help">Actualize para consultar os pedidos deste balcão.</p></section>';
  const {sources,requests,low_stock:lowStock=[]}=snapshot;
  const knownProducts=new Set(products.map(p=>p.id));
  const availableProducts=[...products,...lowStock.filter(p=>!knownProducts.has(p.id))];
@@ -37,26 +76,8 @@ export function renderRestockRequests({snapshot,products,role}){
   '<label>Quantidade<input name="quantity" inputmode="decimal" required autocomplete="off"></label>'+
   '<button class="shop-submit" type="submit">Enviar pedido</button></form>':
   '<p class="shop-help">Para pedir reposição, este balcão precisa de ter produtos cadastrados e outra filial activa na empresa.</p>';
- const history=requests.map(r=>{
-  const pending=r.status==='pending';
-  const approval=pending&&r.can_dispatch?
-   '<form data-shop-form="restock_dispatch" class="shop-form">'+
-   '<input type="hidden" name="request_id" value="'+esc(r.id)+'">'+
-   '<button type="submit">Aprovar e expedir</button></form>':
-   pending&&r.can_reject?'<p class="shop-help">A expedição exige acesso à filial de destino.</p>':'';
-  const rejection=pending&&r.can_reject?'<details><summary>Recusar pedido</summary>'+
-   '<form data-shop-form="restock_reject" class="shop-form">'+
-   '<input type="hidden" name="request_id" value="'+esc(r.id)+'">'+
-   '<label>Motivo<input name="reason" required minlength="3" maxlength="250"></label>'+
-   '<button type="submit">Confirmar recusa</button></form></details>':'';
-  return '<article class="credit-debt-item"><strong>'+esc(r.product_name)+' · '+esc(r.quantity)+' '+esc(r.unit)+'</strong>'+
-   '<span class="credit-tag">'+esc(labels[r.status]||r.status)+'</span>'+
-   '<p>'+esc(r.source_name)+' → '+esc(r.target_name)+' · '+esc(requestTime.format(new Date(r.created_at)))+'</p>'+
-   (r.rejection_reason?'<p>Motivo da recusa · '+esc(r.rejection_reason)+'</p>':'')+
-   (r.transfer_id?'<p>Transferência '+esc(r.transfer_id.slice(0,8))+'</p>':'')+
-   approval+rejection+'</article>';
- }).join('');
- return header+alerts+'<div class="shop-two"><section class="shop-box"><h3>Pedir reposição</h3>'+requestForm+
+ const history=requests.filter(r=>r.id!==decision?.id).map(renderRestockCard).join('');
+ return header+decisions+alerts+'<div class="shop-two"><section class="shop-box"><h3>Pedir reposição</h3>'+requestForm+
   '</section><section class="shop-box"><h3>Pedidos deste balcão</h3>'+
   (history||'<p class="shop-help">Ainda não há pedidos de reposição.</p>')+'</section></div>';
 }

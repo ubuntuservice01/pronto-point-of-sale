@@ -112,3 +112,17 @@ test('Incoming transfers count only in the bell and are actionable for receiving
   assert.doesNotMatch(restricted,/data-incoming-transfer/);
  }
 });
+test('Restock decisions are counted with transfers and stock but hidden from requesting cashiers',()=>{
+ const id='11111111-aaaa-4111-8111-111111111111';
+ const restockNotices={total:5,items:[{id,target_name:'Balcão <1>',product_name:'Cerveja 2M',quantity:20,unit:'un'}]};
+ const transferNotices={total:2,items:[]};
+ const html=render({notificationsOpen:true,restockNotices,transferNotices});
+ assert.match(html,/aria-label="Notificações: 11 alerta\(s\)"/);
+ assert.match(html,/data-shop-alert-count aria-label="4 alerta\(s\)"/);
+ assert.match(html,new RegExp('data-restock-notice="'+id+'"'));
+ assert.match(html,/Balcão &lt;1&gt; · Cerveja 2M · 20 un/);
+ assert.match(html,/Ver reposições por decidir \(5\)/);
+ const cashier={id:'44444444-4444-4444-8444-444444444444',name:'ISA FISH',role:'cashier'};
+ assert.doesNotMatch(render({grant:cashier,notificationsOpen:true,restockNotices}),/data-restock-notice/);
+ assert.doesNotMatch(render({enabledModules:[],notificationsOpen:true,restockNotices}),/data-restock-notice/);
+});
