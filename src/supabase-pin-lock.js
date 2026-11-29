@@ -71,7 +71,7 @@ export function pinScreen({mode='unlock',email='',message='',metrics=null}={}){
    }).join('')+'</div>'+
    '<button class="pronto-pin-primary" type="submit">Desbloquear</button></form>';
  return pinCityBackdrop({metrics})+
- '<section class="pronto-pin-panel" role="dialog" aria-modal="true" aria-labelledby="pronto-pin-title">'+
+ '<section class="pronto-pin-panel">'+
  '<div class="pronto-pin-brand"><img src="/icon.svg" alt=""><strong>Pronto <span class="pin-pos-green">POS</span></strong></div>'+
  '<div class="pronto-pin-lock-icon" aria-hidden="true">🔒</div>'+
  '<h2 id="pronto-pin-title">'+title+'</h2><p class="pronto-pin-intro">'+subtitle+'</p>'+
@@ -95,6 +95,7 @@ export async function mountProntoPinGate({
  if(!root||!account?.userId||typeof client?.sessionPin!=='function')throw Error('pin_gate_invalid');
  const controller=new AbortController();
  const {signal}=controller;
+ const support=doc.querySelector('#pronto-support');
  let overlay=null,toolbar=null,timer=null,opened=false,locking=false,destroyed=false,processing=false;
  let unloading=false,lastRemembered=0,pinWasConfigured=false;
  let tabs=tabStorage;
@@ -106,9 +107,16 @@ export async function mountProntoPinGate({
   lastRemembered=now;
   rememberPinContinuity(tabs,account.userId,now);
  };
+ const restoreSupport=()=>{
+  if(support&&overlay?.contains(support)){
+   support.open=false;
+   doc.body.appendChild(support);
+  }
+ };
  const cleanup=()=>{
   destroyed=true;controller.abort();
   if(timer!==null)win.clearTimeout(timer);
+  restoreSupport();
   overlay?.remove();toolbar?.remove();overlay=null;toolbar=null;
   root.inert=false;root.removeAttribute('aria-hidden');
   forget();
@@ -133,9 +141,13 @@ export async function mountProntoPinGate({
   if(!overlay){
    overlay=doc.createElement('div');
    overlay.className='pronto-pin-backdrop pin-city-theme';
+   overlay.setAttribute('role','dialog');
+   overlay.setAttribute('aria-modal','true');
+   overlay.setAttribute('aria-labelledby','pronto-pin-title');
    doc.body.appendChild(overlay);
   }
   overlay.innerHTML=pinScreen({mode,email:account.email,metrics:readPinKPIs(account.userId)});
+  if(support){support.open=false;overlay.appendChild(support);}
   const form=overlay.querySelector('#pronto-pin-form');
   const alert=overlay.querySelector('#pronto-pin-message');
   const entry=overlay.querySelector('#pronto-pin-entry');
@@ -243,6 +255,7 @@ export async function mountProntoPinGate({
  };
  const close=()=>{
   if(destroyed)return;
+  restoreSupport();
   overlay?.remove();overlay=null;
   root.inert=false;root.removeAttribute('aria-hidden');locking=false;
   toolbar=doc.createElement('div');toolbar.className='pronto-pin-controls';
@@ -258,6 +271,7 @@ export async function mountProntoPinGate({
  const onPinKeyboard=e=>{
   const entry=overlay?.querySelector('#pronto-pin-entry');
   if(!entry||destroyed||processing||e.defaultPrevented)return;
+  if(support?.contains(e.target))return;
   const key=pinKeyboardKey(e);
   if(!key)return;
   if(key==='Enter'){
