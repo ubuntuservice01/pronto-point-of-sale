@@ -54,7 +54,7 @@ const cartRow=(item,products,valueModeProducts=[])=>{
   '<input type="number" data-cart-qty="'+esc(p.id)+'" value="'+esc(item.quantity)+'" min="'+(allowsFractionalSale(p)?'0.001':'1')+'" step="'+(allowsFractionalSale(p)?'0.001':'1')+'" aria-label="Quantidade de '+esc(p.name)+'"><button type="button" data-qty="1" data-id="'+esc(p.id)+'" aria-label="Aumentar quantidade">+</button>')+
   '<button type="button" class="shop-clear-row" data-remove="'+esc(p.id)+'" aria-label="Remover produto">×</button></div></div>';
 };
-export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[]}){
+export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType}){
  let subtotal=0,total=0,err='';
  try{({subtotal,total}=cartTotal(cart,products,toCents(discount)))}catch(e){err=e.message;}
  const creditCustomer=credit?.customers.find(c=>c.id===selectedCustomerId&&c.active);
@@ -68,6 +68,11 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
  const amounts=method==='credit'?'<p class="shop-help">Venda a crédito: não recebe dinheiro neste momento; cria uma dívida e baixa o stock após confirmação.</p>':method==='mixed'?'<div class="shop-payment-grid">'+PAYMENT_METHODS.map(m=>
   field('pay_'+m,methodLabels[m]+' (MT)','0.00','type="number" min="0" step="0.01" inputmode="decimal"')).join('')+'</div>':
   '<p class="shop-help">Pagamento único: '+esc(methodLabels[method])+' · '+MONEY(total)+'.</p>';
+ const pendingControls=pending?'<section class="shop-pending" aria-label="Venda por confirmar"><strong>Verificar estado da venda</strong>'+
+   (businessType==='pharmacy'?'<p>Referência da venda: <strong>'+esc(pending.idempotency_key||'')+'</strong>. Caso tenha medicamentos sujeitos a receita, abra Receitas médicas numa conta de profissional habilitado para autorizar a dispensação. Depois utilize «Repetir o mesmo pedido».</p>':'')+
+   '<p>Consulte o estado no sistema antes de cobrar novamente. Reenviar usa a mesma referência do pedido.</p>'+
+   '<button type="button" data-shop-check-sale>Verificar estado</button><button type="button" data-shop-retry>Repetir o mesmo pedido</button>'+
+   '<button type="button" data-shop-discard>Descartar pedido pendente</button></section>':'';
  const cash=method==='cash'||method==='mixed'?
   field('cash_received','Dinheiro recebido (MT)','','type="number" min="0" step="0.01" inputmode="decimal" placeholder="Introduza o valor entregue" autocomplete="off"'+(method==='cash'?' required':'')):'';
  return '<div id="shop-checkout-panel">'+
@@ -75,7 +80,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
   '<div class="shop-totals"><span>Subtotal</span><strong>'+MONEY(subtotal)+'</strong></div>'+
   field('discount',role==='cashier'?'Desconto (requer gerente)':'Desconto (MT)',discount,'type="number" min="0" step="0.01" inputmode="decimal"'+(role==='cashier'?' disabled':''))+
   '<div class="shop-totals shop-total"><span>Total</span><strong>'+MONEY(total)+'</strong></div>'+
-  (err?'<p class="shop-error">'+esc(err)+'</p>':'')+
+  (err?'<p class="shop-error">Confira os artigos, as quantidades e o desconto no carrinho.</p>':'')+
   '<h4>Forma de pagamento</h4>'+buttons+
   '<form id="shop-sale-form" data-shop-total-cents="'+total+'">'+creditCheckoutFields({credit,selected:selectedCustomerId,method})+amounts+cash+
   ((method==='cash'||method==='mixed')?'<div class="shop-change-preview" data-shop-change-preview data-state="waiting" role="status" aria-live="polite" aria-atomic="true">'+
@@ -87,8 +92,8 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
   '<p class="shop-help">Os pagamentos M-Pesa, e-Mola, transferência e Banco devem ser confirmados manualmente.</p>'+
   (['owner','manager','cashier'].includes(role)?'<button type="button" class="shop-credit-toggle" data-shop-credit aria-pressed="'+(method==='credit')+'">'+(method==='credit'?'Voltar a pagamento imediato':'Vender a crédito')+'</button>':'')+
   (cart.some(i=>products.some(p=>p.id===i.productId&&p.requiresPrescription))?'<p class="shop-help">💊 Medicamentos sujeitos a receita: ao confirmar, será preparado um pedido de validação profissional. O pagamento só deve ser recebido após autorização.</p>':'')+
-  creditWarning+(method==='credit'?'<p id="shop-checkout-feedback" class="shop-error" role="alert" hidden></p>':'')+
-  '<button class="shop-submit" type="submit" '+((!session&&!allowNoSession)||!cart.length||err||(method==='credit'&&!credit)?'disabled':'')+'>'+(method==='credit'?'Registar dívida':'Concluir venda')+' · '+MONEY(total)+'</button></form>',
+  creditWarning+'<p id="shop-checkout-feedback" class="shop-error" role="alert" hidden></p>'+
+  '<button class="shop-submit" type="submit" '+(pending||(!session&&!allowNoSession)||!cart.length||err||(method==='credit'&&!credit)?'disabled':'')+'>'+(method==='credit'?'Registar dívida':'Concluir venda')+' · '+MONEY(total)+'</button></form>'+pendingControls,
   'Só conclua após confirmar o recebimento.')+'</div>';
 }
 
@@ -360,7 +365,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M3 12h18M8 9h1v6H8zm4 0h1v6h-1zm3 0h2v6h-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
    '<span>Ler código</span></button>')+'</div></div>'+renderSaleCatalogFilters(products,catalogPreferences,saleFilter)+
    '<div id="shop-product-results" class="shop-products">'+(prodCards||'<p class="shop-help">Não há produtos encontrados.</p>')+'</div></section>'+
-   shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,allowNoSession:cashState?.policy.openingRequired===false})+'</div>'+
+   shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false})+'</div>'+
    (cashierMode?'':'<section class="shop-box shop-held-in-sales"><div class="shop-held-heading"><h3>Vendas em espera <span>'+heldSales.length+'</span></h3>'+
    '<button type="button" data-shop-held-tab>Ver todas</button></div>'+
    (heldSales.length?heldSales.slice(0,3).map(h=>'<div class="shop-held-mini-item"><div><strong>'+
@@ -369,9 +374,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
      '<button type="button" data-shop-hold-resume="'+esc(h.id)+'">Retomar</button></div>').join(''):
      '<p class="shop-help">Ainda não há vendas suspensas. Pode guardar o carrinho para atender outro cliente.</p>')+
    '</section>');
-  if(pending)body+='<div class="shop-pending"><strong>Venda com confirmação pendente</strong>'+
-   (grant.businessType==='pharmacy'?'<p>Referência da venda: <strong>'+esc(pending.idempotency_key||'')+'</strong>. Caso tenha medicamentos sujeitos a receita, abra Receitas médicas numa conta de profissional habilitado para autorizar a dispensação. Depois utilize «Repetir o mesmo pedido».</p>':'')+
-   '<p>Não crie outra venda antes de verificar se esta foi concluída. Pode repetir o mesmo pedido sem duplicar o registo ou descartá-lo após conferência.</p><button type="button" data-shop-retry>Repetir o mesmo pedido</button><button type="button" data-shop-discard>Descartar pedido pendente</button></div>';
+
  }else if(view==='customers'||view==='debts'){
   body=renderCreditView({view,credit,role:grant.role,query:customerQuery,filter:debtFilter,session,selectedCustomerId});
  }else if(['suppliers','purchases','expenses'].includes(view)){

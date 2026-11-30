@@ -99,7 +99,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   await refreshJob;
  }
- async function call(endpoint, {method='GET', payload, authenticated=true,allowLocked=false,prefer=''}={}) {
+ async function call(endpoint, {method='GET', payload, authenticated=true,allowLocked=false,prefer='',signal}={}) {
   if(authenticated&&sessionLocked&&!allowLocked)throw Error('pin_screen_locked');
   if(authenticated)await ensureFresh();
   const headers={apikey:publishableKey,Accept:'application/json'};
@@ -108,7 +108,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(authenticated && session?.access_token)headers.Authorization='Bearer '+session.access_token;
   let response;
   try{response=await fetchImpl(apiURL.origin+endpoint, {
-   method,headers,cache:'no-store',credentials:'omit',redirect:'error',
+   method,headers,cache:'no-store',credentials:'omit',redirect:'error',signal,
    body:payload===undefined?undefined:JSON.stringify(payload)
   });}catch{throw Error('supabase_unavailable');}
   let data;
@@ -465,6 +465,17 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   });
   if(!Array.isArray(rows)||rows.length!==1)throw Error('business_modules_save_failed');
   return normalizeBusinessModules(rows[0].enabled_modules);
+ }
+ async function saleForRequest({business_id:businessId,branch_id:branchId,idempotency_key:key}){
+  if(!session)throw Error('supabase_unauthorized');
+  const sellerId=session.user.id;
+  if(![businessId,branchId,key,sellerId].every(uuid))throw Error('sale_receipt_scope');
+  const rows=await call('/rest/v1/pronto_sales?select=id&business_id=eq.'+businessId+
+   '&branch_id=eq.'+branchId+'&seller_id=eq.'+sellerId+'&idempotency_key=eq.'+key,
+   {signal:AbortSignal.timeout?.(15000)});
+  if(!Array.isArray(rows)||rows.length>1||rows.length===1&&!uuid(rows[0]?.id))
+   throw Error('sale_receipt_unavailable');
+  return rows[0]?.id??null;
  }
  async function saleCreatedAt(businessId,branchId,saleId){
   if(![businessId,branchId,saleId].every(uuid))throw Error('sale_receipt_scope');
@@ -1083,7 +1094,8 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(!['product_create','stock_receive','cash_open','cash_close','sale_complete','customer_save','credit_policy','credit_sale','debt_payment'].includes(action))
    throw Error('shop_action_invalid');
   if(!data||typeof data!=='object'||Array.isArray(data))throw Error('shop_action_invalid');
-  return call('/rest/v1/rpc/pronto_merchant_action',{method:'POST',payload:{p_action:action,p_data:data}});
+  const signal=['sale_complete','credit_sale'].includes(action)?AbortSignal.timeout?.(15000):undefined;
+  return call('/rest/v1/rpc/pronto_merchant_action',{method:'POST',payload:{p_action:action,p_data:data},signal});
  }
  async function requestPasswordRecovery(email,redirectUrl){
   if(!validEmail(email))throw Error('supabase_invalid_credentials');
@@ -1169,5 +1181,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }

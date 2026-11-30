@@ -51,6 +51,33 @@ export function cartTotal(cart,products,discountCents=0){
  if(!Number.isSafeInteger(discountCents)||discountCents<0||(subtotal>0&&discountCents>=subtotal))throw Error('discount_invalid');
  return {subtotal,total:subtotal-discountCents};
 }
+const checkoutRejections=new Map(Object.entries({
+ insufficient_stock:'O stock mudou. Confira os artigos e ajuste as quantidades no carrinho.',
+ insufficient_unexpired_lots:'Os lotes válidos não têm stock suficiente para esta venda. Confira os lotes em Inventário.',
+ product_unavailable:'Um artigo deixou de estar disponível nesta filial. Confira o carrinho.',
+ cash_session_unavailable:'A sessão de caixa desta venda já não está disponível. Abra ou confirme a sua sessão em Caixa.',
+ cash_open_required:'Abra a sua sessão de caixa antes de concluir a venda.',
+ payment_mismatch:'O total ou os pagamentos mudaram. Confira o valor da venda e acerte o pagamento.',
+ invalid_payment:'A forma de pagamento foi recusada. Confira o método e os valores.',
+ invalid_reference:'Confira a referência de pagamento.',
+ integer_quantity_required:'Um artigo só pode ser vendido em unidades inteiras. Corrija a quantidade.',
+ invalid_sale_item:'Confira os artigos e as quantidades antes de concluir.',
+ discount_exceeds_sale:'O desconto deve ser inferior ao valor dos artigos.',
+ debt_customer_required:'Seleccione um cliente activo para a venda a crédito.',
+ debt_due_date:'Seleccione uma data de vencimento válida.',
+ debt_blocked:'O cliente está bloqueado para novas vendas a crédito.',
+ debt_overdue:'O cliente tem dívidas vencidas. Confira em Gestão de dívidas.',
+ debt_limit:'O cliente atingiu o limite de crédito. Confira em Gestão de dívidas.',
+ sale_permission:'O seu perfil não tem permissão para concluir vendas nesta filial.',
+ shop_access_required:'Confira se tem acesso a este negócio antes de concluir a venda.',
+ branch_unavailable:'A filial deixou de estar disponível. Confira a filial seleccionada.',
+ branch_access_denied:'O seu perfil perdeu acesso a esta filial. Contacte o responsável pelo negócio.'
+}));
+
+export function checkoutRejection(error){
+ return checkoutRejections.get(error?.detail)||null;
+}
+
 export function makeSaleRequest({businessId,branchId,sessionId,cart,products,discount='0',allocations,idempotencyKey,cashReceived='0'}){
  if(!Array.isArray(cart)||!cart.length||!Array.isArray(allocations))throw Error('cart_empty');
  const discountCents=toCents(discount);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createProntoIdentity} from '../src/supabase-identity.js';
 import {prontoSupabaseConfig} from '../src/pronto-supabase-config.js';
-import {toCents,toQuantity,cartTotal,makeSaleRequest,normalizeMerchantSnapshot} from '../src/supabase-shop-core.js';
+import {toCents,toQuantity,cartTotal,makeSaleRequest,checkoutRejection,normalizeMerchantSnapshot} from '../src/supabase-shop-core.js';
 import {renderShopScreen,shopPaymentPanel} from '../src/supabase-shop-ui.js';
 const ID=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444'];
 const products=[
@@ -113,6 +113,36 @@ test('Authorized merchant can list branches, fetch a branch-scoped snapshot and 
  await assert.rejects(()=>client.merchantAction('delete_all',{business_id:ID[0]}),/shop_action_invalid/);
  assert.ok(fake.calls.every(c=>c.cache==='no-store'));
 });
+test('Pending checkout lookup is read-only and limited to the operator, business and branch',async()=>{
+ const fake=fakeSupabase();
+ let rows=[{id:ID[3]}];
+ const fetchImpl=(url,options)=>url.includes('/rest/v1/pronto_sales?')?(
+  fake.calls.push({url,...options}),json(200,rows)
+ ):fake.fetchImpl(url,options);
+ const client=createProntoIdentity({...prontoSupabaseConfig,fetchImpl});
+ await client.signIn('caixa@example.org','pw');
+ const request={business_id:ID[0],branch_id:ID[1],idempotency_key:ID[2]};
+ assert.equal(await client.saleForRequest(request),ID[3]);
+ const call=fake.calls.at(-1),query=new URL(call.url).searchParams;
+ assert.equal(call.method,'GET');
+ assert.equal(call.body,undefined);
+ assert.equal(query.get('business_id'),'eq.'+ID[0]);
+ assert.equal(query.get('branch_id'),'eq.'+ID[1]);
+ assert.equal(query.get('seller_id'),'eq.'+ID[0]);
+ assert.equal(query.get('idempotency_key'),'eq.'+ID[2]);
+ rows=[];
+ assert.equal(await client.saleForRequest(request),null);
+ rows=[{id:'bad'}];
+ await assert.rejects(()=>client.saleForRequest(request),/sale_receipt_unavailable/);
+ await assert.rejects(()=>client.saleForRequest({...request,idempotency_key:'bad'}),/sale_receipt_scope/);
+});
+test('Checkout separates an actionable server rejection from an uncertain result',()=>{
+ assert.match(checkoutRejection({detail:'cash_session_unavailable'}),/sessão de caixa/);
+ assert.match(checkoutRejection({detail:'insufficient_unexpired_lots'}),/lotes válidos/);
+ assert.equal(checkoutRejection({detail:'idempotency_conflict'}),null);
+ assert.equal(checkoutRejection(Error('supabase_unavailable')),null);
+});
+
 test('Forbidden merchant RPC denies the operation without erasing the login',async()=>{
  const fake=fakeSupabase(false);
  const client=createProntoIdentity({...prontoSupabaseConfig,fetchImpl:fake.fetchImpl});
@@ -136,7 +166,7 @@ test('Sales page has persistent fixed payment buttons, split fields, branch sele
  assert.ok(html.includes('data-shop-add'));
  assert.ok(html.includes('shop-branch-select'));
  const other=shopPaymentPanel({method:'cash',cart:[],products,discount:'0',session:null});
- assert.ok(!other.includes('shop-error'));
+ assert.match(other,/id="shop-checkout-feedback" class="shop-error" role="alert" hidden/);
 });
 test('Merchant rendered names are HTML escaped to prevent injection',()=>{
  const snapshot=normalizeMerchantSnapshot({...stock,products:[{...stock.products[0],name:'<script>alert(1)</script>'}]});
