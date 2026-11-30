@@ -31,7 +31,7 @@ import {pharmacyTraceCSV} from './pharmacy-trace-ui.js';
 import {stockConferenceRange,stockConferenceWorkbook,stockConferencePrintData} from './stock-conference-ui.js';
 import {validatePharmacyReceipt,maputoToday} from './pharmacy-batches.js';
 import {findScannedShopProduct,openShopCodeScanner,scannerCartSnapshot} from './shop-mobile-scanner.js';
-import {PAYMENT_METHODS,toCents,toQuantity,makeSaleRequest,cartTotal,esc,MONEY} from './supabase-shop-core.js';
+import {PAYMENT_METHODS,toCents,toQuantity,makeSaleRequest,checkoutRejection,cartTotal,esc,MONEY} from './supabase-shop-core.js';
 import {quantityFromValueCents,validateSaleQuantity,allowsFractionalSale} from './sale-by-value.js';
 import {checkoutCashPreview} from './supabase-checkout-change.js';
 import {getPinKPIs,setPinKPIs,clearPinKPIs} from './pin-city-ui.js';
@@ -61,6 +61,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   credit=null,selectedCustomerId='',customerQuery='',debtFilter='open',creditDue='',pendingPayment=null,
   finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],resumedHoldId=null,holdIdToSave=null,returns=null,selectedReturnSaleId='',pendingReturn=null,pendingCashMove=null,inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',report=null,pharmacy=null,pharmacyTrace=null,traceFrom=maputoDate(new Date(Date.now()-29*86400000)),traceTo=maputoDate(),reportFrom=maputoDate(new Date(Date.now()-29*86400000)),reportTo=maputoDate(),reportScope='branch',branchManagement=null,
   transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',enabledModules,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null;
+ let pendingUncertain=false;
  let navigationPreferences,navigationRole='cashier',receiptPreferences;
  let catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='';
  const valueModeProducts=new Set();
@@ -716,7 +717,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const updatePanel=()=>{
   const panel=root.querySelector('#shop-checkout-panel');
-  if(panel&&data)panel.outerHTML=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],allowNoSession:cashState?.policy.openingRequired===false});
+  if(panel&&data)panel.outerHTML=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false});
   // The mobile payment shortcuts are outside the checkout panel; keep both
   // groups in sync without replacing the search field or the product list.
   root.querySelectorAll('.shop-methods-mobile-quick [data-shop-method]').forEach(button=>{
@@ -758,61 +759,125 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   try{printSaleReceipt(receipt,{...options,paperFormat});}
   catch{showMessage('Não foi possível abrir a impressão. Podes tentar novamente em Vendas recentes.',true);}
  };
- const showSavedReceipt=async(saleId,context,settlement=null)=>{
+ const loadSavedReceipt=async(saleId,settlement=null)=>{
   const stored=await client.saleReceipt(grant.id,branchId,saleId);
-  const receipt=savedSaleReceipt({...stored,
+  return savedSaleReceipt({...stored,
    shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',
    seller:stored.sale.seller_id===account.userId?account.email:'',settlement});
+ };
+ const showSavedReceipt=async(saleId,context,settlement=null)=>{
+  const receipt=await loadSavedReceipt(saleId,settlement);
   const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
   void showSaleCompleteModal(receipt,{context,receiptPreferences,
    onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)});
   return receipt;
  };
- const processSale=async()=>{
-  if(!pending)return;
-  if(disconnected()){showMessage('Sem internet: a venda não foi concluída. Guarde o rascunho encriptado e volte a tentar depois de restabelecer a ligação.',true);return;}
-  busy=true;showMessage('');
+ const saleConfirmed=async(request,result,receiptProducts)=>{
+  // A receipt or refresh failure cannot turn a committed sale back into a pending request.
+  pending=null;pendingUncertain=false;cart=[];discount='0';method='cash';query='';creditDue='';
+  if(resumedHoldId&&typeof client.holdAction==='function'){
+   try{await client.holdAction('hold_delete',cashData({hold_id:resumedHoldId}));}
+   catch{/* Sale was committed; the held cart may require manual removal. */}
+   resumedHoldId=null;
+  }
+  try{await refresh();}catch{render();}
+  if(signal.aborted||accessBlocked||client.isScreenLocked?.())return;
+  const wasRepeated=result.duplicate===true;
+  let receipt;
   try{
-   const checkoutRequest=pending;
-   const receiptProducts=data.products.slice();
-   const result=await client.merchantAction(pending.due_on?'credit_sale':'sale_complete',pending);
-   const wasRepeated=result.duplicate===true;
-   if(resumedHoldId&&typeof client.holdAction==='function'){
-    try{await client.holdAction('hold_delete',cashData({hold_id:resumedHoldId}));resumedHoldId=null;}
-    catch{/* Sale was committed; the held cart may require manual removal. */}
-   }
-   cart=[];pending=null;discount='0';method='cash';query='';creditDue='';
-   try{await refresh();}catch{render();}
-   let createdAt=data?.sales.find(sale=>sale.id===result.sale_id)?.date||null;
-   if(!Number.isFinite(Date.parse(createdAt))&&typeof client.saleCreatedAt==='function'){
-    try{createdAt=await client.saleCreatedAt(grant.id,branchId,result.sale_id);}
-    catch{/* The reference can be recovered from the recorded sale in the history. */}
-   }
-   const stamp=Number.isFinite(Date.parse(createdAt))?new Date(createdAt):null;
-   let receipt;
-   try{
-    receipt=confirmedSaleReceipt({request:checkoutRequest,result,products:receiptProducts,
+   if(wasRepeated){
+    const cashDue=request.allocations?.find(payment=>payment.method==='cash')?.amount_cents;
+    const cashReceived=cashDue?request.cash_received_cents:null;
+    receipt=await loadSavedReceipt(result.sale_id,{duplicate:true,cashReceived,
+     change:cashReceived==null?null:Math.max(0,cashReceived-cashDue)});
+   }else{
+    let createdAt=data?.sales.find(sale=>sale.id===result.sale_id)?.date||null;
+    if(!Number.isFinite(Date.parse(createdAt))&&typeof client.saleCreatedAt==='function'){
+     try{createdAt=await client.saleCreatedAt(grant.id,branchId,result.sale_id);}
+     catch{/* The reference can be recovered from the recorded sale in the history. */}
+    }
+    const stamp=Number.isFinite(Date.parse(createdAt))?new Date(createdAt):null;
+    receipt=confirmedSaleReceipt({request,result,products:receiptProducts,
      shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',seller:account.email,
      at:stamp||undefined,referenceDate:stamp});
-   }catch{
-    showMessage('Venda confirmada. Consulte Vendas recentes para imprimir o recibo.',true);
-    return;
    }
-   void refreshPinMetrics(true);
-   showMessage((wasRepeated?'Venda anteriormente registada, sem duplicação. ':result.debt_id?'Venda a crédito registada. ':'Venda concluída. ')+
-    (receipt.reference?'Referência: '+receipt.reference+'.':''));
-   // The decision appears only after a confirmed server commit, never on failure.
-   const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
-   void showSaleCompleteModal(receipt,{receiptPreferences,
-    onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)}).then(action=>{
-    if(action==='new'){
-     view='sell';render();
-     root.querySelector('#shop-search')?.focus();
+  }catch{
+   showMessage('Venda confirmada. Consulte Vendas recentes para imprimir o recibo.');
+   return;
+  }
+  if(signal.aborted||accessBlocked||client.isScreenLocked?.())return;
+  void refreshPinMetrics(true);
+  showMessage((wasRepeated?'Venda anteriormente registada, sem duplicação. ':result.debt_id?'Venda a crédito registada. ':'Venda concluída. ')+
+   (receipt.reference?'Referência: '+receipt.reference+'.':''));
+  const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
+  void showSaleCompleteModal(receipt,{receiptPreferences,
+   onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)}).then(action=>{
+   if(action==='new'){
+    view='sell';render();
+    root.querySelector('#shop-search')?.focus();
+   }
+  }).catch(()=>showMessage('Venda confirmada. Consulte o histórico para imprimir o comprovativo.',true));
+ };
+ const findConfirmedSale=async request=>{
+  try{return await client.saleForRequest?.(request)||null;}
+  catch{return null;}
+ };
+ const showPendingSale=message=>{
+  render();
+  showMessage(message,true);
+  root.querySelector('[data-shop-check-sale]')?.focus();
+ };
+ const checkPendingSale=async({quiet=false}={})=>{
+  if(!pending||busy||!authorizedView('sell')||client.isScreenLocked?.())return;
+  if(disconnected())return showMessage('Sem internet. Volte a ligar-se para verificar o estado desta venda.',true);
+  busy=true;
+  if(!quiet)showMessage('A verificar venda…');
+  const request=pending;
+  try{
+   const saleId=await findConfirmedSale(request);
+   if(pending!==request||signal.aborted||client.isScreenLocked?.())return;
+   if(saleId)await saleConfirmed(request,{sale_id:saleId,duplicate:true});
+   else if(!quiet)showPendingSale('Ainda não foi possível confirmar o registo. Pode reenviar este mesmo pedido sem duplicar a venda.');
+  }finally{finishBusy();}
+ };
+ const processSale=async()=>{
+  if(!pending||busy||!authorizedView('sell')||client.isScreenLocked?.())return;
+  if(disconnected())return showMessage('Sem internet. Quando a ligação voltar, verifique o estado desta venda.',true);
+  busy=true;showMessage('');
+  const request=pending;
+  const receiptProducts=data.products.slice();
+  const paymentValues=new Map([...root.querySelectorAll('#shop-sale-form input[name]:not([type="checkbox"])')]
+   .map(input=>[input.name,input.value]));
+  try{
+   let result;
+   try{
+    result=await client.merchantAction(request.due_on?'credit_sale':'sale_complete',request);
+    if(typeof result?.sale_id!=='string'||!result.sale_id)throw Error('sale_not_confirmed');
+   }catch(error){
+    if(pending!==request||signal.aborted)return;
+    const rejection=checkoutRejection(error);
+    if(rejection&&!pendingUncertain){
+     pending=null;
+     try{await refresh();}catch{render();}
+     for(const input of root.querySelectorAll('#shop-sale-form input[name]')){
+      if(paymentValues.has(input.name))input.value=paymentValues.get(input.name);
+     }
+     updateCashChangePreview();
+     showMessage(rejection,true);
+     return;
     }
-   }).catch(()=>showMessage('Venda confirmada. Consulte o histórico para imprimir o comprovativo.',true));
-  }catch(e){
-   render();
-   showMessage('Venda ainda sem confirmação. Verifique a sessão e clique em «Repetir o mesmo pedido» para evitar duplicações. ('+String(e.message||'erro')+')',true);
+    pendingUncertain=true;
+    const saleId=await findConfirmedSale(request);
+    if(pending!==request||signal.aborted)return;
+    if(!saleId){
+     showPendingSale(error.message==='supabase_unauthorized'?
+      'A sessão expirou e a venda ainda está por confirmar. Confira o registo em Vendas recentes após voltar a entrar.':
+      'A confirmação da venda não chegou. Verifique o estado antes de avançar com outra venda.');
+     return;
+    }
+    result={sale_id:saleId,duplicate:true};
+   }
+   if(pending===request&&!signal.aborted)await saleConfirmed(request,result,receiptProducts);
   }finally{finishBusy();}
  };
  const execute=async(action,payload,productPhoto=null,medicine=null)=>{
@@ -1441,10 +1506,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(el.hasAttribute('data-shop-go-checkout')){root.querySelector('#shop-checkout-panel')?.scrollIntoView({block:'start',behavior:'smooth'});return;}
   if(el.hasAttribute('data-shop-method')){if(lockPending())return;method=el.dataset.shopMethod;updatePanel();return;}
+  if(el.hasAttribute('data-shop-check-sale'))return void checkPendingSale();
   if(el.hasAttribute('data-shop-retry'))return void processSale();
   if(el.hasAttribute('data-shop-discard')){
-   if(await confirmShop('Verificou no histórico e no caixa se esta venda foi ou não concluída? Descartar o pedido pendente não anula uma venda já gravada.')){
-    pending=null;showMessage('Pedido pendente descartado. Confira o histórico antes de uma nova venda.');render();
+   const request=pending;
+   if(request&&await confirmShop('Verificou no histórico e no caixa se esta venda foi ou não concluída? Descartar o pedido pendente não anula uma venda já gravada.')&&pending===request&&!busy){
+    pending=null;pendingUncertain=false;showMessage('Pedido pendente descartado. Confira o histórico antes de uma nova venda.');render();
    }
   }
  },{signal});
@@ -1801,6 +1868,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(form.id==='shop-sale-form'){
    if(lockPending())return;
+   if(disconnected())return showMessage('Sem internet. O carrinho pode ser guardado como rascunho e concluído quando voltar a ter ligação.',true);
+   pendingUncertain=false;
    const shift=session();
    if(!shift&&cashState?.policy.openingRequired!==false)return showMessage('Abra a sua sessão de caixa para vender.',true);
    try{
@@ -2653,7 +2722,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(cart.length&&!await confirmShop('O carrinho actual será substituído pelo rascunho. Continuar?'))return;
      const restored=await restoreShopDraft(localStorage,scope(),password);
      cart=restored.cart.map(item=>({...item}));
-     method=restored.method;discount=restored.discount;pending=restored.pending;
+     method=restored.method;discount=restored.discount;pending=restored.pending;pendingUncertain=Boolean(pending);
      view='sell';render();
      showMessage(pending?'Pedido pendente recuperado com a mesma chave. Confira no histórico e use «Repetir o mesmo pedido»; não crie outra venda.':
       'Carrinho recuperado. O stock e os preços serão novamente verificados ao concluir.');
@@ -2741,7 +2810,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  signal.addEventListener('abort',()=>clearInterval(kitchenTimer),{once:true});
  startPreparationTimers(root,signal);
  window.addEventListener('offline',()=>showMessage('Sem internet: as vendas não podem ser concluídas. Guarde um rascunho encriptado e recupere-o depois de entrar novamente com ligação.',true),{signal});
- window.addEventListener('online',()=>showMessage('Ligação restabelecida. Sincronize os movimentos offline pendentes em Caixa, se existirem.'),{signal});
+ window.addEventListener('online',()=>{
+  if(pendingUncertain&&view==='sell'&&pending&&!client.isScreenLocked?.()){
+   void checkPendingSale({quiet:true});
+  }else showMessage('Ligação restabelecida. Sincronize os movimentos offline pendentes em Caixa, se existirem.');
+ },{signal});
  root.innerHTML='<main class="shop-loading" aria-hidden="true"></main>';
  if(await checkStaffAccess())await safeLoad(true);
  return ()=>aborter.abort();

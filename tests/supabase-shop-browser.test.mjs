@@ -68,14 +68,21 @@ test('Chrome merchant pilot: stable search and 20 MT cash + 50 MT e-Mola sale', 
    'const b="22222222-2222-4222-8222-222222222222";',
    'const p="33333333-3333-4333-8333-333333333333";',
    'const s="44444444-4444-4444-8444-444444444444";',
-   'window.__merchantTest={calls:[],stock:5,staffAllowed:true};',
+   'window.__merchantTest={calls:[],stock:5,staffAllowed:true,outcome:"success",record:null};',
    'for(let i=0;i<100&&!document.getElementById("app");i++)await new Promise(r=>setTimeout(r,80));',
    'const root=document.getElementById("app");if(!root)throw Error("app container missing");root.replaceChildren();',
    'const client={',
    'async myAccessStatus(){return {allowed:window.__merchantTest.staffAllowed,reason:window.__merchantTest.staffAllowed?"open":"blocked"};},',
    'async merchantBranches(){return [{id:b,name:"Principal"}];},',
    'async merchantSnapshot(){return {role:"cashier",products:[{id:p,name:"Arroz",code:"PR-000001",unit:"kg",category:"Alimentação",priceCents:7000,stock:window.__merchantTest.stock,minStock:1}],branches:[{id:b,name:"Principal"}],sessions:[{id:s,operatorId:u,openingCash:20000,openedAt:new Date().toISOString()}],sales:[]};},',
-   'async merchantAction(action,payload){window.__merchantTest.calls.push({action,payload});if(action==="sale_complete"){window.__merchantTest.stock-=1;return {sale_id:u,duplicate:false,total_cents:7000};}throw Error("unexpected");},',
+   'async merchantAction(action,payload){const t=window.__merchantTest;t.calls.push({action,payload});if(action!=="sale_complete")throw Error("unexpected");',
+   'if(t.outcome==="stock")throw Object.assign(Error("supabase_request_failed"),{detail:"insufficient_stock"});',
+   'if(t.outcome==="network")throw Error("supabase_unavailable");',
+   't.stock-=1;if(t.outcome==="lost_confirmation"){t.record=payload.idempotency_key;throw Error("supabase_unavailable");}',
+   'return {sale_id:u,duplicate:false,total_cents:7000};},',
+   'async saleForRequest(request){const t=window.__merchantTest;return t.record===request.idempotency_key?u:null;},',
+   'async saleReceipt(){return {sale:{id:u,created_at:new Date().toISOString(),seller_id:u,subtotal_cents:7000,discount_cents:0,total_cents:7000,method:"cash",status:"completed"},',
+   'items:[{snapshot_name:"Arroz",qty:1,unit_price_cents:7000,line_total_cents:7000}],payments:[{method:"cash",amount_cents:7000}]};},',
    'async signOut(){}};',
    'const mod=await import("/src/supabase-shop-dashboard.js");',
    'await mod.mountSupabaseMerchantPilot({root,client,account:{userId:u,email:"caixa@example.org",ubuntuAdmin:false,grants:[{id:u,name:"Loja",role:"cashier"}]},onLogout:()=>{}});',
@@ -174,6 +181,41 @@ test('Chrome merchant pilot: stable search and 20 MT cash + 50 MT e-Mola sale', 
   assert.equal(sale.calls[0].payload.cash_received_cents,2000);
   assert.equal(sale.cart,0);
   assert.match(sale.feedback,/Venda concluída/);
+
+  const recovery=await js([
+   '(async()=>{const t=window.__merchantTest;',
+   'const waitFor=async selector=>{for(let i=0;i<70&&!document.querySelector(selector);i++)await new Promise(r=>setTimeout(r,30));};',
+   'document.querySelector("[data-sale-done=new]").click();',
+   'const search=document.querySelector("#shop-search");search.value="PR-000001";',
+   'search.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));',
+   'const submit=()=>{const f=document.querySelector("#shop-sale-form");f.elements.cash_received.value="100";f.requestSubmit();};',
+   't.outcome="stock";submit();await waitFor("#shop-checkout-feedback:not([hidden])");',
+   'const rejected={pending:!!document.querySelector("[data-shop-check-sale]"),cash:document.querySelector("[name=cash_received]").value,',
+   'feedback:document.querySelector("#shop-checkout-feedback").textContent,cart:document.querySelectorAll(".shop-cart-row").length};',
+   't.outcome="lost_confirmation";submit();await waitFor(".pronto-sale-success-dialog[open]");',
+   'const recovered={cash:document.querySelector(".pronto-sale-success-change")?.textContent,',
+   'duplicate:!!document.querySelector(".pronto-sale-success-note"),cart:document.querySelectorAll(".shop-cart-row").length,calls:t.calls.length};',
+   'document.querySelector("[data-sale-done=new]").click();',
+   'const nextSearch=document.querySelector("#shop-search");nextSearch.value="PR-000001";',
+   'nextSearch.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));',
+   't.outcome="network";submit();await waitFor("[data-shop-check-sale]");',
+   'const key=t.calls.at(-1).payload.idempotency_key;',
+   'const blocked=document.querySelector("#shop-sale-form button[type=submit]").disabled;',
+   'document.querySelector("[data-shop-check-sale]").click();',
+   'await new Promise(r=>setTimeout(r,80));const checkDidNotWrite=t.calls.length===4;',
+   't.outcome="success";document.querySelector("[data-shop-retry]").click();',
+   'await waitFor(".pronto-sale-success-dialog[open]");',
+   'return {rejected,recovered,blocked,checkDidNotWrite,sameKey:t.calls.at(-1).payload.idempotency_key===key,calls:t.calls.length};})()'
+  ].join(''));
+  assert.deepEqual(recovery.rejected,{
+   pending:false,cash:'100',feedback:'O stock mudou. Confira os artigos e ajuste as quantidades no carrinho.',cart:1
+  });
+  assert.match(recovery.recovered.cash,/30,00/);
+  assert.deepEqual({...recovery.recovered,cash:undefined},{cash:undefined,duplicate:true,cart:0,calls:3});
+  assert.equal(recovery.blocked,true);
+  assert.equal(recovery.checkDidNotWrite,true);
+  assert.equal(recovery.sameKey,true);
+  assert.equal(recovery.calls,5);
 
   const accessLocked=await js([
    '(async()=>{window.__merchantTest.staffAllowed=false;window.dispatchEvent(new Event("focus"));',

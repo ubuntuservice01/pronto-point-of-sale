@@ -144,9 +144,9 @@ test('Checkout confirmation is shown only after successful server response, and 
  const js=read('src/supabase-shop-dashboard.js');
  const css=read('src/ui/pronto-sale-success.css');
  const modal=read('src/ui/pronto-sale-success.js');
- const serverIndex=js.indexOf('const result=await client.merchantAction(pending.due_on?');
- const modalIndex=js.indexOf('showSaleCompleteModal(receipt,',serverIndex);
- assert.ok(serverIndex>=0&&modalIndex>serverIndex);
+ assert.match(js,/result=await client\.merchantAction\(request\.due_on/);
+ assert.match(js,/result=\{sale_id:saleId,duplicate:true\};/);
+ assert.match(js,/await saleConfirmed\(request,result,receiptProducts\)/);
  assert.match(js,/cash_required/);
  assert.match(js,/data-shop-held-tab/);
  for(const action of ['new','print','close'])assert.match(modal,new RegExp('data-sale-done="'+action+'"'));

@@ -52,5 +52,5 @@ test('sale submission retains clear messages and inline warning after rerender',
  const source=readFileSync(new URL('../src/supabase-shop-dashboard.js',import.meta.url),'utf8');
  assert.match(source,/querySelector\('#shop-checkout-feedback'\)/);
  assert.match(source,/debt_limit:'Limite de crédito insuficiente/);
- assert.match(source,/render\(\);\s*showMessage\('Venda ainda sem confirmação/);
+ assert.match(source,/showMessage\(rejection,true\)/);
 });
