@@ -1,6 +1,6 @@
 {
   "name": "pronto-pos-windows",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Pronto POS para Windows com impressão directa de recibos",
   "author": "Ubuntu Service",
   "private": true,
