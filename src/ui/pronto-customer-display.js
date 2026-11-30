@@ -28,7 +28,9 @@ export function customerBasket({name,logo,cart,products,discount,cash}){
 export function renderCustomerDisplaySettings({businessName,logoUrl}){
  return '<section class="shop-box"><h3>Ecrã do cliente</h3>'+
   '<p class="shop-help">Mostre os artigos, o total e o troco no segundo monitor deste computador. No Windows, use o modo Expandir.</p>'+
-  '<div class="shop-form" data-customer-display-settings><p role="status">A consultar os monitores…</p></div>'+
+  (customerDisplay()?'<div class="shop-form" data-customer-display-settings><p role="status">A consultar os monitores…</p></div>':
+   '<p class="shop-help">Para seleccionar um monitor, abra a versão actualizada da aplicação Pronto POS para Windows no computador do caixa.</p>')+
+  '<p class="shop-help">Esta função usa um segundo monitor reconhecido pelo Windows. Um visor numérico que só mostra 0.00 pode precisar de integração própria.</p>'+
   '<h4>Pré-visualização · Exemplo de venda</h4><div class="shop-customer-preview">'+
   '<header>'+(logoUrl?'<img src="'+esc(logoUrl)+'" alt="">':'')+'<strong>'+esc(businessName||'Pronto POS')+'</strong></header>'+
   '<h4>A sua compra</h4><div><span>2 × Produto de exemplo</span><strong>'+MONEY(30000)+'</strong></div>'+
@@ -53,7 +55,7 @@ export async function mountCustomerDisplaySettings(host,bridge=customerDisplay()
    '<p class="shop-help" role="status"></p>';
   const status=host.querySelector('[role="status"]');
   if(missing)status.textContent='O monitor guardado está indisponível. Ligue-o novamente ou escolha outro.';
-  else if(!displays.length)status.textContent='Ligue um segundo monitor e volte a abrir estas definições.';
+  else if(!displays.length)status.textContent='Confirme em Definições do Windows → Sistema → Ecrã que há dois monitores no modo Expandir. Depois volte a abrir estas definições.';
   const button=host.querySelector('button');
   button.onclick=async()=>{
    const selected=host.querySelector('select').value;
