@@ -60,7 +60,54 @@ export function thermalReceiptLayout(format,position){
  return {paper,content,left};
 }
 
-export function thermalReceiptStyle(format,position){
- const {paper,content,left}=thermalReceiptLayout(format,position);
- return '--pronto-paper-width:'+paper+'mm;--pronto-content-width:'+content+'mm;--pronto-content-left:'+left+'mm';
+const limit=(value,min,max)=>Math.min(max,Math.max(min,value));
+const tenth=value=>Math.round(value*10)/10;
+const mm=(value,fallback,min,max)=>value!=null&&String(value).trim()!==''&&Number.isFinite(Number(value))?
+ tenth(limit(Number(value),min,max)):fallback;
+
+export function thermalCalibration(format,value={}){
+ const paper=thermalPaperWidth(format);
+ return {
+  position:receiptPosition(value.position),widthMm:mm(value.widthMm,paper-10,30,paper),
+  marginLeft:mm(value.marginLeft,0,0,14),marginRight:mm(value.marginRight,0,0,14),
+  offsetMm:mm(value.offsetMm,0,-15,15),scale:mm(value.scale,100,70,115)
+ };
+}
+
+export function thermalPrintableArea(format,area){
+ const paper=thermalPaperWidth(format);
+ if(area&&Number.isFinite(area.leftMm)&&Number.isFinite(area.rightMm)&&
+  area.leftMm>=0&&area.rightMm>=0&&area.leftMm+area.rightMm<=paper-30)return area;
+ return null;
+}
+
+export function calibratedThermalLayout(format,calibration,area){
+ const paper=thermalPaperWidth(format);
+ const profile=thermalCalibration(format,calibration);
+ const printable=thermalPrintableArea(format,area)||{leftMm:4,rightMm:4};
+ const start=Math.max(printable.leftMm,profile.marginLeft);
+ const end=paper-Math.max(printable.rightMm,profile.marginRight);
+ const available=Math.max(1,end-start);
+ const content=tenth(Math.min(available,profile.widthMm*profile.scale/100));
+ const anchor={left:0,center:0.5,right:1}[profile.position];
+ const left=tenth(limit(start+(available-content)*anchor+profile.offsetMm,start,end-content));
+ return {paper,content,left,right:tenth(paper-left-content),scale:profile.scale/100};
+}
+
+export function thermalCalibrationMarks(paper,width){
+ const length=Math.floor((width-1)/10)*10;
+ const ticks=Array.from({length:length+1},(_,i)=>
+  '<i class="'+(i%10===0?'major':i%5===0?'half':'minor')+'" style="left:'+i+'mm">'+(i%10===0?'<span>'+i+'</span>':'')+'</i>').join('');
+ return '<div class="pronto-calibration-frame"><strong>Calibração · '+thermalPaperWidth(paper)+' mm</strong>'+
+  '<p>Meça do bordo do papel até cada linha lateral.</p>'+
+  '<div class="pronto-calibration-ruler">'+ticks+'</div></div>';
+}
+
+export function thermalReceiptGeometry(format,{position,calibration,area}={}){
+ return calibration?calibratedThermalLayout(format,calibration,area):thermalReceiptLayout(format,position);
+}
+export function thermalGeometryStyle(layout){
+ const {paper,content,left,scale=1}=layout;
+ return {'--pronto-paper-width':paper+'mm','--pronto-content-width':content+'mm',
+  '--pronto-content-left':left+'mm','--pronto-content-scale':String(scale)};
 }

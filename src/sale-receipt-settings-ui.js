@@ -1,5 +1,5 @@
 import {saleReference} from './sale-reference.js';
-import {thermalReceiptStyle} from './ui/pronto-thermal-paper.js';
+import {thermalReceiptGeometry,thermalGeometryStyle,thermalPrintableArea} from './ui/pronto-thermal-paper.js';
 import {windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {esc} from './supabase-shop-core.js';
 import {receiptMarkup} from './ui/pronto-sale-success.js';
@@ -19,18 +19,28 @@ export function receiptSettingsFromForm(form){
  });
 }
 
-export function renderReceiptSettingsPreview({receipt,branding,logoUrl,receiptPreferences,paperFormat,position}){
+export function renderReceiptSettingsPreview({receipt,branding,logoUrl,receiptPreferences,paperFormat,position,calibration,area}){
  const format=paperFormat||receiptPreferences.paperFormat;
- const style=format==='a4'?'--pronto-paper-width:186mm':thermalReceiptStyle(format,position);
- return '<div class="shop-receipt-preview" style="'+style+'">'+
-  receiptMarkup(receipt,{branding,logoUrl,receiptPreferences,example:true})+'</div>';
+ const sample=receiptMarkup(receipt,{branding,logoUrl,receiptPreferences,example:true,scaled:format!=='a4'&&Boolean(calibration)});
+ if(format==='a4')return '<div class="shop-receipt-preview" style="--pronto-paper-width:186mm">'+sample+'</div>';
+ const layout=thermalReceiptGeometry(format,{position,calibration,area});
+ const style=Object.entries(thermalGeometryStyle(layout)).map(([key,value])=>key+':'+value).join(';');
+ const measured=thermalPrintableArea(format,area);
+ const leftLimit=measured?.leftMm??4,rightLimit=measured?.rightMm??4;
+ const right=Math.round((layout.paper-layout.left-layout.content)*10)/10;
+ const number=value=>value.toLocaleString('pt-MZ');
+ return '<p class="shop-help shop-receipt-measurements">Rolo '+layout.paper+' mm · Conteúdo '+number(layout.content)+
+  ' mm · Esquerda '+number(layout.left)+' mm · Direita '+number(right)+' mm</p>'+
+  '<div class="shop-receipt-paper-scroll"><div class="shop-receipt-preview shop-receipt-roll" style="'+style+
+  ';--pronto-printable-left:'+leftLimit+'mm;--pronto-printable-right:'+rightLimit+'mm">'+
+  sample+'</div></div>';
 }
 
 export function renderSaleReceiptSettings({receiptPreferences,branding,logoUrl,businessName,branchName}){
  const desktop=windowsReceiptPrinter();
  const heading='<section class="shop-box shop-receipt-settings"><h3>Talões e impressão</h3>'+
   '<p class="shop-help">Defina o papel padrão e a informação visual dos talões do negócio. '+
-  (desktop?'Guarde também a impressora e o papel deste computador para a impressão directa.':
+  (desktop?'Guarde a impressora, o papel e a calibração deste computador para a impressão directa.':
    'Cada dispositivo pode escolher outro formato ao imprimir uma venda.')+'</p>'+
   (desktop?'<div class="shop-form" data-windows-print-settings><p data-windows-printer-status role="status"></p></div>':'');
  if(!receiptPreferences){
@@ -44,6 +54,7 @@ export function renderSaleReceiptSettings({receiptPreferences,branding,logoUrl,b
   '<label>Mensagem no rodapé do talão<textarea name="footer_note" rows="3" maxlength="250" placeholder="Usar a mensagem de Personalização">'+
    esc(receiptPreferences.footerNote)+'</textarea></label>'+
   '<div class="shop-receipt-settings-actions"><button type="button" data-shop-receipt-test>Imprimir teste</button>'+
+  (desktop?'<button type="button" data-shop-receipt-test="calibration" hidden>Imprimir régua de calibração</button>':'')+
   '<button type="submit" class="shop-submit">Guardar talões</button></div>'+
   '<div id="shop-receipt-settings-preview" aria-label="Pré-visualização do talão">'+
   renderReceiptSettingsPreview({receipt:sampleSaleReceipt(businessName,branchName),branding,logoUrl,receiptPreferences})+'</div>'+

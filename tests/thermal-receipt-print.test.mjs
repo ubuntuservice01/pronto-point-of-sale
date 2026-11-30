@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {printSaleReceipt} from '../src/ui/pronto-sale-success.js';
-import {thermalPaperWidth,savedThermalPaperWidth,saveThermalPaperWidth,thermalPageHeightMm,thermalPageRule,thermalReceiptLayout} from '../src/ui/pronto-thermal-paper.js';
+import {thermalPaperWidth,savedThermalPaperWidth,saveThermalPaperWidth,thermalPageHeightMm,thermalPageRule,thermalReceiptLayout,calibratedThermalLayout,thermalCalibrationMarks} from '../src/ui/pronto-thermal-paper.js';
 
 test('thermal widths are restricted to 58 or 80 mm and saved per device',()=>{
  const values=new Map();
@@ -70,4 +70,17 @@ test('80 mm receipts stay within 72 mm and move only within the printable area',
   {paper:80,content:70,left:4},{paper:80,content:70,left:5},{paper:80,content:70,left:6}
  ]);
  assert.deepEqual(thermalReceiptLayout('80','invalid'),thermalReceiptLayout('80','center'));
+});
+
+
+test('Physical bounds, scale and signed offsets produce a safe shared thermal layout',()=>{
+ const area={leftMm:2,rightMm:6};
+ assert.deepEqual(calibratedThermalLayout('80',{widthMm:64,offsetMm:3,scale:100},area),
+  {paper:80,content:64,left:9,right:7,scale:1});
+ assert.deepEqual(calibratedThermalLayout('80',{widthMm:70,offsetMm:15,scale:115},area),
+  {paper:80,content:72,left:2,right:6,scale:1.15});
+ assert.deepEqual(calibratedThermalLayout('58',{widthMm:40,offsetMm:-15,marginLeft:6,scale:90},area),
+  {paper:58,content:36,left:6,right:16,scale:0.9});
+ assert.match(thermalCalibrationMarks(80,64),/left:30mm[^>]*><span>30<\/span>/);
+ assert.doesNotMatch(thermalCalibrationMarks(58,40),/left:40mm/);
 });
