@@ -8,7 +8,33 @@ const amount=(id,value)=>{
 };
 const logo=byId('logo');
 logo.addEventListener('error',()=>{logo.hidden=true;});
+const slides=byId('slides'),announcement=byId('announcement');
+let slideTimer,slideIndex=0;
+function showAdvertising(state){
+ if(state.advertising){
+  clearInterval(slideTimer);slideTimer=null;slideIndex=0;
+  slides.replaceChildren(...state.advertising.photos.map((src,index)=>{
+   const image=new Image();
+   image.alt='';image.src=src;image.classList.toggle('current',index===0);
+   return image;
+  }));
+  announcement.textContent=state.advertising.message;
+ }
+ const idle=state.phase==='idle';
+ slides.hidden=!idle||!slides.childElementCount;
+ announcement.hidden=!idle||!announcement.textContent;
+ byId('title').hidden=idle&&(!slides.hidden||!announcement.hidden);
+ if(slides.hidden){clearInterval(slideTimer);slideTimer=null;}
+ else if(slides.childElementCount>1&&!slideTimer){
+  slideTimer=setInterval(()=>{
+   slides.children[slideIndex].classList.remove('current');
+   slideIndex=(slideIndex+1)%slides.childElementCount;
+   slides.children[slideIndex].classList.add('current');
+  },6000);
+ }
+}
 window.customerScreen.onState(state=>{
+ showAdvertising(state);
  document.body.dataset.phase=state.phase;
  byId('business').textContent=state.name;
  if(state.logo&&logo.getAttribute('src')!==state.logo){logo.src=state.logo;logo.hidden=false;}

@@ -56,6 +56,9 @@ test('Display opens on the chosen monitor, clears on lock and returns after reco
   await controller.start();
   assert.equal(windows.length,0);
   assert.deepEqual(await controller.save(1),{ok:false,code:'display_missing'});
+  const photos=Array(3).fill('data:image/jpeg;base64,/9j/2Q==');
+  await controller.save({target:2,photos,message:'Promoção'});
+  assert.deepEqual(messages.at(-2).state.advertising,{photos,message:'Promoção'});
   await controller.save(2);
   assert.equal(windows[0].options.x,-800);
   assert.equal(windows[0].options.focusable,false);
@@ -76,6 +79,7 @@ test('Display opens on the chosen monitor, clears on lock and returns after reco
   await restarted.start();
   assert.equal(windows[2].shown,true);
   assert.equal(restarted.settings().target,2);
+  assert.deepEqual(restarted.settings().advertising,{count:3,message:'Promoção'});
   await restarted.save(null);
   assert.equal(windows[2].isDestroyed(),true);
  }finally{controller.close();restarted?.close();await rm(directory,{recursive:true,force:true});}

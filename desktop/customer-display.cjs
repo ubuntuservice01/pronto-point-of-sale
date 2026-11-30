@@ -26,13 +26,21 @@ function normalizeDisplayState(value){
 }
 function createCustomerDisplay({BrowserWindow,screen,settingsPath,operatorWindow}){
  let target=null,customer=null,state=standby,loaded=false,timer,writing=false;
+ let advertising={photos:[],message:''}, sentAdvertising=null;
+ const validPhotos=photos=>Array.isArray(photos)&&photos.length<=6&&photos.every(photo=>
+  typeof photo==='string'&&photo.length<=2000000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(photo));
  const available=()=>{
   const all=screen.getAllDisplays();
   const operator=operatorWindow();
   const occupied=operator&&!operator.isDestroyed()?screen.getDisplayMatching(operator.getBounds()).id:screen.getPrimaryDisplay().id;
   return all.filter(display=>display.id!==occupied);
  };
- const send=()=>{if(loaded&&customer&&!customer.isDestroyed())customer.webContents.send('pronto-customer:state',state);};
+ const send=()=>{
+  if(!loaded||!customer||customer.isDestroyed())return;
+  const changed=state.phase==='idle'&&sentAdvertising!==advertising;
+  customer.webContents.send('pronto-customer:state',changed?{...state,advertising}:state);
+  if(changed)sentAdvertising=advertising;
+ };
  const place=()=>{
   const display=available().find(item=>item.id===target);
   if(!display){customer?.destroy();return;}
@@ -40,7 +48,7 @@ function createCustomerDisplay({BrowserWindow,screen,settingsPath,operatorWindow
   const win=new BrowserWindow({...display.bounds,show:false,frame:false,focusable:false,resizable:false,
    skipTaskbar:true,alwaysOnTop:true,backgroundColor:'#071f1b',
    webPreferences:{preload:path.join(__dirname,'customer-display-preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}});
-  customer=win;loaded=false;
+  customer=win;sentAdvertising=null;loaded=false;
   win.webContents.on('will-navigate',event=>event.preventDefault());
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('did-finish-load',()=>{if(customer===win){loaded=true;send();win.showInactive();}});
@@ -60,13 +68,19 @@ function createCustomerDisplay({BrowserWindow,screen,settingsPath,operatorWindow
   for(const event of ['display-added','display-removed','display-metrics-changed'])screen.on(event,place);
   try{
    const saved=JSON.parse(await fs.readFile(settingsPath(),'utf8'));
+   if(validPhotos(saved.advertising?.photos))advertising={photos:saved.advertising.photos,message:cleanText(saved.advertising.message,200)};
    if(Number.isSafeInteger(saved.target))target=saved.target;
   }catch{/* A new installation starts with the display disabled. */}
   place();
  };
- const settings=()=>({ok:true,target,displays:available().map(display=>({id:display.id,
+ const settings=()=>({ok:true,target,advertising:{count:advertising.photos.length,message:advertising.message},displays:available().map(display=>({id:display.id,
   label:cleanText(display.label,80),width:display.bounds.width,height:display.bounds.height}))});
- const save=async value=>{
+ const save=async options=>{
+  const editing=options!==null&&typeof options==='object';
+  const value=editing?options.target:options;
+  if(editing&&((options.photos!==undefined&&!validPhotos(options.photos))||typeof options.message!=='string'))
+   return {ok:false,code:'invalid_settings'};
+  const next=editing?{photos:options.photos??advertising.photos,message:cleanText(options.message,200)}:advertising;
   if(value!==null&&(!Number.isSafeInteger(value)||!available().some(item=>item.id===value)))
    return {ok:false,code:'display_missing'};
   if(writing)return {ok:false,code:'busy'};
@@ -74,9 +88,9 @@ function createCustomerDisplay({BrowserWindow,screen,settingsPath,operatorWindow
   try{
    const savedAt=settingsPath(),temporary=savedAt+'.tmp';
    await fs.mkdir(path.dirname(savedAt),{recursive:true});
-   await fs.writeFile(temporary,JSON.stringify({target:value}),'utf8');
+   await fs.writeFile(temporary,JSON.stringify({target:value,advertising:next}),'utf8');
    await fs.rename(temporary,savedAt);
-   target=value;place();
+   target=value;advertising=next;place();send();
    return {ok:true};
   }finally{writing=false;}
  };
