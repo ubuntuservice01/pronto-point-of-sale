@@ -1,3 +1,4 @@
+import {customerBasket,customerDisplay,clearCustomerDisplay,mountCustomerDisplaySettings} from './ui/pronto-customer-display.js';
 import {mountWindowsReceiptSettings,readWindowsReceiptLayout,windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {cashNoticeLabels,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
 import {renderRestockDecisions} from './restock-requests-ui.js';
@@ -239,6 +240,61 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    readBrandingForm(form),selectedAppearanceLogo.get(form)||brandLogoUrl,grant.name);
  };
  const accessibleRoute=route=>authorizedView(route.view)&&showBusinessMenuItem(route.view,enabledModules);
+ const customerBridge=customerDisplay();
+ let lastCustomerState='',customerConfirmationUntil=0;
+ const customerBrand=()=>({name:branding?.displayName||grant.name,logo:brandLogoUrl});
+ const publishCustomer=state=>{
+  if(!customerBridge||accessBlocked||signal.aborted||client.isScreenLocked?.())return;
+  const snapshot=JSON.stringify(state);
+  if(snapshot===lastCustomerState)return;
+  lastCustomerState=snapshot;
+  void customerBridge.publish(state).catch(()=>{if(lastCustomerState===snapshot)lastCustomerState='';});
+ };
+ const resetCustomer=()=>{
+  lastCustomerState='';customerConfirmationUntil=0;
+  if(customerBridge)clearCustomerDisplay(window);
+ };
+ const syncCustomer=(tableForm=null)=>{
+  if(!customerBridge||!data||root.inert)return;
+  const brand=customerBrand();
+  if(tableForm?.closest('details[open]')&&view==='restaurant'){
+   const total=Number(tableForm.dataset.restaurantTotal);
+   const cash=checkoutCashPreview({method:tableForm.elements.method.value,totalCents:total,
+    receivedRaw:tableForm.elements.cash_received.value});
+   customerConfirmationUntil=0;
+   publishCustomer({phase:'cart',...brand,total,received:cash.received,
+    change:cash.state==='short'?null:cash.change});
+   return;
+  }
+  if(view!=='sell'||!cart.length){
+   if(Date.now()>=customerConfirmationUntil)publishCustomer({phase:'idle',...brand});
+   return;
+  }
+  customerConfirmationUntil=0;
+  const form=root.querySelector('#shop-sale-form');
+  const cash=checkoutCashPreview({method,totalCents:Number(form?.dataset.shopTotalCents),
+   receivedRaw:form?.elements.namedItem('cash_received')?.value,
+   cashPortionRaw:form?.elements.namedItem('pay_cash')?.value});
+  if(cash.state==='short')cash.change=null;
+  publishCustomer(customerBasket({...brand,cart,products:data.products,discount:grant.role==='cashier'?'0':discount,cash}));
+ };
+ const confirmCustomer=({total,credit=false,received=null,change=null})=>{
+  if(!Number.isSafeInteger(total)||total<0)return;
+  customerConfirmationUntil=Date.now()+8000;
+  lastCustomerState='';
+  publishCustomer({phase:credit?'credit':'paid',...customerBrand(),total,received,change});
+ };
+ signal.addEventListener('abort',resetCustomer,{once:true});
+ window.addEventListener('pronto-customer-unlocked',()=>{lastCustomerState='';syncCustomer();},{signal});
+ root.addEventListener('toggle',event=>{
+  if(!event.target.matches?.('.restaurant-checkout'))return;
+  if(event.target.open){
+   root.querySelectorAll('.restaurant-checkout[open]').forEach(details=>{
+    if(details!==event.target)details.open=false;
+   });
+  }
+  syncCustomer(root.querySelector('.restaurant-checkout[open] [data-shop-form="restaurant_tab_pay"]'));
+ },{capture:true,signal});
  const render=()=>{
   if(!data||accessBlocked)return;
   clearProductPhotoPreview();
@@ -250,6 +306,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   hydrateProductPhotos();
+  syncCustomer();
+  void mountCustomerDisplaySettings(root.querySelector('[data-customer-display-settings]'),customerBridge);
   void mountWindowsReceiptSettings(root.querySelector('[data-windows-print-settings]'),undefined,updateReceiptPreview);
  };
  const catalogSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='catalogo'&&Boolean(catalogPreferences);
@@ -384,6 +442,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }[reason]||'Não é possível confirmar o acesso. Aguarde a ligação à internet.';
   clearPinKPIs(account.userId);
   operationsSequence++;operations=initialOperations();resetBranchNotices();
+  resetCustomer();
   accessBlocked=true;notificationsOpen=false;data=null;restaurant=null;pendingRestaurant=null;shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
   root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
    '<h2>Acesso ao Pronto POS encerrado</h2><p role="alert">'+esc(message)+'</p>'+
@@ -714,6 +773,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const [value,description]=messages[preview.state]||messages.invalid;
   amount.textContent=value;
   note.textContent=description;
+  syncCustomer();
  };
  const updatePanel=()=>{
   const panel=root.querySelector('#shop-checkout-panel');
@@ -725,6 +785,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    button.setAttribute('aria-pressed',String(selected));
    button.classList.toggle('selected',selected);
   });
+  syncCustomer();
  };
  const cashData=fields=>({business_id:grant.id,branch_id:branchId,...fields});
  const updateTablePayment=form=>{
@@ -777,6 +838,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const saleConfirmed=async(request,result,receiptProducts)=>{
   // A receipt or refresh failure cannot turn a committed sale back into a pending request.
+  const wasRepeated=result.duplicate===true;
+  const cashDue=request.allocations?.find(payment=>payment.method==='cash')?.amount_cents;
+  const cashReceived=cashDue?request.cash_received_cents:null;
+  const cashChange=cashReceived==null?null:Math.max(0,cashReceived-cashDue);
+  confirmCustomer({total:result.total_cents,credit:Boolean(request.due_on),received:cashReceived,change:cashChange});
   pending=null;pendingUncertain=false;cart=[];discount='0';method='cash';query='';creditDue='';
   if(resumedHoldId&&typeof client.holdAction==='function'){
    try{await client.holdAction('hold_delete',cashData({hold_id:resumedHoldId}));}
@@ -785,14 +851,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   try{await refresh();}catch{render();}
   if(signal.aborted||accessBlocked||client.isScreenLocked?.())return;
-  const wasRepeated=result.duplicate===true;
   let receipt;
   try{
    if(wasRepeated){
-    const cashDue=request.allocations?.find(payment=>payment.method==='cash')?.amount_cents;
-    const cashReceived=cashDue?request.cash_received_cents:null;
-    receipt=await loadSavedReceipt(result.sale_id,{duplicate:true,cashReceived,
-     change:cashReceived==null?null:Math.max(0,cashReceived-cashDue)});
+    receipt=await loadSavedReceipt(result.sale_id,{duplicate:true,cashReceived,change:cashChange});
+    confirmCustomer({total:receipt.total,credit:receipt.credit,received:cashReceived,change:cashChange});
    }else{
     let createdAt=data?.sales.find(sale=>sale.id===result.sale_id)?.date||null;
     if(!Number.isFinite(Date.parse(createdAt))&&typeof client.saleCreatedAt==='function'){
@@ -1545,7 +1608,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  root.addEventListener('input',event=>{
   const el=event.target;
   if(el.form?.dataset.shopForm==='restaurant_tab_pay'&&['method','cash_received'].includes(el.name)){
-   updateTablePayment(el.form);return;
+   updateTablePayment(el.form);syncCustomer(el.form);return;
   }
   if(el.form?.id==='shop-receipt-settings-form'&&receiptSettingsOpen()){
    updateReceiptPreview();
@@ -1575,6 +1638,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    root.querySelectorAll('[data-credit-customer]').forEach(btn=>{btn.hidden=!visible.includes(btn.dataset.creditCustomer);});
   }else if(el.name==='discount'){
    discount=el.value;
+   syncCustomer();
   }else if(el.name==='cash_received'||(el.name==='pay_cash'&&method==='mixed')){
    updateCashChangePreview();
   }
@@ -1688,13 +1752,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const next=account.grants.find(x=>x.id===el.value);
    if(!next||busy)return;
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de empresa.',true);
-   closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
+   resetCustomer();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
   }
   if(el.id==='shop-branch-select'){
    if(busy){el.value=branchId;return;}
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
    if(!branches.some(b=>b.id===el.value))return;
-   routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}
@@ -2033,6 +2097,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      client.restaurantAction(command,{...scope,operation_id:pendingRestaurant.id}));
     pendingRestaurant=null;
     if(command==='tab_pay'){
+     confirmCustomer({total:payload.expected_total_cents,received:payload.method==='cash'?payload.cash_received_cents:null,
+      change:payload.method==='cash'?result.change_cents:null});
      // The payment has committed. Refresh or receipt failures cannot repeat the charge.
      try{await refresh();}catch{restaurant=null;render();}
      try{

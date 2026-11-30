@@ -77,3 +77,10 @@ dialog.pronto-sale-success-dialog{max-width:480px;text-align:center;padding:26px
 .pronto-calibration-ruler i.half{height:3mm}
 .pronto-calibration-ruler i.major{height:4mm}
 .pronto-calibration-ruler span{position:absolute;left:0;bottom:-5mm;font-size:9px}
+
+.shop-customer-preview{display:grid;gap:10px;max-width:560px;padding:20px;border-radius:14px;background:#071f1b;color:#f5fff9}
+.shop-customer-preview header{display:flex;align-items:center;gap:10px;background:none;color:inherit;padding:0;height:auto}
+.shop-customer-preview header img{width:40px;height:40px;object-fit:contain}
+.shop-customer-preview h4{margin:6px 0;color:inherit}
+.shop-customer-preview>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.shop-customer-preview-total{color:#aeffcd;background:#123f35;border-radius:8px;padding:10px;font-size:1.15rem}

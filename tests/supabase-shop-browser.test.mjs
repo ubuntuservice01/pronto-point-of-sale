@@ -20,7 +20,7 @@ async function cdp(url){
  ws.addEventListener('message',e=>{const x=JSON.parse(e.data),p=pending.get(x.id);if(!p)return;pending.delete(x.id);x.error?p.reject(Error(JSON.stringify(x.error))):p.resolve(x.result);});
  return {send:(method,params={})=>new Promise((resolve,reject)=>{const id=++n;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));}),close:()=>ws.close()};
 }
-test('Chrome merchant pilot: stable search and 20 MT cash + 50 MT e-Mola sale', {skip:!binary,timeout:45000},async()=>{
+test('Chrome merchant pilot: stable search, split payment and live customer display', {skip:!binary,timeout:45000},async()=>{
  const srv=createPreviewServer(process.cwd());const profile=await mkdtemp(join(tmpdir(),'shop-pilot-'));
  let browser,debug,opened=false;
  try{
@@ -69,6 +69,10 @@ test('Chrome merchant pilot: stable search and 20 MT cash + 50 MT e-Mola sale', 
    'const p="33333333-3333-4333-8333-333333333333";',
    'const s="44444444-4444-4444-8444-444444444444";',
    'window.__merchantTest={calls:[],stock:5,staffAllowed:true,outcome:"success",record:null};',
+   'window.__customerStates=[];',
+   'window.prontoCustomerDisplay={async settings(){return {ok:true,target:null,displays:[]};},async save(){return {ok:true};},',
+   'async publish(state){window.__customerStates.push(state);},async clear(){window.__customerStates.push({phase:"cleared"});}};',
+
    'for(let i=0;i<100&&!document.getElementById("app");i++)await new Promise(r=>setTimeout(r,80));',
    'const root=document.getElementById("app");if(!root)throw Error("app container missing");root.replaceChildren();',
    'const client={',
@@ -169,16 +173,22 @@ test('Chrome merchant pilot: stable search and 20 MT cash + 50 MT e-Mola sale', 
    'const f=document.getElementById("shop-sale-form");',
    'f.querySelector("[name=pay_cash]").value="20";',
    'f.querySelector("[name=pay_emola]").value="50";',
-   'f.querySelector("[name=cash_received]").value="20";',
+   'f.querySelector("[name=cash_received]").value="50";',
+   'f.querySelector("[name=cash_received]").dispatchEvent(new Event("input",{bubbles:true}));',
+   'const customerBefore=window.__customerStates.at(-1);',
    'f.querySelector("[name=confirmed]").checked=true;f.requestSubmit();',
    'for(let i=0;i<70;i++){if(document.querySelector("#shop-message")?.textContent.includes("Venda concluída"))break;await new Promise(r=>setTimeout(r,30));}',
-   'return {calls:window.__merchantTest.calls,feedback:document.querySelector("#shop-message")?.textContent,cart:document.querySelectorAll(".shop-cart-row").length};',
+   'return {calls:window.__merchantTest.calls,feedback:document.querySelector("#shop-message")?.textContent,cart:document.querySelectorAll(".shop-cart-row").length,customerBefore,customerAfter:window.__customerStates.at(-1)};',
    '})()'
   ].join(''));
   assert.equal(sale.calls.length,1);
   assert.equal(sale.calls[0].action,'sale_complete');
   assert.deepEqual(sale.calls[0].payload.allocations.map(a=>[a.method,a.amount_cents]),[['cash',2000],['emola',5000]]);
-  assert.equal(sale.calls[0].payload.cash_received_cents,2000);
+  assert.equal(sale.calls[0].payload.cash_received_cents,5000);
+  assert.deepEqual(sale.customerBefore.items,[{name:'Arroz',quantity:1,unit:7000,total:7000}]);
+  assert.equal(sale.customerBefore.change,3000);
+  assert.deepEqual({phase:sale.customerAfter.phase,total:sale.customerAfter.total,change:sale.customerAfter.change},
+   {phase:'paid',total:7000,change:3000});
   assert.equal(sale.cart,0);
   assert.match(sale.feedback,/Venda concluída/);
 
@@ -221,9 +231,9 @@ test('Chrome merchant pilot: stable search and 20 MT cash + 50 MT e-Mola sale', 
    '(async()=>{window.__merchantTest.staffAllowed=false;window.dispatchEvent(new Event("focus"));',
    'for(let i=0;i<40&&!document.body.textContent.includes("Acesso ao Pronto POS encerrado");i++)await new Promise(r=>setTimeout(r,20));',
    'return {locked:document.body.textContent.includes("Acesso ao Pronto POS encerrado"),',
-   'search:!!document.querySelector("#shop-search")};})()'
+   'search:!!document.querySelector("#shop-search"),customer:window.__customerStates.at(-1).phase};})()'
   ].join(''));
-  assert.deepEqual(accessLocked,{locked:true,search:false});
+  assert.deepEqual(accessLocked,{locked:true,search:false,customer:'cleared'});
 
   // The same real Chrome page now checks PIN enrollment and lock/unlock.
   const pinMounted=await js([

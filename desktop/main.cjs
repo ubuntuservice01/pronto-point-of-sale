@@ -1,10 +1,13 @@
-const {app,BrowserWindow,ipcMain,shell}=require('electron');
+const {app,BrowserWindow,ipcMain,screen,shell}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {WEB_ORIGIN,trustedPage,formatSettings,receiptPrintOptions}=require('./local-print.cjs');
 const {readPrintableArea}=require('./printable-area.cjs');
+const {createCustomerDisplay}=require('./customer-display.cjs');
 
 let window;
+const customerDisplay=createCustomerDisplay({BrowserWindow,screen,
+ settingsPath:()=>path.join(app.getPath('userData'),'ecra-cliente.json'),operatorWindow:()=>window});
 let printInProgress=false;
 let savingPrinter=false;
 const settingsPath=()=>path.join(app.getPath('userData'),'impressora.json');
@@ -24,8 +27,8 @@ async function savePrinterSettings(value){
  await fs.rename(temporary,savedAt);
 }
 
-function printHandler(channel,handler){
- ipcMain.handle('pronto-print:'+channel,async(event,value)=>{
+function operatorHandler(channel,handler){
+ ipcMain.handle(channel,async(event,value)=>{
   const contents=window?.webContents;
   if(!contents||contents!==event.sender||event.senderFrame!==contents.mainFrame||!trustedPage(event.senderFrame.url))
    return {ok:false,code:'forbidden'};
@@ -33,6 +36,12 @@ function printHandler(channel,handler){
   catch{return {ok:false,code:'device_error'};}
  });
 }
+
+const printHandler=(channel,handler)=>operatorHandler('pronto-print:'+channel,handler);
+operatorHandler('pronto-customer:settings',()=>customerDisplay.settings());
+operatorHandler('pronto-customer:save',(_,value)=>customerDisplay.save(value));
+operatorHandler('pronto-customer:publish',(_,value)=>customerDisplay.publish(value));
+operatorHandler('pronto-customer:clear',()=>customerDisplay.clear());
 
 printHandler('settings',async contents=>({
  ok:true,settings:await printerSettings(),
@@ -91,7 +100,13 @@ function createWindow(){
   if(trustedPage(url)||url.startsWith('https://wa.me/'))void shell.openExternal(url).catch(()=>{});
   return {action:'deny'};
  });
- window.on('closed',()=>{window=null;});
+ window.on('move',customerDisplay.place);
+ window.on('resize',customerDisplay.place);
+ window.webContents.on('did-start-navigation',details=>{
+  if(details.isMainFrame&&!details.isSameDocument)customerDisplay.clear();
+ });
+ window.webContents.on('render-process-gone',customerDisplay.clear);
+ window.on('closed',()=>{window=null;customerDisplay.close();});
  window.loadURL(WEB_ORIGIN).catch(()=>{});
 }
 
@@ -100,6 +115,6 @@ if(app.requestSingleInstanceLock()){
   if(window?.isMinimized())window.restore();
   window?.focus();
  });
- app.whenReady().then(createWindow);
+ app.whenReady().then(()=>{createWindow();return customerDisplay.start();});
  app.on('window-all-closed',()=>app.quit());
 }else app.quit();
