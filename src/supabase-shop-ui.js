@@ -1,3 +1,4 @@
+import {shopClockMarkup} from './ui/pronto-screen-view.js';
 import {customerDisplay,renderCustomerDisplaySettings} from './ui/pronto-customer-display.js';
 import {saleReference} from './sale-reference.js';
 import {cashNoticeLabels,cashNoticeText,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
@@ -534,7 +535,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  '<div class="shop-sidebar-footer shop-nav-label">Ubuntu Service, Lda.</div></aside>'+
  '<div class="shop-workspace"><header class="shop-header"><div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="Abrir menu" aria-expanded="'+menuOpen+'">☰</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
  '<div class="shop-account"><strong>'+esc(grant.name)+'</strong><small>'+esc(account.email)+' · '+esc(grant.role)+'</small></div>'+
- '<div class="shop-header-actions">'+
+ '<div class="shop-header-actions"><span data-shop-fullscreen></span>'+shopClockMarkup()+
  (nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
  '<div class="shop-notification-area">'+
  '<button type="button" class="shop-notification-trigger" data-shop-notifications aria-controls="shop-notification-panel" aria-expanded="'+notificationsOpen+'" aria-label="Notificações: '+notificationCount+' alerta(s)" title="Notificações">'+icon('alerts')+badge(notificationCount,'data-shop-bell-count')+'</button>'+

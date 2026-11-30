@@ -100,6 +100,21 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   ].join('');
   // Five payment methods plus a separate mixed-payment selector.
   const start=await js(init);assert.deepEqual(start,{search:true,buttons:6});
+  const screenControls=await js([
+   '(async()=>{const {mountScreenView,updateShopClock}=await import("/src/ui/pronto-screen-view.js");',
+   'let nativeFull=true;',
+   'window.prontoScreenView={async isFullScreen(){return {ok:true,fullscreen:nativeFull};},',
+   'async setFullScreen(value){nativeFull=value;return {ok:true,fullscreen:value};}};',
+   'mountScreenView();await Promise.resolve();',
+   'const clock=document.querySelector("[data-shop-clock]"),button=document.querySelector(".pronto-fullscreen-toggle");',
+   'updateShopClock(document,new Date("2026-11-30T22:05:00Z"));',
+   'const before=button.title;button.click();await Promise.resolve();',
+   'return {date:clock.querySelector("[data-shop-clock-date]").textContent,time:clock.querySelector("[data-shop-clock-time]").textContent,',
+   'clockBeforeCashier:clock.nextElementSibling.matches("[data-shop-cashier-toggle]"),before,after:button.title,nativeFull};})()'
+  ].join(''));
+  assert.deepEqual(screenControls,{date:'01/12/2026',time:'00:05',clockBeforeCashier:true,
+   before:'Sair do ecrã inteiro',after:'Abrir em ecrã inteiro',nativeFull:false});
+
   const walletColors=await js([
    '(()=>{const mpesa=document.querySelector("[data-shop-method=mpesa]");',
    'const emola=document.querySelector("[data-shop-method=emola]");',

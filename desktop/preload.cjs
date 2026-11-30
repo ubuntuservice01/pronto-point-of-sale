@@ -7,6 +7,11 @@ if(process.isMainFrame){
   save:options=>ipcRenderer.invoke('pronto-print:save',options),
   queue:job=>ipcRenderer.invoke('pronto-print:queue',job)
  });
+ contextBridge.exposeInMainWorld('prontoScreenView',{
+  isFullScreen:()=>ipcRenderer.invoke('pronto-window:is-fullscreen'),
+  setFullScreen:enabled=>ipcRenderer.invoke('pronto-window:set-fullscreen',enabled),
+  onChange:listener=>{ipcRenderer.on('pronto-window:fullscreen-changed',(_,enabled)=>listener(enabled));}
+ });
  contextBridge.exposeInMainWorld('prontoCustomerDisplay',{
   settings:()=>ipcRenderer.invoke('pronto-customer:settings'),
   save:monitor=>ipcRenderer.invoke('pronto-customer:save',monitor),

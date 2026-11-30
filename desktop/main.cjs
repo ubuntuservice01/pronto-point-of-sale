@@ -37,6 +37,13 @@ function operatorHandler(channel,handler){
  });
 }
 
+operatorHandler('pronto-window:is-fullscreen',()=>({ok:true,fullscreen:window.isFullScreen()}));
+operatorHandler('pronto-window:set-fullscreen',(_,value)=>{
+ if(typeof value!=='boolean')return {ok:false,code:'invalid_settings'};
+ window.setFullScreen(value);
+ return {ok:true,fullscreen:window.isFullScreen()};
+});
+
 const printHandler=(channel,handler)=>operatorHandler('pronto-print:'+channel,handler);
 operatorHandler('pronto-customer:settings',()=>customerDisplay.settings());
 operatorHandler('pronto-customer:save',(_,value)=>customerDisplay.save(value));
@@ -84,7 +91,7 @@ printHandler('queue',async(contents,job)=>{
 
 function createWindow(){
  window=new BrowserWindow({
-  title:'Pronto POS',width:1280,height:850,minWidth:640,minHeight:480,autoHideMenuBar:true,
+  title:'Pronto POS',width:1280,height:850,minWidth:640,minHeight:480,autoHideMenuBar:true,fullscreen:process.platform==='win32',
   icon:path.join(__dirname,'icon.ico'),
   webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}
  });
@@ -99,6 +106,14 @@ function createWindow(){
   }};
   if(trustedPage(url)||url.startsWith('https://wa.me/'))void shell.openExternal(url).catch(()=>{});
   return {action:'deny'};
+ });
+ const fullscreenChanged=()=>window.webContents.send('pronto-window:fullscreen-changed',window.isFullScreen());
+ window.on('enter-full-screen',fullscreenChanged);
+ window.on('leave-full-screen',fullscreenChanged);
+ window.webContents.on('before-input-event',(event,input)=>{
+  if(input.type==='keyDown'&&input.key==='F11'&&!input.isAutoRepeat){
+   event.preventDefault();window.setFullScreen(!window.isFullScreen());
+  }
  });
  window.on('move',customerDisplay.place);
  window.on('resize',customerDisplay.place);
