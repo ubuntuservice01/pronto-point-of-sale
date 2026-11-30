@@ -103,15 +103,16 @@ test('operational report data preserves structured spreadsheet sections',()=>{
 });
 
 
-test('settings page contains twelve owner sections and reuses existing forms',async()=>{
+test('owner settings reuse existing forms and hide Windows-only sections on the web',async()=>{
  const {OWNER_SETTINGS_TABS,renderOwnerSettings,renderShopScreen}=await import('../src/supabase-shop-ui.js');
- assert.equal(OWNER_SETTINGS_TABS.length,12);
+ assert.ok(OWNER_SETTINGS_TABS.some(([key])=>key==='ecra-cliente'));
  const settings={branding,businessName:'Mercearia Palichi & Filhos',email:'owner@empresa.co.mz',
   branchName:'Loja principal',branches:[{id:'branch1',name:'Loja principal'}],
   cashState:{policy:{openingRequired:true,blindClose:false},sessions:[]},
   staffManagement:{staff:[{active:true}]},alertDays:60,pendingOffline:0};
  const brandingView=renderOwnerSettings(settings);
  assert.match(brandingView,/Definições/);
+ assert.doesNotMatch(brandingView,/data-shop-settings-section="ecra-cliente"/);
  assert.match(brandingView,/data-shop-settings-section="personalizacao"/);
  assert.match(brandingView,/id="shop-document-settings-form"/);
  const cashView=renderOwnerSettings({...settings,selected:'caixa'});
