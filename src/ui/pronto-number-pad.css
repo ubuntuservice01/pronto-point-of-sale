@@ -13,3 +13,13 @@
 .pronto-number-pad button[data-number-key="clear"]{font-size:12px}
 .pronto-number-pad button[data-number-key="done"]{background:#087f68;border-color:#087f68;color:#fff}
 @media print{.pronto-number-pad{display:none!important}}
+.pronto-number-pad [hidden]{display:none!important}
+.pronto-number-pad.pronto-text-pad{width:min(534px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow-y:auto}
+.pronto-text-pad-keys{display:grid;gap:4px}
+.pronto-text-pad-row{display:flex;justify-content:center;gap:4px}
+.pronto-text-pad-row button{flex:0 1 44px;width:auto;min-height:42px;font-size:16px}
+.pronto-text-pad-row button[data-number-key="space"]{flex:1 1 auto;font-size:13px}
+@media(max-width:540px){
+ .pronto-text-pad-row{gap:2px}
+ .pronto-text-pad-row button{font-size:14px}
+}

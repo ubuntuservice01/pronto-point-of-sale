@@ -75,7 +75,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'for(const href of ["/src/ui/pronto-number-pad.css","/src/pin-city.css"]){const sheet=document.createElement("link");sheet.rel="stylesheet";sheet.href=href;',
    'await new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;document.head.append(sheet);});}',
    'const {mountNumberPad}=await import("/src/ui/pronto-number-pad.js");mountNumberPad();',
-   'window.__tapNumber=key=>[...document.querySelectorAll(".pronto-number-pad [data-number-key]")].find(button=>button.dataset.numberKey===key).click();',
+   'window.__tapNumber=key=>[...document.querySelectorAll(".pronto-number-pad [data-number-key]")].find(button=>button.dataset.numberKey===key&&!button.closest("[hidden]")).click();',
 
 
    'for(let i=0;i<100&&!document.getElementById("app");i++)await new Promise(r=>setTimeout(r,80));',
@@ -100,6 +100,19 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   ].join('');
   // Five payment methods plus a separate mixed-payment selector.
   const start=await js(init);assert.deepEqual(start,{search:true,buttons:6});
+  const textControls=await js([
+   '(()=>{const dialog=document.createElement("dialog");document.body.append(dialog);',
+   'dialog.innerHTML="<form><label>Nome do devedor<input name=devedor maxlength=40 required></label><label>Motivo da rejeição<textarea name=motivo maxlength=80 required></textarea></label></form>";',
+   'let submitted=0;const form=dialog.querySelector("form");form.onsubmit=event=>{event.preventDefault();submitted++;};',
+   'dialog.showModal();const tap=window.__tapNumber;',
+   '["shift","j","o","s","accents","é","space","letters","ç","done"].forEach(key=>tap(key==="j"?"J":key));',
+   'const name=form.elements.devedor.value;',
+   'form.elements.motivo.focus();["s","e","m","space","s","t","o","c","k","newline","symbols","1","2","backspace","done"].forEach(tap);',
+   'const result={name,reason:form.elements.motivo.value,submitted,closed:!dialog.querySelector(".pronto-text-pad")};',
+   'form.requestSubmit();result.submittedAfterSave=submitted;dialog.close();dialog.remove();return result;})()'
+  ].join(''));
+  assert.deepEqual(textControls,{name:'José ç',reason:'sem stock\n1',submitted:0,closed:true,submittedAfterSave:1});
+
   const screenControls=await js([
    '(async()=>{const {mountScreenView,updateShopClock}=await import("/src/ui/pronto-screen-view.js");',
    'let nativeFull=true;',

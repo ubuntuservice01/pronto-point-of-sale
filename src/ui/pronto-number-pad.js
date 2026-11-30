@@ -1,6 +1,9 @@
+import {makeTextKeys,editTextField} from './pronto-text-keys.js';
+
 const numericFields='input[type="number"],input[inputmode="numeric"],input[inputmode="decimal"],input[type="tel"]';
+const textFields='textarea,input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="password"]';
 const unavailable='[inert],[hidden],dialog:not([open])';
-const eligible=input=>input?.matches?.(numericFields)&&!input.disabled&&!input.readOnly&&
+const eligible=input=>input?.matches?.(numericFields+','+textFields)&&input.inputMode!=='none'&&!input.disabled&&!input.readOnly&&
  !input.closest(unavailable);
 
 export function useNumberPad(win){
@@ -25,7 +28,11 @@ export function mountNumberPad({doc=document,win=window}={}){
    return '<button type="button" data-number-key="'+key+'"'+(labels[key]?' aria-label="'+labels[key]+'"':'')+'>'+
     (titles[key]||key)+'</button>';
   }).join('')+'</div>';
- let field=null,mode=null,initial='',draft='',replace=false,continued='',decimal=false,negative=false;
+ const heading=pad.querySelector('strong');
+ const numbers=pad.querySelector('.pronto-number-pad-grid');
+ const textKeys=makeTextKeys(doc);
+ pad.append(textKeys.element);
+ let field=null,mode=null,initial='',draft='',replace=false,continued='',decimal=false,negative=false,textMode=false;
 
  const partial=pad.querySelector('output');
  const position=()=>{
@@ -61,6 +68,12 @@ export function mountNumberPad({doc=document,win=window}={}){
   close();
   if(!input.isConnected)return;
   field=input;initial=draft=continued=input.value;replace=true;
+  textMode=!input.matches(numericFields);
+  pad.classList.toggle('pronto-text-pad',textMode);
+  const title=textMode?'Teclado de texto':'Teclado numérico';
+  pad.setAttribute('aria-label',title);heading.textContent=title;
+  numbers.hidden=textMode;textKeys.element.hidden=!textMode;
+  if(textMode)textKeys.reset(input.tagName==='TEXTAREA');
   mode=input.getAttribute('inputmode');
   partial.hidden=true;partial.textContent='';
   decimal=mode==='decimal'||input.type==='number'&&
@@ -80,6 +93,11 @@ export function mountNumberPad({doc=document,win=window}={}){
   if(!key||!field)return;
   if(key==='close'||key==='done'){close();return;}
   const input=field;
+  if(textMode){
+   const character=textKeys.key(key);
+   if(character!==null&&editTextField(input,character))input.dispatchEvent(new win.Event('input',{bubbles:true}));
+   return;
+  }
   if(input.value!==continued){draft=input.value;replace=false;}
   const current=replace?'':draft;
   let next=current;
@@ -102,8 +120,9 @@ export function mountNumberPad({doc=document,win=window}={}){
   input.dispatchEvent(new win.Event('input',{bubbles:true}));
  });
  doc.addEventListener('pointerdown',event=>{
-  if(event.target===field||pad.contains(event.target))return;
-  if(!field&&eligible(event.target))open(event.target);
+  if(pad.contains(event.target))return;
+  const target=event.target.closest?.('label')?.control||event.target;
+  if(target!==field&&eligible(target))open(target);
  },true);
  doc.addEventListener('focusin',event=>{
   if(!field||event.target===field)open(event.target);
@@ -116,7 +135,7 @@ export function mountNumberPad({doc=document,win=window}={}){
   if(!target.isConnected){
    event.preventDefault();event.stopImmediatePropagation();return;
   }
-  open(target);
+  open(target.closest?.('label')?.control||target);
  },true);
  doc.addEventListener('submit',event=>{
   close();
