@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-MZ">
+<head>
+ <meta charset="utf-8">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://xgtpvszwzvkwysrswkek.supabase.co">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Pronto POS · Ecrã do cliente</title>
+ <link rel="stylesheet" href="customer-display.css">
+ <script defer src="customer-display.js"></script>
+</head>
+<body>
+ <header><img id="logo" hidden alt=""><strong id="business">Pronto POS</strong></header>
+ <main aria-live="polite">
+  <h1 id="title">Bem-vindo</h1>
+  <div id="basket" hidden>
+   <div class="row headings"><span>Artigo</span><span>Valor</span></div>
+   <div id="items"></div>
+  </div>
+  <section id="summary" hidden>
+   <div id="discount" class="row" hidden><span>Desconto</span><strong></strong></div>
+   <div class="row total"><span>Total</span><strong id="total"></strong></div>
+   <div id="received" class="row" hidden><span>Valor recebido</span><strong></strong></div>
+   <div id="change" class="row" hidden><span>Troco</span><strong></strong></div>
+  </section>
+ </main>
+</body>
+</html>

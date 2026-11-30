@@ -1,3 +1,4 @@
+import {clearCustomerDisplay} from './ui/pronto-customer-display.js';
 import {setSupportChatIdentity} from './ui/pronto-support-chat.js';
 // Trusted-screen PIN gate for sessions already authenticated with Supabase Auth.
 import {clearPinContinuity,rememberPinContinuity,canResumePinContinuity} from './pronto-pin-continuity.js';
@@ -117,6 +118,7 @@ export async function mountProntoPinGate({
  const cleanup=()=>{
   destroyed=true;controller.abort();
   setSupportChatIdentity(doc);
+  clearCustomerDisplay(win);
   if(timer!==null)win.clearTimeout(timer);
   restoreSupport();
   overlay?.remove();toolbar?.remove();overlay=null;toolbar=null;
@@ -138,6 +140,7 @@ export async function mountProntoPinGate({
   if(mode==='unlock')dismissUnlockSoftKeyboard({doc,win});
   locking=true;forget();client.lockScreen();
   setSupportChatIdentity(doc);
+  clearCustomerDisplay(win);
   if(timer!==null)win.clearTimeout(timer);timer=null;
   root.inert=true;root.setAttribute('aria-hidden','true');
   toolbar?.remove();toolbar=null;
@@ -262,6 +265,7 @@ export async function mountProntoPinGate({
   overlay?.remove();overlay=null;
   root.inert=false;root.removeAttribute('aria-hidden');locking=false;
   setSupportChatIdentity(doc,account.displayName);
+  win.dispatchEvent(new Event('pronto-customer-unlocked'));
   toolbar=doc.createElement('div');toolbar.className='pronto-pin-controls';
   toolbar.innerHTML='<button type="button" data-pin-lock>🔒 Bloquear</button><button type="button" data-pin-change>Alterar PIN</button>';
   doc.body.appendChild(toolbar);

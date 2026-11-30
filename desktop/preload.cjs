@@ -7,4 +7,10 @@ if(process.isMainFrame){
   save:options=>ipcRenderer.invoke('pronto-print:save',options),
   queue:job=>ipcRenderer.invoke('pronto-print:queue',job)
  });
+ contextBridge.exposeInMainWorld('prontoCustomerDisplay',{
+  settings:()=>ipcRenderer.invoke('pronto-customer:settings'),
+  save:monitor=>ipcRenderer.invoke('pronto-customer:save',monitor),
+  publish:state=>ipcRenderer.invoke('pronto-customer:publish',state),
+  clear:()=>ipcRenderer.invoke('pronto-customer:clear')
+ });
 }

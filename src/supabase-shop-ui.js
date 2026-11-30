@@ -1,3 +1,4 @@
+import {customerDisplay,renderCustomerDisplaySettings} from './ui/pronto-customer-display.js';
 import {saleReference} from './sale-reference.js';
 import {cashNoticeLabels,cashNoticeText,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
 import {renderOperationsDashboard} from './operations-dashboard.js';
@@ -102,6 +103,7 @@ export const OWNER_SETTINGS_TABS=Object.freeze([
  ['personalizacao','Personalização','Identidade e marca'],
  ['documentos','Documentos','PDF e Excel'],
  ['taloes','Talões e impressão','Papel, logótipo e rodapé'],
+ ['ecra-cliente','Ecrã do cliente','Segundo monitor do caixa'],
  ['modulos','Módulos do negócio','Menu da equipa'],
  ['navegacao','Ecrã inicial e atalhos','Preferências por perfil'],
  ['catalogo','Catálogo de venda','Favoritos e categorias'],
@@ -135,12 +137,13 @@ function renderShopNavigationSettings({businessType,enabledModules,navigationPre
   '<button type="submit" class="shop-submit">Guardar preferências</button></form></section>';
 }
 export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier',catalogSettings,receiptPreferences}={}){
- const active=OWNER_SETTINGS_TABS.some(([key])=>key===selected)?selected:'personalizacao';
+ const tabs=OWNER_SETTINGS_TABS.filter(([key])=>key!=='ecra-cliente'||customerDisplay());
+ const active=tabs.some(([key])=>key===selected)?selected:'personalizacao';
  const choose=(key,label)=>'<button type="button" data-shop-settings-section="'+key+'">'+esc(label)+' →</button>';
  const linked=(title,description,target,label)=>showBusinessMenuItem(target,enabledModules)?'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
   '<button type="button" data-shop-view="'+target+'">'+esc(label)+' →</button></div>':'';
  const textLine=(label,value)=>'<div class="owner-settings-fact"><span>'+esc(label)+'</span><strong>'+esc(value||'—')+'</strong></div>';
- const tabButtons=OWNER_SETTINGS_TABS.map(([key,label,description])=>
+ const tabButtons=tabs.map(([key,label,description])=>
   '<button type="button" role="tab" id="owner-settings-tab-'+key+'" aria-controls="owner-settings-panel" aria-selected="'+(active===key)+'" data-shop-settings-section="'+key+'" class="'+(active===key?'selected':'')+'">'+
   '<strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></button>').join('');
  let body='';
@@ -149,6 +152,8 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
    '<p class="shop-help">Actividade registada: <strong>'+esc(businessTypeLabel(businessType))+'</strong></p>'+
    renderDocumentBrandingSettings({branding,logoUrl,businessName})+
    '<div class="owner-settings-next">'+choose('documentos','Configuração dos documentos')+'</div>';
+ }else if(active==='ecra-cliente'){
+  body=renderCustomerDisplaySettings({businessName,logoUrl});
  }else if(active==='modulos'){
   const modules=BUSINESS_MODULES.filter(module=>businessType!=='pharmacy'||module.id!=='restaurant');
   const presets=BUSINESS_MODULE_PRESETS.filter(preset=>businessType!=='pharmacy'||preset.id!=='restaurant');
