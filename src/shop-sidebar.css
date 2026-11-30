@@ -373,3 +373,18 @@
 .shop-layout .shop-notification-restock{padding:0;border-left-color:#94641b;background:#fbf5e8}
 
 .shop-layout .shop-notification-cash{padding:0;border-left-color:#3769a0;background:#eef5ff}
+
+.shop-header-clock{display:grid;gap:2px;min-width:max-content;text-align:right;line-height:1.05;
+ color:#36594e;font-size:12px;font-variant-numeric:tabular-nums}
+.shop-header-clock strong{font-size:19px;color:#086b54}
+[data-shop-fullscreen]:empty{display:none}
+.pronto-fullscreen-toggle[hidden]{display:none!important}
+.pronto-fullscreen-toggle{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;padding:0;
+ border:1px solid #bddbd1;border-radius:10px;background:#eff8f4;color:#0a7058;font-size:25px;font-weight:700}
+body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:2147483001}
+.pronto-fullscreen-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:680px){
+ .shop-header-clock{font-size:10px}.shop-header-clock strong{font-size:15px}
+ .shop-layout .shop-brand strong{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+}
+@media print{.pronto-fullscreen-toggle{display:none!important}}
