@@ -1,0 +1,15 @@
+.pronto-number-pad[hidden]{display:none!important}
+.pronto-number-pad{position:fixed;z-index:120;width:min(222px,calc(100vw - 16px));box-sizing:border-box;
+ padding:8px;background:#fff;color:#16372f;border:1px solid #9fbfb3;border-radius:12px;
+ box-shadow:0 8px 28px #10271f42;touch-action:manipulation;text-align:left}
+.pronto-number-pad-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;padding-left:4px;font-size:13px}
+.pronto-number-pad-header output{font-variant-numeric:tabular-nums;color:#087f68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:68px}
+.pronto-number-pad-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.pronto-number-pad button{min-width:0;width:100%;min-height:42px;padding:0;border:1px solid #c9ded5;border-radius:6px;
+ background:#f0f7f3;color:#16372f;font:700 18px/1 system-ui,sans-serif;touch-action:manipulation}
+.pronto-number-pad button:active{background:#c3e5d6}
+.pronto-number-pad button:disabled{visibility:hidden}
+.pronto-number-pad button[data-number-key="close"]{width:32px;min-height:32px}
+.pronto-number-pad button[data-number-key="clear"]{font-size:12px}
+.pronto-number-pad button[data-number-key="done"]{background:#087f68;border-color:#087f68;color:#fff}
+@media print{.pronto-number-pad{display:none!important}}

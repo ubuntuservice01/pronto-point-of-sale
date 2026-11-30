@@ -72,6 +72,11 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'window.__customerStates=[];',
    'window.prontoCustomerDisplay={async settings(){return {ok:true,target:null,displays:[]};},async save(){return {ok:true};},',
    'async publish(state){window.__customerStates.push(state);},async clear(){window.__customerStates.push({phase:"cleared"});}};',
+   'for(const href of ["/src/ui/pronto-number-pad.css","/src/pin-city.css"]){const sheet=document.createElement("link");sheet.rel="stylesheet";sheet.href=href;',
+   'await new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;document.head.append(sheet);});}',
+   'const {mountNumberPad}=await import("/src/ui/pronto-number-pad.js");mountNumberPad();',
+   'window.__tapNumber=key=>[...document.querySelectorAll(".pronto-number-pad [data-number-key]")].find(button=>button.dataset.numberKey===key).click();',
+
 
    'for(let i=0;i<100&&!document.getElementById("app");i++)await new Promise(r=>setTimeout(r,80));',
    'const root=document.getElementById("app");if(!root)throw Error("app container missing");root.replaceChildren();',
@@ -173,22 +178,25 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'const f=document.getElementById("shop-sale-form");',
    'f.querySelector("[name=pay_cash]").value="20";',
    'f.querySelector("[name=pay_emola]").value="50";',
-   'f.querySelector("[name=cash_received]").value="50";',
-   'f.querySelector("[name=cash_received]").dispatchEvent(new Event("input",{bubbles:true}));',
+   'f.querySelector("[name=cash_received]").focus();',
+   '["5","0",".","2","5","backspace","5"].forEach(window.__tapNumber);',
+   'const typed=f.querySelector("[name=cash_received]").value;',
+   'window.__tapNumber("done");',
    'const customerBefore=window.__customerStates.at(-1);',
    'f.querySelector("[name=confirmed]").checked=true;f.requestSubmit();',
    'for(let i=0;i<70;i++){if(document.querySelector("#shop-message")?.textContent.includes("Venda concluída"))break;await new Promise(r=>setTimeout(r,30));}',
-   'return {calls:window.__merchantTest.calls,feedback:document.querySelector("#shop-message")?.textContent,cart:document.querySelectorAll(".shop-cart-row").length,customerBefore,customerAfter:window.__customerStates.at(-1)};',
+   'return {calls:window.__merchantTest.calls,feedback:document.querySelector("#shop-message")?.textContent,cart:document.querySelectorAll(".shop-cart-row").length,typed,customerBefore,customerAfter:window.__customerStates.at(-1)};',
    '})()'
   ].join(''));
   assert.equal(sale.calls.length,1);
   assert.equal(sale.calls[0].action,'sale_complete');
   assert.deepEqual(sale.calls[0].payload.allocations.map(a=>[a.method,a.amount_cents]),[['cash',2000],['emola',5000]]);
-  assert.equal(sale.calls[0].payload.cash_received_cents,5000);
+  assert.equal(sale.typed,"50.25");
+  assert.equal(sale.calls[0].payload.cash_received_cents,5025);
   assert.deepEqual(sale.customerBefore.items,[{name:'Arroz',quantity:1,unit:7000,total:7000}]);
-  assert.equal(sale.customerBefore.change,3000);
+  assert.equal(sale.customerBefore.change,3025);
   assert.deepEqual({phase:sale.customerAfter.phase,total:sale.customerAfter.total,change:sale.customerAfter.change},
-   {phase:'paid',total:7000,change:3000});
+   {phase:'paid',total:7000,change:3025});
   assert.equal(sale.cart,0);
   assert.match(sale.feedback,/Venda concluída/);
 
@@ -215,6 +223,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'await new Promise(r=>setTimeout(r,80));const checkDidNotWrite=t.calls.length===4;',
    't.outcome="success";document.querySelector("[data-shop-retry]").click();',
    'await waitFor(".pronto-sale-success-dialog[open]");',
+   'document.querySelector(".pronto-sale-success-dialog [data-sale-done=close]").click();',
    'return {rejected,recovered,blocked,checkDidNotWrite,sameKey:t.calls.at(-1).payload.idempotency_key===key,calls:t.calls.length};})()'
   ].join(''));
   assert.deepEqual(recovery.rejected,{
@@ -253,7 +262,9 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   assert.deepEqual(pinMounted,{title:'Criar PIN de 5 dígitos',inert:true});
   const enrolled=await js([
    '(async()=>{const form=document.querySelector("#pronto-pin-form");',
-   'form.querySelector("[name=new]").value="48291";form.querySelector("[name=confirm]").value="48291";form.requestSubmit();',
+   'for(const name of ["new","confirm"]){const input=form.elements.namedItem(name);input.focus();',
+   'if(input.type!=="password"||!document.querySelector(".pronto-pin-backdrop .pronto-number-pad"))throw Error("PIN keypad missing for "+name);',
+   '["4","8","2","9","1","9","done"].forEach(window.__tapNumber);if(input.value!=="48291")throw Error("PIN length not preserved");}form.requestSubmit();',
    'for(let i=0;i<80&&!document.querySelector("#protected-work");i++)await new Promise(r=>setTimeout(r,20));',
    'const protectedNode=document.querySelector("#protected-work");window.__protectedNode=protectedNode;',
    'return {opened:!!protectedNode,toolbar:!!document.querySelector("[data-pin-lock]"),locked:window.__pinChecks.locked};})()'
@@ -272,7 +283,10 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   assert.deepEqual(locked,{inert:true,overlay:true,preserved:true});
   const unlocked=await js([
    '(async()=>{const form=document.querySelector("#pronto-pin-form");',
-   'const field=form.querySelector("[name=pin]");field.value="48291";form.requestSubmit();',
+   'const screen=document.querySelector(".pronto-pin-backdrop");',
+   'const animations=[...screen.querySelectorAll(".pin-city-landscape,.pin-city-stars,.pin-city-float,.pin-city-ambient-line,.pin-city-metric-rule")].map(el=>getComputedStyle(el).animationName);',
+   'if(!animations.length||animations.some(name=>name!=="none"))throw Error("Lock screen should be static");',
+   'for(const digit of "48291")form.querySelector("[data-pin-key="+String.fromCharCode(34)+digit+String.fromCharCode(34)+"]").click();form.requestSubmit();',
    'for(let i=0;i<80&&document.querySelector(".pronto-pin-backdrop");i++)await new Promise(r=>setTimeout(r,20));',
    'return {inert:document.querySelector("#app").inert,overlay:!!document.querySelector(".pronto-pin-backdrop"),',
    'preserved:document.querySelector("#protected-work")===window.__protectedNode};})()'
