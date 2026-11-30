@@ -123,7 +123,7 @@ test('Background image, isolated styles and PWA assets are wired',()=>{
  assert.match(css,/flex-direction:column/);
  assert.match(css,/margin:30px auto 0/);
  assert.doesNotMatch(css,/\.pin-city-footer\{position:absolute/);
- assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(css,/@keyframes|animation:\s*pin-/);
  assert.match(css,/@media\(max-width:550px\)/);
  assert.match(css,/pin-city-mobile-kpis/);
  assert.match(index,/href="\/src\/pin-city\.css"/);
