@@ -103,7 +103,7 @@ test('operational report data preserves structured spreadsheet sections',()=>{
 });
 
 
-test('owner settings reuse existing forms and hide Windows-only sections on the web',async()=>{
+test('owner settings show customer display even without the Windows application',async()=>{
  const {OWNER_SETTINGS_TABS,renderOwnerSettings,renderShopScreen}=await import('../src/supabase-shop-ui.js');
  assert.ok(OWNER_SETTINGS_TABS.some(([key])=>key==='ecra-cliente'));
  const settings={branding,businessName:'Mercearia Palichi & Filhos',email:'owner@empresa.co.mz',
@@ -112,7 +112,11 @@ test('owner settings reuse existing forms and hide Windows-only sections on the 
   staffManagement:{staff:[{active:true}]},alertDays:60,pendingOffline:0};
  const brandingView=renderOwnerSettings(settings);
  assert.match(brandingView,/Definições/);
- assert.doesNotMatch(brandingView,/data-shop-settings-section="ecra-cliente"/);
+ assert.match(brandingView,/data-shop-settings-section="ecra-cliente"/);
+ const customerView=renderOwnerSettings({...settings,selected:'ecra-cliente'});
+ assert.match(customerView,/activar|versão actualizada da aplicação Pronto POS para Windows/i);
+ assert.match(customerView,/Pré-visualização/);
+ assert.doesNotMatch(customerView,/data-customer-display-settings/);
  assert.match(brandingView,/data-shop-settings-section="personalizacao"/);
  assert.match(brandingView,/id="shop-document-settings-form"/);
  const cashView=renderOwnerSettings({...settings,selected:'caixa'});
