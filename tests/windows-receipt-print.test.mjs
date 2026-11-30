@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import native from '../desktop/local-print.cjs';
-import {receiptDeviceError,windowsReceiptPrinter} from '../src/ui/pronto-windows-print.js';
+import driver from '../desktop/printable-area.cjs';
+import {receiptDeviceError,windowsReceiptPrinter,saveWindowsReceiptCalibration,savedWindowsReceiptCalibration} from '../src/ui/pronto-windows-print.js';
 
 test('the local printer validates the exact web origin, printer, paper and dimensions',()=>{
  assert.equal(native.trustedPage('https://pronto-pos-ubuntu.lovable.app/'),true);
@@ -24,4 +25,24 @@ test('the Windows bridge requires all local print methods and gives safe retry g
  assert.equal(windowsReceiptPrinter({prontoWindowsPrint:printer}),printer);
  assert.match(receiptDeviceError('printer_missing'),/escolha-a novamente/);
  assert.match(receiptDeviceError('device_error'),/fila.*antes de repetir/);
+});
+
+
+test('Windows printable area converts the selected driver form to conservative millimetres',()=>{
+ assert.deepEqual(driver.printableMargins('80',{paper:315,left:16,width:280}),{leftMm:4.1,rightMm:4.9});
+ assert.equal(driver.printableMargins('58',{paper:315,left:16,width:280}),null);
+ assert.equal(driver.printableMargins('80',{paper:315,left:-1,width:280}),null);
+ assert.equal(driver.printableMargins('80',{paper:315,left:16,width:330}),null);
+});
+
+test('Calibration survives reopening settings and stays scoped to the printer and paper',()=>{
+ const values=new Map();
+ const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+ const selection={printer:'POS-80C',format:'80'};
+ const layout={calibration:{position:'right',widthMm:64,marginLeft:0,marginRight:5,offsetMm:2.5,scale:95},
+  area:{leftMm:1,rightMm:4}};
+ saveWindowsReceiptCalibration(selection,layout,storage);
+ assert.deepEqual(savedWindowsReceiptCalibration(selection,storage),layout);
+ assert.deepEqual(savedWindowsReceiptCalibration({...selection,format:'58'},storage).area,null);
+ assert.equal(savedWindowsReceiptCalibration({...selection,printer:'Outro'},storage).calibration.offsetMm,0);
 });

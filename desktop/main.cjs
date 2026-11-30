@@ -2,6 +2,7 @@ const {app,BrowserWindow,ipcMain,shell}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs/promises');
 const {WEB_ORIGIN,trustedPage,formatSettings,receiptPrintOptions}=require('./local-print.cjs');
+const {readPrintableArea}=require('./printable-area.cjs');
 
 let window;
 let printInProgress=false;
@@ -37,6 +38,13 @@ printHandler('settings',async contents=>({
  ok:true,settings:await printerSettings(),
  printers:(await contents.getPrintersAsync()).map(p=>({name:p.name,label:p.displayName||p.name}))
 }));
+
+printHandler('printable-area',async(contents,value)=>{
+ const selection=formatSettings(value);
+ if(!selection)return {ok:false,code:'invalid_settings'};
+ if(!(await contents.getPrintersAsync()).some(p=>p.name===selection.printer))return {ok:false,code:'printer_missing'};
+ return {ok:true,area:await readPrintableArea(selection)};
+});
 
 printHandler('save',async(contents,value)=>{
  if(printInProgress||savingPrinter)return {ok:false,code:'busy'};

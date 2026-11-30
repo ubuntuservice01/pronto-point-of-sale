@@ -1,4 +1,4 @@
-import {mountWindowsReceiptSettings,windowsReceiptPrinter} from './ui/pronto-windows-print.js';
+import {mountWindowsReceiptSettings,readWindowsReceiptLayout,windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {cashNoticeLabels,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
 import {renderRestockDecisions} from './restock-requests-ui.js';
 import {canReceiveTransfer,renderIncomingTransfers} from './supabase-transfers-ui.js';
@@ -745,13 +745,16 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const makeReceiptPreview=form=>({
   receipt:sampleSaleReceipt(grant.name,branches.find(branch=>branch.id===branchId)?.name||''),
   branding,logoUrl:brandLogoUrl,receiptPreferences:receiptSettingsFromForm(form),
-  paperFormat:root.querySelector('[data-windows-printer-format]')?.value,
-  position:root.querySelector('[data-windows-printer-position]')?.value
+  ...readWindowsReceiptLayout(root.querySelector('[data-windows-print-settings]'))
  });
  const updateReceiptPreview=()=>{
   const form=root.querySelector('#shop-receipt-settings-form');
   const preview=form?.querySelector('#shop-receipt-settings-preview');
-  if(preview)preview.innerHTML=renderReceiptSettingsPreview(makeReceiptPreview(form));
+  if(!preview)return;
+  const layout=makeReceiptPreview(form);
+  preview.innerHTML=renderReceiptSettingsPreview(layout);
+  const calibrationButton=form.querySelector('[data-shop-receipt-test="calibration"]');
+  if(calibrationButton)calibrationButton.hidden=!(layout.printer&&layout.paperFormat!=='a4');
  };
  const printConfirmedReceipt=(receipt,options,paperFormat)=>{
   const desktop=windowsReceiptPrinter();
@@ -995,8 +998,17 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!form||!receiptSettingsOpen())return;
    const {receipt,...options}=makeReceiptPreview(form);
    const paperFormat=options.paperFormat||options.receiptPreferences.paperFormat;
-   try{printSaleReceipt(receipt,{...options,paperFormat,example:true});}
-   catch{showMessage('Não foi possível abrir a impressão de teste neste dispositivo.',true);}
+   const desktop=windowsReceiptPrinter();
+   if(desktop&&!options.printer)return showMessage('Seleccione e guarde a impressora neste computador antes de imprimir o teste.',true);
+   busy=true;
+   try{
+    if(desktop){
+     await queueWindowsSaleReceipt(receipt,{...options,paperFormat,example:true,
+      calibrationTest:el.dataset.shopReceiptTest==='calibration'},desktop);
+     showMessage('Teste enviado para a fila de impressão.');
+    }else printSaleReceipt(receipt,{...options,paperFormat,example:true});
+   }catch(error){showMessage(desktop?error.message:'Não foi possível abrir a impressão de teste neste dispositivo.',true);}
+   finally{finishBusy();}
    return;
   }
   if(el.hasAttribute('data-document-preview')){
