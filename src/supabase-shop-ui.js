@@ -388,6 +388,8 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
      '<p class="shop-help">Ainda não há vendas suspensas. Pode guardar o carrinho para atender outro cliente.</p>')+
    '</section>');
 
+ }else if(view==='assistant'){
+  body=renderProntoAI({history:aiHistory,busy:aiBusy,error:aiError,branchName:branch?.name,role:grant.role});
  }else if(view==='customers'||view==='debts'){
   body=renderCreditView({view,credit,role:grant.role,query:customerQuery,filter:debtFilter,session,selectedCustomerId});
  }else if(['suppliers','purchases','expenses'].includes(view)){
