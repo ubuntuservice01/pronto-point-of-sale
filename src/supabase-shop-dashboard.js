@@ -40,6 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
+import {parseFiscalSettingsForm} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -61,7 +62,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   method='cash',discount='0',query='',notice='',busy=false,pending=null,pendingCSV=null,
   credit=null,selectedCustomerId='',customerQuery='',debtFilter='open',creditDue='',pendingPayment=null,
   finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],resumedHoldId=null,holdIdToSave=null,returns=null,selectedReturnSaleId='',pendingReturn=null,pendingCashMove=null,inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',report=null,pharmacy=null,pharmacyTrace=null,traceFrom=maputoDate(new Date(Date.now()-29*86400000)),traceTo=maputoDate(),reportFrom=maputoDate(new Date(Date.now()-29*86400000)),reportTo=maputoDate(),reportScope='branch',branchManagement=null,
-  transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',enabledModules,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null;
+  transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',fiscal=null,enabledModules,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null;
  let pendingUncertain=false;
  let navigationPreferences,navigationRole='cashier',receiptPreferences;
  let catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='';
@@ -401,7 +402,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   pendingCashOffline=offlineCount();
   branchManagement=nextBranches;staffManagement=nextStaff;staffCash=nextStaffCash;
   audit=nextAudit;transfers=nextTransfers;credit=nextCredit;finance=nextFinance;
-  heldSales=nextHolds;returns=nextReturns;inventory=nextInventory;pharmacy=nextPharmacy;pharmacyTrace=nextPharmacyTrace;
+  heldSales=nextHolds;returns=nextReturns;inventory=nextInventory;pharmacy=nextPharmacy;pharmacyTrace=nextPharmacyTrace;fiscal=nextFiscal;
   if(credit&&selectedCustomerId&&!credit.customers.some(c=>c.id===selectedCustomerId&&c.active))selectedCustomerId='';
   render();
   for(const target of Object.keys(noticeViews)){
@@ -1932,7 +1933,17 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
-   if(form.id==='shop-reports-form'){
+   if(form.id==='shop-fiscal-settings-form'){
+   if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal')return;
+   if(disconnected())return showMessage('Ligue-se à Internet para guardar a configuração fiscal.',true);
+   let payload;try{payload=parseFiscalSettingsForm(form);}catch(error){return showMessage(error.message,true);}
+   busy=true;showMessage('A guardar a configuração fiscal…');
+   try{await client.saveFiscalSettings(grant.id,payload);fiscal=await client.fiscalSnapshot(grant.id);render();showMessage('Configuração fiscal guardada. As novas vendas utilizarão estas regras.');}
+   catch(error){showMessage('Não foi possível guardar a configuração fiscal: '+String(error.message||error),true);}
+   finally{finishBusy();}
+   return;
+  }
+  if(form.id==='shop-reports-form'){
    const fields=new FormData(form);
    const from=String(fields.get('from')||''),to=String(fields.get('to')||'');
    const scope=String(fields.get('scope')||'branch');
