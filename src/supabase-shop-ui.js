@@ -22,6 +22,7 @@ import {renderReturnView} from './supabase-returns-ui.js';
 import {renderInventoryView,inventoryNotificationSummary} from './supabase-inventory-ui.js';
 import {icon} from './icons.js';
 import {renderFiscalSettings} from './supabase-fiscal-ui.js';
+import {calculateFiscalSale} from './fiscal.js';
 import {renderReportsView} from './supabase-reports-ui.js';
 import {renderDocumentBrandingSettings} from './supabase-document-branding.js';
 import {renderTransfersView,canReceiveTransfer,transferNoticeText} from './supabase-transfers-ui.js';
@@ -57,9 +58,10 @@ const cartRow=(item,products,valueModeProducts=[])=>{
   '<input type="number" data-cart-qty="'+esc(p.id)+'" value="'+esc(item.quantity)+'" min="'+(allowsFractionalSale(p)?'0.001':'1')+'" step="'+(allowsFractionalSale(p)?'0.001':'1')+'" aria-label="Quantidade de '+esc(p.name)+'"><button type="button" data-qty="1" data-id="'+esc(p.id)+'" aria-label="Aumentar quantidade">+</button>')+
   '<button type="button" class="shop-clear-row" data-remove="'+esc(p.id)+'" aria-label="Remover produto">×</button></div></div>';
 };
-export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType}){
+export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType,fiscal=null}){
  let subtotal=0,total=0,err='';
  try{({subtotal,total}=cartTotal(cart,products,toCents(discount)))}catch(e){err=e.message;}
+ const fiscalTotals=(()=>{try{if(!fiscal?.settings)return null;return calculateFiscalSale({settings:fiscal.settings,categoryRules:fiscal.rules||[],discountCents:toCents(discount),lines:cart.map(row=>({product:products.find(p=>p.id===row.productId),grossCents:Math.round(products.find(p=>p.id===row.productId).priceCents*row.quantity)}))});}catch{return null;}})();
  const creditCustomer=credit?.customers.find(c=>c.id===selectedCustomerId&&c.active);
  const outstanding=creditCustomer?credit.debts.filter(d=>d.customerId===creditCustomer.id&&d.balance>0)
   .reduce((sum,d)=>sum+d.balance,0):0;
@@ -81,6 +83,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
  return '<div id="shop-checkout-panel">'+
   section('A sua venda','<div class="shop-cart-list">'+(cart.length?cart.map(x=>cartRow(x,products,valueModeProducts)).join(''):'<p class="shop-help">Seleccione um produto à esquerda.</p>')+'</div>'+
   '<div class="shop-totals"><span>Subtotal</span><strong>'+MONEY(subtotal)+'</strong></div>'+
+  (fiscalTotals?'<div class="shop-totals"><span>Valor sem IVA</span><strong>'+MONEY(fiscalTotals.netCents)+'</strong></div><div class="shop-totals"><span>IVA</span><strong>'+MONEY(fiscalTotals.vatCents)+'</strong></div>':'')+
   field('discount',role==='cashier'?'Desconto (requer gerente)':'Desconto (MT)',discount,'type="number" min="0" step="0.01" inputmode="decimal"'+(role==='cashier'?' disabled':''))+
   '<div class="shop-totals shop-total"><span>Total</span><strong>'+MONEY(total)+'</strong></div>'+
   (err?'<p class="shop-error">Confira os artigos, as quantidades e o desconto no carrinho.</p>':'')+
