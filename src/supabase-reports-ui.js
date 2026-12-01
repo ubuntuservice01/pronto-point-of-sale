@@ -112,6 +112,9 @@ export function reportsCSV(report){
   ['Resumo','Vendas brutas',t.salesCount,(t.gross/100).toFixed(2)],
   ['Resumo','Devoluções','',(t.returns/100).toFixed(2)],
   ['Resumo','Vendas líquidas','',(t.net/100).toFixed(2)],
+  ['Fiscal','Vendas sem IVA','',(t.salesNetOfVat/100).toFixed(2)],
+  ['Fiscal','IVA liquidado menos devoluções','',(t.outputVat/100).toFixed(2)],
+  ['Fiscal','IVA dedutível','',(t.deductibleVat/100).toFixed(2)],
   ['Resumo','Recebimentos','',(t.received/100).toFixed(2)],
   ['Resumo','Despesas','',(t.expenses/100).toFixed(2)],
   ['Resumo','Lucro líquido estimado','',t.netProfit===null?'Indisponível':(t.netProfit/100).toFixed(2)]];
