@@ -14,6 +14,7 @@ export function normalizeReports(raw){
  return {
   totals:{salesCount:n(t.sales_count),gross:n(t.gross_sales_cents),returns:n(t.returns_cents),
    net:n(t.net_sales_cents),received:n(t.received_cents),expenses:n(t.expenses_cents),
+   salesNetOfVat:n(t.sales_net_of_vat_cents),outputVat:n(t.output_vat_cents),deductibleVat:n(t.deductible_vat_cents),
    cost:n(t.cogs_estimated_cents),unknownCosts:n(t.cogs_missing_lines),
    grossProfit:t.gross_profit_estimated_cents===null?null:n(t.gross_profit_estimated_cents),
    netProfit:t.net_profit_estimated_cents===null?null:n(t.net_profit_estimated_cents),
@@ -48,8 +49,12 @@ export function renderReportsView({report,from,to,scope='branch',allAllowed=fals
  const t=report.totals;
  const metrics=[
   ['Vendas registadas',amount(t.gross)],['Devoluções',amount(t.returns)],
-  ['Vendas líquidas',amount(t.net)],['Recebimentos líquidos',amount(t.received)],
-  ['Despesas',amount(t.expenses)],['Custo estimado das mercadorias',amount(t.cost)],
+  ['Vendas líquidas',amount(t.net)],['Vendas sem IVA',amount(t.salesNetOfVat)],
+   ['IVA liquidado (menos devoluções)',amount(t.outputVat)],['IVA dedutível',amount(t.deductibleVat)],
+   ['Recebimentos líquidos',amount(t.received)],
+  ['Despesas',amount(t.expenses)],['Vendas sem IVA',amount(t.salesNetOfVat)],
+  ['IVA liquidado (menos devoluções)',amount(t.outputVat)],['IVA dedutível',amount(t.deductibleVat)],
+  ['Custo estimado das mercadorias',amount(t.cost)],
   ['Dívidas ainda por receber',amount(t.debts)],['Vendas realizadas',t.salesCount],
   ['Caixas abertos',t.openCash],['Lucro bruto estimado',t.grossProfit===null?'Indisponível':amount(t.grossProfit)],
   ['Lucro líquido estimado',t.netProfit===null?'Indisponível':amount(t.netProfit)]
