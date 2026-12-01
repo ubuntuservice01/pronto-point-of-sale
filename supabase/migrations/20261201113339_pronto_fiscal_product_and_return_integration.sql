@@ -1,0 +1,2 @@
+-- pronto_fiscal_product_and_return_integration was consolidated into 20261201112224_pronto_fiscal_foundation.sql.
+-- This placeholder preserves the migration version already recorded remotely.
