@@ -62,7 +62,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   method='cash',discount='0',query='',notice='',busy=false,pending=null,pendingCSV=null,
   credit=null,selectedCustomerId='',customerQuery='',debtFilter='open',creditDue='',pendingPayment=null,
   finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],resumedHoldId=null,holdIdToSave=null,returns=null,selectedReturnSaleId='',pendingReturn=null,pendingCashMove=null,inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',report=null,pharmacy=null,pharmacyTrace=null,traceFrom=maputoDate(new Date(Date.now()-29*86400000)),traceTo=maputoDate(),reportFrom=maputoDate(new Date(Date.now()-29*86400000)),reportTo=maputoDate(),reportScope='branch',branchManagement=null,
-  transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',fiscal=null,enabledModules,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null;
+  transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',fiscal=null,enabledModules,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null,prontoAIHistory=[],prontoAIBusy=false,prontoAIError='',prontoAIScopeKey='';
  let pendingUncertain=false;
  let navigationPreferences,navigationRole='cashier',receiptPreferences;
  let catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='';
@@ -304,7 +304,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
-   restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,
+   restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,aiHistory:prontoAIHistory,aiBusy:prontoAIBusy,aiError:prontoAIError,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   hydrateProductPhotos();
   syncCustomer();
@@ -346,7 +346,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    operationsSequence++;operations=initialOperations();
    counterSummary=null;
    counterSummaryFilters={from:maputoDate(),to:maputoDate(),branchId:null};
-   notificationsOpen=false;
+   notificationsOpen=false;prontoAIHistory=[];prontoAIBusy=false;prontoAIError='';prontoAIScopeKey='';
    trialStatus=null;trialStatusBusinessId=grant.id;
    try{trialStatus=grant.role==='owner'?await client.myTrialStatus(grant.id):null;}catch{trialStatus=null;}
    branches=await client.merchantBranches(grant.id);
@@ -1021,6 +1021,56 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   notificationsOpen=false;root.querySelector('.shop-notification-popover')?.remove();
   const trigger=root.querySelector('[data-shop-notifications]');
   trigger?.setAttribute('aria-expanded','false');trigger?.focus({preventScroll:true});
+ },{signal});
+ root.addEventListener('click',event=>{
+  const suggestion=event.target.closest('[data-pronto-ai-suggestion]');
+  if(!suggestion||view!=='assistant')return;
+  const input=root.querySelector('#pronto-ai-question');
+  if(input){input.value=suggestion.dataset.prontoAiSuggestion||'';input.focus();}
+ },{signal});
+ root.addEventListener('submit',async event=>{
+  const form=event.target.closest('#pronto-ai-form');
+  if(!form)return;
+  event.preventDefault();
+  if(view!=='assistant'||prontoAIBusy||!authorizedView('assistant')||accessBlocked)return;
+  const question=String(new FormData(form).get('question')||'').trim();
+  if(question.length<2)return;
+  const userId=account.userId,businessId=grant.id,selectedBranch=branchId;
+  const scopeKey=businessId+':'+selectedBranch;
+  if(prontoAIScopeKey!==scopeKey){prontoAIHistory=[];prontoAIScopeKey=scopeKey;}
+  const previous=prontoAIHistory.slice(-6);
+  prontoAIHistory.push({role:'user',content:question});
+  prontoAIBusy=true;prontoAIError='';render();
+  try{
+   if(disconnected())throw Error('ai_offline');
+   const to=maputoDate(),from=maputoDate(new Date(Date.now()-29*86400000));
+   const result=await client.prontoAI({business_id:businessId,branch_id:selectedBranch,from,to,question,history:previous});
+   if(signal.aborted||account.userId!==userId||grant.id!==businessId||branchId!==selectedBranch)return;
+   if(typeof result?.answer!=='string'||!result.answer.trim())throw Error('ai_empty');
+   prontoAIHistory.push({role:'assistant',content:result.answer.trim()});
+   prontoAIHistory=prontoAIHistory.slice(-12);
+  }catch(error){
+   if(!signal.aborted&&account.userId===userId&&grant.id===businessId&&branchId===selectedBranch){
+    const code=error?.detail||error?.message||'';
+    prontoAIError=({
+     ai_not_configured:'O assistente ainda não está configurado. É necessário adicionar a chave da IA nas configurações seguras do servidor.',
+     ai_offline:'Ligue-se à Internet para utilizar o Pronto AI.',
+     reports_unavailable:'Não foi possível consultar os relatórios autorizados. Tente novamente.',
+     role_not_allowed:'Este perfil não tem permissão para consultar o Pronto AI.',
+     branch_access_denied:'Não tem acesso à filial seleccionada.',
+     ai_rate_limited:'Aguarde um minuto antes de fazer outra pergunta.',
+     ai_provider_unavailable:'O serviço de IA está temporariamente indisponível.',
+     ai_provider_error:'O serviço de IA não conseguiu responder. Tente novamente.',
+     ai_empty:'A IA não devolveu uma resposta. Tente reformular a pergunta.',
+     business_access_denied:'Não foi possível confirmar o acesso a este negócio.'
+    })[code]||'Não foi possível obter uma resposta. Verifique a ligação e tente novamente.';
+    prontoAIHistory.pop();
+   }
+  }finally{
+   if(!signal.aborted&&account.userId===userId&&grant.id===businessId&&branchId===selectedBranch){
+    prontoAIBusy=false;if(view==='assistant'){render();root.querySelector('#pronto-ai-question')?.focus({preventScroll:true});}
+   }
+  }
  },{signal});
  const openShopView=(target,section=null)=>{
   if(!authorizedView(target))return;
