@@ -13,7 +13,7 @@ export function resolveFiscalRule({product={}, categoryRules=[], settings}) {
   validateFiscalSettings(settings);
   const category = categoryRules.find(rule => rule.category === product.category);
   const treatment = product.fiscalTreatment || category?.treatment || 'standard';
-  const rateBps = product.fiscalRateBps ?? category?.rateBps ?? settings.defaultRateBps;
+  const rateBps = product.fiscalRateBps ?? (product.fiscalTreatment ? settings.defaultRateBps : category?.rateBps ?? settings.defaultRateBps);
   const reason = product.fiscalExemptionReason || category?.exemptionReason || null;
   if (!FISCAL_TREATMENTS.includes(treatment) || !Number.isInteger(rateBps) || rateBps < 0 || rateBps > 3000) throw Error('fiscal_rule_invalid');
   if (['exempt','out_of_scope'].includes(treatment) && (!reason || reason.trim().length < 3)) throw Error('fiscal_exemption_reason_required');
