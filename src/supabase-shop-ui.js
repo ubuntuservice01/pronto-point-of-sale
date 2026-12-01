@@ -61,7 +61,7 @@ const cartRow=(item,products,valueModeProducts=[])=>{
 export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType,fiscal=null}){
  let subtotal=0,total=0,err='';
  try{({subtotal,total}=cartTotal(cart,products,toCents(discount)))}catch(e){err=e.message;}
- const fiscalTotals=(()=>{try{if(!fiscal?.settings)return null;return calculateFiscalSale({settings:fiscal.settings,categoryRules:fiscal.rules||[],discountCents:toCents(discount),lines:cart.map(row=>({product:products.find(p=>p.id===row.productId),grossCents:Math.round(products.find(p=>p.id===row.productId).priceCents*row.quantity)}))});}catch{return null;}})();
+ const fiscalTotals=(()=>{try{if(!fiscal?.settings)return null;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(fiscal.settings.effectiveFrom&&today<fiscal.settings.effectiveFrom)return null;return calculateFiscalSale({settings:fiscal.settings,categoryRules:fiscal.rules||[],discountCents:toCents(discount),lines:cart.map(row=>({product:products.find(p=>p.id===row.productId),grossCents:Math.round(products.find(p=>p.id===row.productId).priceCents*row.quantity)}))});}catch{return null;}})();
  const creditCustomer=credit?.customers.find(c=>c.id===selectedCustomerId&&c.active);
  const outstanding=creditCustomer?credit.debts.filter(d=>d.customerId===creditCustomer.id&&d.balance>0)
   .reduce((sum,d)=>sum+d.balance,0):0;
