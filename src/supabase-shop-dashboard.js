@@ -2681,7 +2681,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
        unit_cost_cents:toCents(cost),lot_number:str('lot_'+i),expires_on:str('expiry_'+i)});
      }
      if(!items.length)throw Error('purchase_items_missing');
-     payload={supplier_id:str('supplier_id'),items,invoice_ref:str('invoice_ref'),
+     payload={supplier_id:str('supplier_id'),items,invoice_ref:str('invoice_ref'),document_number:str('invoice_ref'),
+      supplier_nuit:str('supplier_nuit'),net_amount_cents:str('net_amount')?toCents(str('net_amount')):null,
+      vat_amount_cents:str('vat_amount')?toCents(str('vat_amount')):null,
+      deductible_vat_cents:str('deductible_vat')?toCents(str('deductible_vat')):null,
       due_on:str('due_on'),idempotency_key:crypto.randomUUID()};
     }else if(action==='purchase_payment'){
      const p=finance?.purchases.find(x=>x.id===str('purchase_id'));
@@ -2696,6 +2699,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(amount<=0||!f.has('confirmed')||(method!=='cash'&&!reference))throw Error('expense_invalid');
      if(method==='cash'&&!session())throw Error('cash_not_open');
      payload={label:str('label'),category:str('category'),amount_cents:amount,
+      supplier_nuit:str('supplier_nuit'),document_number:str('document_number'),
+      net_amount_cents:str('net_amount')?toCents(str('net_amount')):null,
+      vat_amount_cents:str('vat_amount')?toCents(str('vat_amount')):null,
+      deductible_vat_cents:str('deductible_vat')?toCents(str('deductible_vat')):null,
       method,reference,session_id:method==='cash'?session().id:null,
       manual_confirmed:true,idempotency_key:crypto.randomUUID()};
     }else{
