@@ -43,3 +43,15 @@ test('an article treatment overrides its category treatment and category rate',(
   assert.equal(rule.treatment,'standard');
   assert.equal(rule.rateBps,1600);
 });
+
+test('discount tax allocation is deterministic regardless of cart order',()=>{
+  const lines=[
+    {product:{id:'0002',category:'Isento',fiscalTreatment:'exempt',fiscalRateBps:0,fiscalExemptionReason:'Regra legal'},grossCents:5000},
+    {product:{id:'0001',category:'Geral'},grossCents:11600}
+  ];
+  const first=calculateFiscalSale({settings,discountCents:101,lines});
+  const second=calculateFiscalSale({settings,discountCents:101,lines:[...lines].reverse()});
+  assert.equal(first.netCents,second.netCents);
+  assert.equal(first.vatCents,second.vatCents);
+  assert.equal(first.totalCents,second.totalCents);
+});
