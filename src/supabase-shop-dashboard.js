@@ -1804,13 +1804,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const next=account.grants.find(x=>x.id===el.value);
    if(!next||busy)return;
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de empresa.',true);
-   resetCustomer();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
+   resetCustomer();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';void safeLoad(true);return;
   }
   if(el.id==='shop-branch-select'){
    if(busy){el.value=branchId;return;}
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
    if(!branches.some(b=>b.id===el.value))return;
-   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}
