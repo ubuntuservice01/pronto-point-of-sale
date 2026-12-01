@@ -1,0 +1,26 @@
+.pronto-ai-page{display:grid;gap:16px;max-width:980px;margin:0 auto;padding:4px 0 28px;color:var(--shop-text,#183a31)}
+.pronto-ai-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:24px;border:1px solid #d8e8e0;border-radius:18px;background:linear-gradient(135deg,#f4fbf7,#fff)}
+.pronto-ai-eyebrow{font-size:10px;font-weight:850;letter-spacing:.13em;color:#087f69}
+.pronto-ai-heading h2{font-size:clamp(25px,4vw,34px);margin:7px 0;color:#153f33}
+.pronto-ai-heading p{max-width:620px;margin:0;color:#60756d;line-height:1.55;font-size:14px}
+.pronto-ai-status{flex:none;padding:8px 11px;border-radius:999px;background:#e4f4eb;color:#17684c;font-size:11px;font-weight:750}
+.pronto-ai-scope{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border:1px solid #e0e9e4;border-radius:12px;background:#fff}
+.pronto-ai-scope span,.pronto-ai-scope small{font-size:12px;color:#6b7e76}.pronto-ai-scope strong{font-size:13px;color:#214c3d}.pronto-ai-scope small{margin-left:auto}
+.pronto-ai-conversation{display:grid;gap:12px;min-height:250px;max-height:55vh;overflow:auto;padding:18px;border:1px solid #dce9e2;border-radius:16px;background:#f8fbf9}
+.pronto-ai-welcome{text-align:center;max-width:620px;margin:auto;padding:18px 4px}
+.pronto-ai-spark{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 10px;border-radius:14px;background:#e2f4eb;color:#087f69;font-size:23px}
+.pronto-ai-welcome h3{margin:8px 0;font-size:19px;color:#23483b}.pronto-ai-welcome p{margin:0 auto 18px;max-width:490px;color:#6b7d75;font-size:13px;line-height:1.55}
+.pronto-ai-suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.pronto-ai-suggestions button{border:1px solid #cfe4d8;background:#fff;color:#17684c;border-radius:999px;padding:9px 12px;font-size:12px;font-weight:650;cursor:pointer}
+.pronto-ai-message{max-width:min(88%,720px);padding:12px 15px;border:1px solid #dce9e2;border-radius:14px;background:#fff;justify-self:start;box-shadow:0 2px 8px #183a3108}
+.pronto-ai-message.user{justify-self:end;background:#e9f5ee;border-color:#cce3d4}
+.pronto-ai-message span{display:block;margin-bottom:5px;font-size:10px;font-weight:800;letter-spacing:.04em;color:#087f69}
+.pronto-ai-message p{margin:0;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.pronto-ai-thinking{color:#6c7e75}.pronto-ai-error{margin:0;padding:11px 13px;border-radius:10px;background:#fff3e8;color:#96521e;font-size:12px}
+.pronto-ai-form{display:flex;align-items:stretch;gap:9px;padding:10px;border:1px solid #d5e5dc;border-radius:15px;background:#fff;box-shadow:0 5px 20px #183a3108}
+.pronto-ai-form textarea{flex:1;min-width:0;resize:vertical;min-height:50px;max-height:140px;margin:0;padding:12px;border:0;outline:0;background:transparent;font:inherit;font-size:14px}
+.pronto-ai-form button{align-self:flex-end;min-height:44px;padding:0 17px;border:0;border-radius:11px;background:#087f69;color:#fff;font-size:13px;font-weight:800;cursor:pointer}
+.pronto-ai-form button:disabled{opacity:.55;cursor:wait}
+.pronto-ai-disclaimer{margin:0;color:#74847d;font-size:11px;line-height:1.5}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:600px){.pronto-ai-heading{display:grid;padding:18px}.pronto-ai-status{justify-self:start}.pronto-ai-scope small{width:100%;margin-left:0}.pronto-ai-conversation{padding:12px;max-height:52vh}.pronto-ai-message{max-width:96%}.pronto-ai-form{display:grid}.pronto-ai-form button{justify-self:end}.pronto-ai-suggestions{display:grid}.pronto-ai-suggestions button{width:100%;text-align:left}}
