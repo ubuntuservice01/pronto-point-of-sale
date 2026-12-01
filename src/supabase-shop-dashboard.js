@@ -403,6 +403,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   branchManagement=nextBranches;staffManagement=nextStaff;staffCash=nextStaffCash;
   audit=nextAudit;transfers=nextTransfers;credit=nextCredit;finance=nextFinance;
   heldSales=nextHolds;returns=nextReturns;inventory=nextInventory;pharmacy=nextPharmacy;pharmacyTrace=nextPharmacyTrace;fiscal=nextFiscal;
+  if(inventory?.products&&data?.products)inventory.products=inventory.products.map(p=>({...p,...(data.products.find(x=>x.id===p.id)||{})}));
   if(credit&&selectedCustomerId&&!credit.customers.some(c=>c.id===selectedCustomerId&&c.active))selectedCustomerId='';
   render();
   for(const target of Object.keys(noticeViews)){
@@ -778,7 +779,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const updatePanel=()=>{
   const panel=root.querySelector('#shop-checkout-panel');
-  if(panel&&data)panel.outerHTML=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false});
+  if(panel&&data)panel.outerHTML=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal});
   // The mobile payment shortcuts are outside the checkout panel; keep both
   // groups in sync without replacing the search field or the product list.
   root.querySelectorAll('.shop-methods-mobile-quick [data-shop-method]').forEach(button=>{
@@ -2523,7 +2524,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(values.has('allow_fractional')&&!allowsFractionalSale({unit:get('unit'),allowFractional:true}))throw Error('A unidade não permite venda fraccionada');
      payload={product_id:p.id,expected_revision:revision,name:get('name'),category:get('category'),
       unit:get('unit'),price_cents:toCents(get('price')),min_stock:Number(get('min_stock')),
-      active:values.has('active')};
+      active:values.has('active'),
+      fiscal_treatment:get('fiscal_treatment')||null,
+      fiscal_rate_bps:get('fiscal_rate')===''?null:Math.round(Number(get('fiscal_rate').replace(',','.'))*100),
+      fiscal_exemption_reason:get('fiscal_exemption_reason')||null};
     }else if(action==='inventory_count'){
      if(grant.businessType==='pharmacy')throw Error('Na farmácia utilize recepção por lote e baixa justificada.');
      const counted=Number(get('counted_qty'));
