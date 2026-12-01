@@ -252,7 +252,12 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   const workspaces={kitchen:mountKitchenDashboard,comanda:mountComandaDashboard};
   const mountFor=grant=>workspaces[grant.role]||mountSupabaseMerchantPilot;
   const mounts=new Set(account.grants.map(mountFor));
-  if(mounts.size===1)return mountFor(account.grants[0])({root,client,account,onLogout});
+  const newHost=parent=>{
+   const host=document.createElement('div');
+   parent.replaceChildren(host);
+   return host;
+  };
+  if(mounts.size===1)return mountFor(account.grants[0])({root:newHost(root),client,account,onLogout});
   // One identity can have a kitchen role in one company and a different
   // role in another. Mount only the workspace for the selected membership.
   root.innerHTML='<div class="shop-box"><label>Empresa<select data-commercial-company>'+
@@ -261,20 +266,23 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    '<div data-commercial-workspace></div>';
   const select=root.querySelector('[data-commercial-company]');
   const workspace=root.querySelector('[data-commercial-workspace]');
-  let cleanup;
+  let cleanup,disposed=false;
+  const release=()=>{disposed=true;cleanup?.();cleanup=undefined;};
   const switchWorkspace=async()=>{
    const grant=account.grants.find(candidate=>candidate.id===select.value);
    if(!grant)return;
    cleanup?.();
    select.disabled=true;
    const leave=()=>{cleanup?.();onLogout();};
-   const parameters={root:workspace,client,account:{...account,grants:[grant]},onLogout:leave};
+   const parameters={root:newHost(workspace),client,account:{...account,grants:[grant]},onLogout:leave};
    try{
-    cleanup=await mountFor(grant)(parameters);
+    const dispose=await mountFor(grant)(parameters);
+    if(disposed)dispose?.();else cleanup=dispose;
    }finally{select.disabled=false;}
   };
   select.onchange=()=>void switchWorkspace();
   await switchWorkspace();
+  return release;
  };
  const ready=async(account,restored=false)=>{
   const admin=account.ubuntuAdmin===true;
