@@ -15,7 +15,7 @@ const mzDate=date=>{
 const expenseMethods={cash:'Dinheiro',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência',bank:'Banco'};
 const expenseRow=e=>'<div class="expense-history-row"><div><strong>'+esc(e.label)+'</strong><small>'+
  esc(e.category)+' · '+esc(expenseMethods[e.method]||e.method||'Não indicado')+
- (mzDate(e.date)?' · '+esc(mzDate(e.date)):'')+'</small></div><strong>'+fmt(e.amount)+'</strong></div>';
+ (mzDate(e.date)?' · '+esc(mzDate(e.date)):'')+' · IVA: '+fmt(e.vat)+' · Dedutível: '+fmt(e.deductibleVat)+'</small></div><strong>'+fmt(e.amount)+'</strong></div>';
 export const FINANCE_TABS=['suppliers','purchases','expenses'];
 export function normalizeFinanceSnapshot(raw){
  if(!raw||!['suppliers','purchases','expenses','schedules'].every(key=>Array.isArray(raw[key])))throw Error('finance_snapshot_invalid');
