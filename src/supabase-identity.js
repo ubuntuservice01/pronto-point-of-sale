@@ -116,7 +116,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(!response.ok) {
    // Keep the server's short exception code (e.g. 'account_already_registered')
    // as a non-breaking detail; callers that do not inspect it behave as before.
-   const fail=code=>{const e=Error(code);const m=data?.message;
+   const fail=code=>{const e=Error(code);const m=data?.message??data?.error;
     if(typeof m==='string'&&/^[a-z_]{3,60}$/.test(m))e.detail=m;return e;};
    if(response.status===401){if(authenticated)clearSession();throw fail('supabase_unauthorized');}
    // A forbidden business action does not mean the person's login has expired.
