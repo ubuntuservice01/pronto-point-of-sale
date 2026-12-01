@@ -36,3 +36,10 @@ test('non VAT-registered business does not calculate output VAT',()=>{
   assert.equal(result.vatCents,0);
   assert.equal(result.totalCents,11600);
 });
+
+test('an article treatment overrides its category treatment and category rate',()=>{
+  const rule=resolveFiscalRule({product:{category:'Livros',fiscalTreatment:'standard'},
+    categoryRules:[{category:'Livros',treatment:'reduced',rateBps:500}],settings});
+  assert.equal(rule.treatment,'standard');
+  assert.equal(rule.rateBps,1600);
+});
