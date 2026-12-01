@@ -43,7 +43,7 @@ export function renderReturnView({returns,selectedSaleId='',session=null,busines
    '<p class="shop-help">Seleccione uma venda para devolver artigos.</p>')+
   '</section><section class="shop-box"><h3>Histórico de devoluções</h3>'+
   (returns.returns.length?returns.returns.map(r=>'<div class="credit-line">'+
-   esc(String(r.date||'').slice(0,10))+' · '+money(r.amount)+' · '+esc(r.method)+' · '+esc(r.reason)+'</div>').join(''):
+   esc(String(r.date||'').slice(0,10))+' · '+money(r.amount)+' · '+esc(r.method)+' · '+esc(r.reason)+' · IVA: '+money(r.vatAmount)+'</div>').join(''):
    '<p class="shop-help">Nenhuma devolução nesta filial.</p>')+
   '<p class="shop-help">Artigos danificados não regressam ao stock. Artigos revendáveis entram num novo lote com identificação da devolução.</p></section></div>';
 }
