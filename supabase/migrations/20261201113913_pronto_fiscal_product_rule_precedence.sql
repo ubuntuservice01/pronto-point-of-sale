@@ -1,0 +1,2 @@
+-- pronto_fiscal_product_rule_precedence was consolidated into 20261201112224_pronto_fiscal_foundation.sql.
+-- This placeholder preserves the migration version already recorded remotely.
