@@ -62,6 +62,10 @@ export function renderFinanceView({view,finance,products=[],supplierId='',lines=
    '<form data-shop-form="purchase_receive" class="shop-form">'+
    '<label>Fornecedor<select name="supplier_id" required>'+options(finance.suppliers.filter(x=>x.active))+'</select></label>'+
    f('invoice_ref','Referência da factura','text','maxlength="120"').replace(' required>','>')+
+   f('supplier_nuit','NUIT do fornecedor','text','maxlength="9" pattern="[0-9]{9}"').replace(' required>','>')+
+   f('net_amount','Valor sem IVA (MT)','number','min="0" step="0.01"').replace(' required>','>')+
+   f('vat_amount','IVA da compra (MT)','number','min="0" step="0.01"').replace(' required>','>')+
+   f('deductible_vat','IVA dedutível (MT)','number','min="0" step="0.01"').replace(' required>','>')+
    '<label>Vencimento da conta a pagar (opcional)<input name="due_on" type="date"></label>'+
    '<div class="finance-purchase-lines">'+productRows+'</div>'+
    '<button type="button" data-finance-add-line>+ Adicionar artigo</button>'+
@@ -91,7 +95,12 @@ export function renderFinanceView({view,finance,products=[],supplierId='',lines=
   f('category','Categoria','text','maxlength="80" list="expense-category-suggestions" placeholder="Seleccione ou escreva"')+
   '<datalist id="expense-category-suggestions">'+
   ['Limpeza e higiene','Transporte','Água e energia','Embalagens','Manutenção','Renda','Salários','Internet e comunicações','Alimentação','Outras'].map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'+
-  f('amount','Valor (MT)','number','min="0.01" step="0.01"')+
+  f('amount','Valor total (MT)','number','min="0.01" step="0.01"')+
+  f('supplier_nuit','NUIT do fornecedor (se aplicável)','text','maxlength="9" pattern="[0-9]{9}"').replace(' required>','>')+
+  f('document_number','Número do documento','text','maxlength="120"').replace(' required>','>')+
+  f('net_amount','Valor sem IVA (MT)','number','min="0" step="0.01"').replace(' required>','>')+
+  f('vat_amount','IVA da despesa (MT)','number','min="0" step="0.01"').replace(' required>','>')+
+  f('deductible_vat','IVA dedutível (MT)','number','min="0" step="0.01"').replace(' required>','>')+
   '<label>Meio de pagamento<select name="method">'+payMethods+'</select></label>'+
   f('reference','Referência (se não for em dinheiro)','text','maxlength="128"').replace(' required>','>')+
   '<p class="shop-help">Pagamentos em dinheiro são debitados no caixa aberto do operador; os restantes meios devem ser confirmados manualmente.</p>'+
