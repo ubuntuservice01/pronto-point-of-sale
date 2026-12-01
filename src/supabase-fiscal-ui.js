@@ -15,7 +15,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<label>Enquadramento<select name="tax_regime">'+regimes.map(([v,l])=>'<option value="'+v+'"'+(s.taxRegime===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
   '<label>Data de início das regras<input type="date" name="effective_from" required value="'+esc(s.effectiveFrom)+'"></label>'+
   '<label>Taxa padrão (%)<input name="default_rate" type="number" min="0" max="30" step="0.01" required value="'+(s.defaultRateBps/100).toFixed(2)+'"></label>'+
-  '<label class="shop-check-label"><input type="checkbox" name="prices_include_vat"'+(s.pricesIncludeVat?' checked':'')+'> Os preços do catálogo já incluem IVA</label>'+
+  '<label class="shop-check-label"><input type="checkbox" checked disabled> Os preços do catálogo incluem IVA (modo actual)</label>'+
   '<h4>Regras fiscais por categoria</h4><p class="shop-help">Uma regra por linha: categoria | tratamento | taxa (%) | motivo da isenção (quando aplicável). Exemplo: Livros | reduced | 5 |</p>'+
   '<textarea name="category_rules" rows="5" maxlength="12000" placeholder="Alimentação | standard | 16 |&#10;Livros | reduced | 5 |&#10;Serviços isentos | exempt | 0 | Base legal aplicável">'+
   esc(rules.map(r=>[r.category,r.treatment,(r.rateBps/100).toFixed(2),r.exemptionReason].join(' | ')).join('\n'))+'</textarea>'+
@@ -38,5 +38,5 @@ export function parseFiscalSettingsForm(form){
  if(rules.length>200)throw Error('Máximo de 200 regras por empresa.');
  return {tax_regime:String(f.get('tax_regime')||''),effective_from:String(f.get('effective_from')||''),
   default_rate_bps:Math.round(Number(String(f.get('default_rate')||'').replace(',','.'))*100),
-  prices_include_vat:f.has('prices_include_vat'),category_rules:rules};
+  prices_include_vat:true,category_rules:rules};
 }
