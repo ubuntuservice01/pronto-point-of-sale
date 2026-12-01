@@ -26,6 +26,7 @@ const viewRoles = {
  reports:['owner','manager','cashier','finance'],
  counter_summary:['owner'],
  operations:['owner','manager'],
+ assistant:['owner','manager','finance','stock'],
  branding:['owner'],
  settings:['owner'],
  team:['owner'],
@@ -40,6 +41,7 @@ const viewRoles = {
 };
 const menuItems = [
  ['operations','Painel de operações'],
+ ['assistant','Pronto AI'],
  ['sell','Vender'],
  ['products','Produtos e stock'],
  ['cash','Caixa'],
