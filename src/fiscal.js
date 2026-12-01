@@ -40,6 +40,7 @@ export function calculateFiscalSale({lines, discountCents=0, settings, categoryR
     const rule = resolveFiscalRule({product:line.product||{}, categoryRules, settings});
     return {...line, rule, gross};
   });
+  prepared.sort((a,b)=>String(a.product?.id||a.productId||'').localeCompare(String(b.product?.id||b.productId||'')));
   const subtotal = prepared.reduce((sum,line)=>sum+line.gross,0);
   if (discountCents > subtotal) throw Error('fiscal_discount_invalid');
   let remainingDiscount = discountCents;
