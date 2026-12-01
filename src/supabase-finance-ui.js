@@ -21,8 +21,8 @@ export function normalizeFinanceSnapshot(raw){
  if(!raw||!['suppliers','purchases','expenses','schedules'].every(key=>Array.isArray(raw[key])))throw Error('finance_snapshot_invalid');
  return {
   suppliers:raw.suppliers.map(s=>({id:s.id,name:String(s.name||''),phone:String(s.phone||''),address:String(s.address||''),active:s.active===true})),
-  purchases:raw.purchases.map(p=>({id:p.id,supplier:String(p.supplier||''),total:Number(p.total_cents)||0,balance:Number(p.balance_cents)||0,items:Array.isArray(p.items)?p.items:[],date:p.created_at})),
-  expenses:raw.expenses.map(e=>({id:e.id,label:String(e.label||''),category:String(e.category||''),amount:Number(e.amount_cents)||0,method:e.method,date:e.created_at})),
+  purchases:raw.purchases.map(p=>({id:p.id,supplier:String(p.supplier||''),total:Number(p.total_cents)||0,balance:Number(p.balance_cents)||0,net:Number(p.net_amount_cents)||0,vat:Number(p.vat_amount_cents)||0,deductibleVat:Number(p.deductible_vat_cents)||0,supplierNuit:p.supplier_nuit||'',documentNumber:p.document_number||'',items:Array.isArray(p.items)?p.items:[],date:p.created_at})),
+  expenses:raw.expenses.map(e=>({id:e.id,label:String(e.label||''),category:String(e.category||''),amount:Number(e.amount_cents)||0,net:Number(e.net_amount_cents)||0,vat:Number(e.vat_amount_cents)||0,deductibleVat:Number(e.deductible_vat_cents)||0,supplierNuit:e.supplier_nuit||'',documentNumber:e.document_number||'',method:e.method,date:e.created_at})),
   schedules:raw.schedules.map(s=>({id:s.id,label:String(s.label||''),amount:Number(s.amount_cents)||0,nextDue:s.next_due_on,category:s.category,repeatMonths:s.repeat_months,active:s.active===true})),
   generatedAt:raw.generated_at
  };
@@ -81,7 +81,7 @@ export function renderFinanceView({view,finance,products=[],supplierId='',lines=
    '<label><input type="checkbox" name="confirmed" required> Confirmo que efectuei o pagamento</label>'+
    '<button type="submit" class="shop-submit">Registar pagamento</button></form>'+
    '<h4>Últimas compras</h4>'+purchases.map(p=>
-    '<div class="credit-line">'+esc(p.supplier)+' · '+fmt(p.total)+' · Por pagar: '+fmt(p.balance)+'</div>').join(''))+'</div>';
+    '<div class="credit-line">'+esc(p.supplier)+' · '+fmt(p.total)+' · IVA: '+fmt(p.vat)+' · Dedutível: '+fmt(p.deductibleVat)+' · Por pagar: '+fmt(p.balance)+'</div>').join(''))+'</div>';
  }
  const expenses=finance.expenses.slice(0,300);
  const todayExpenses=expenses.filter(e=>mzDate(e.date)===today);
