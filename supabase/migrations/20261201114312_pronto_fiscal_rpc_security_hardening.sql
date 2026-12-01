@@ -1,0 +1,2 @@
+-- pronto_fiscal_rpc_security_hardening was consolidated into 20261201112224_pronto_fiscal_foundation.sql.
+-- This placeholder preserves the migration version already recorded remotely.
