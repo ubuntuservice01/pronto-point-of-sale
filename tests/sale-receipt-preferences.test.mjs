@@ -27,7 +27,7 @@ test('configured footer and optional logo preserve the operational receipt and s
  assert.doesNotMatch(html,/rec(eipt|ibo)-brand-logo|Mensagem dos documentos/);
  assert.match(html,/Troco/);
  assert.match(html,/Total/);
- assert.match(html,/Comprovativo operacional/);
+ assert.match(html,/Sempre<\/span><\/footer>/);
  const defaults=receiptMarkup(receipt,{branding,logoUrl:'/logo.png'});
  assert.match(defaults,/pronto-receipt-brand-logo/);
  assert.match(defaults,/Mensagem dos documentos/);

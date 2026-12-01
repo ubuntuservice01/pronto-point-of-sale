@@ -80,7 +80,7 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
    '<div><span>Troco</span><strong>'+MONEY(r.change)+'</strong></div>':'')+
   (r.credit?'<p>'+(r.historical?'Venda a crédito.':'Venda a crédito — pagamento pendente.')+'</p>':'')+
   (r.refunded?'<p>Venda devolvida.</p>':'')+
-  '</div><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span>'+'<p>Comprovativo operacional; não substitui documento fiscal. Gerado pelo Pronto POS.</p></footer>'+(scaled?'</div>':'')+'</div>';
+  '</div><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span></footer>'+(scaled?'</div>':'')+'</div>';
 }
 export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale',desktop=Boolean(windowsReceiptPrinter())}={}){
  if(!receipt?.id)throw Error('sale_not_confirmed');

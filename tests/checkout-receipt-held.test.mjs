@@ -57,7 +57,7 @@ test('Confirmed sales produce an escaped printable receipt with correct cash and
  assert.ok(!html.includes(receipt.id));
  assert.match(html,/3000,00 MT/);
  assert.match(html,/2,00 MT/);
- assert.match(html,/não substitui documento fiscal/);
+ assert.doesNotMatch(html,/não substitui documento fiscal/);
  assert.throws(()=>confirmedSaleReceipt({request:req,result:{},products:[item]}),/sale_not_confirmed/);
  const escaped=receiptMarkup({...receipt,shop:'<script>danger</script>'});
  assert.doesNotMatch(escaped,/<script>/);

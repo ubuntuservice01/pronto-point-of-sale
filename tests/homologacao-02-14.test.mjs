@@ -121,7 +121,7 @@ test('H12 — printing: cash change and escaped non-fiscal receipt',()=>{
  const html=receiptMarkup(receipt);
  assert.match(html,/150,00 MT/);
  assert.doesNotMatch(html,/<falsa>/);
- assert.match(html,/não substitui documento fiscal/);
+ assert.doesNotMatch(html,/não substitui documento fiscal/);
  assert.match(file('src/ui/pronto-sale-success.css'),/@media print/);
 });
 test('H13 — relatórios: missing product costs never become fabricated net profit',()=>{
