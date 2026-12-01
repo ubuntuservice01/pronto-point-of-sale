@@ -114,8 +114,17 @@ export async function mountProntoPinGate({
    doc.body.appendChild(support);
   }
  };
+ let releaseWorkspace;
+ const openWorkspace=async()=>{
+  const release=await open();
+  if(typeof release==='function'){
+   if(destroyed)release();else releaseWorkspace=release;
+  }
+  return !destroyed;
+ };
  const cleanup=()=>{
   destroyed=true;controller.abort();
+  releaseWorkspace?.();releaseWorkspace=undefined;
   setSupportChatIdentity(doc);
   clearCustomerDisplay(win);
   if(timer!==null)win.clearTimeout(timer);
@@ -233,7 +242,7 @@ export async function mountProntoPinGate({
      const check=await client.sessionPin('verify',pin);
      if(check?.ok!==true){alert.textContent=pinError(check);return;}
     }
-    if(!opened){await open();opened=true;}
+    if(!opened){if(!await openWorkspace())return;opened=true;}
     close();
    }catch(error){
     if(error.message==='pin_recovery_password_incorrect'){
@@ -324,7 +333,7 @@ export async function mountProntoPinGate({
    if(resumable){
     try{
      client.unlockReloadedScreen();
-     await open();opened=true;close();
+     if(await openWorkspace()){opened=true;close();}
     }catch(error){forget();show('unlock');}
    }else{forget();show('unlock');}
   }else{forget();show('create');}

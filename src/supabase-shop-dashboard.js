@@ -296,7 +296,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   syncCustomer(root.querySelector('.restaurant-checkout[open] [data-shop-form="restaurant_tab_pay"]'));
  },{capture:true,signal});
  const render=()=>{
-  if(!data||accessBlocked)return;
+  if(!data||accessBlocked||signal.aborted||changingScope)return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
   root.innerHTML=renderShopScreen({trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
@@ -329,7 +329,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   try{return await client[method]?.(grant.id);}
   catch{return undefined;}
  };
+ let changingScope=false,inventoryGeneration=0;
+ const beginScopeChange=()=>{
+  changingScope=true;inventoryGeneration++;
+  inventory=null;notificationsOpen=false;resetBranchNotices();
+  root.innerHTML='<section class="shop-box" role="status">A carregar os dados da loja…</section>';
+ };
  const refresh=async(selectFirst=false)=>{
+  inventoryGeneration++;
   const preferences=Promise.all([loadShopPreference('businessModules'),loadShopPreference('shopNavigationPreferences'),
    authorizedView('sell')?loadShopPreference('saleReceiptPreferences'):undefined]);
   const applyPreferences=([modules,navigation,receipt])=>{
@@ -338,7 +345,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(receipt!==undefined)receiptPreferences=receipt;
   };
   if(selectFirst){
-   routeHistory.clear();resetCatalogScope();resetBranchNotices();receiptPreferences=undefined;
+   beginScopeChange();
+   routeHistory.clear();resetCatalogScope();receiptPreferences=undefined;
    enabledModules=undefined;navigationPreferences=undefined;navigationRole='cashier';
    restaurant=null;pendingRestaurant=null;
    restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';
@@ -392,6 +400,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     grant.businessType==='pharmacy'&&view==='pharmacy'&&typeof client.pharmacySnapshot==='function'?client.pharmacySnapshot(grant.id,branchId):null,
     grant.businessType==='pharmacy'&&view==='trace'&&authorizedView('trace')&&typeof client.pharmacyTraceSnapshot==='function'?client.pharmacyTraceSnapshot(grant.id,branchId,traceFrom,traceTo):null
    ]);
+  if(signal.aborted||accessBlocked)return;
   applyPreferences(nextPreferences);
   if(nextCatalogPreferences!==undefined)catalogPreferences=nextCatalogPreferences;
   if(saleFilter==='favorites'&&!data.products.some(product=>catalogPreferences?.favoriteProductIds.includes(product.id)))saleFilter='';
@@ -403,7 +412,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   audit=nextAudit;transfers=nextTransfers;credit=nextCredit;finance=nextFinance;
   heldSales=nextHolds;returns=nextReturns;inventory=nextInventory;pharmacy=nextPharmacy;pharmacyTrace=nextPharmacyTrace;
   if(credit&&selectedCustomerId&&!credit.customers.some(c=>c.id===selectedCustomerId&&c.active))selectedCustomerId='';
-  render();
+  changingScope=false;render();
   for(const target of Object.keys(noticeViews)){
    if(!branchNotices[target].head&&!branchNotices[target].busy)void loadBranchNotices(target,{interactive:true});
   }
@@ -420,6 +429,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(e.message==='shop_no_branch'||e.detail==='branch_access_denied'){lockedScreen('no_branch');return;}
    if(e.message==='supabase_unauthorized'||e.message==='shop_access_required'){
     loading?.cancel();await leave();return;
+   }
+   if(changingScope&&!signal.aborted){
+    root.innerHTML='<section class="shop-box"><p>Não foi possível carregar esta loja.</p><button type="button" data-retry-scope>Voltar a tentar</button></section>';
+    root.querySelector('[data-retry-scope]').onclick=()=>void safeLoad(first);
    }
    showMessage('Não foi possível abrir os dados da loja. Confirme a licença e a ligação à internet.',true);
   }finally{finishBusy();
@@ -607,10 +620,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(signal.aborted||accessBlocked||busy||alertRefreshBusy||disconnected()||document.hidden||
    client.isScreenLocked?.()||!authorizedView('alerts')||!branchId||typeof client.inventorySnapshot!=='function')return;
   alertRefreshBusy=true;
+  const generation=inventoryGeneration;
   const business=grant.id,branch=branchId,user=account.userId;
   try{
    const next=await client.inventorySnapshot(business,branch,grant.businessType);
-   if(signal.aborted||accessBlocked||grant.id!==business||branchId!==branch||account.userId!==user||client.isScreenLocked?.())return;
+   if(generation!==inventoryGeneration||signal.aborted||accessBlocked||grant.id!==business||branchId!==branch||account.userId!==user||client.isScreenLocked?.())return;
    inventory=next;
    refreshAlertBadges();
    updateNoticePopover();
@@ -1750,15 +1764,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(el.id==='shop-business-select'){
    const next=account.grants.find(x=>x.id===el.value);
-   if(!next||busy)return;
-   if(pending)return showMessage('Resolva a venda pendente antes de mudar de empresa.',true);
+   if(!next||busy){el.value=grant.id;return;}
+   if(pending){el.value=grant.id;return showMessage('Resolva a venda pendente antes de mudar de empresa.',true);}
    resetCustomer();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';void safeLoad(true);return;
   }
   if(el.id==='shop-branch-select'){
    if(busy){el.value=branchId;return;}
-   if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
+   if(pending){el.value=branchId;return showMessage('Resolva a venda pendente antes de mudar de filial.',true);}
    if(!branches.some(b=>b.id===el.value))return;
-   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   resetCustomer();routeHistory.clear();resetCatalogScope();beginScopeChange();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}
