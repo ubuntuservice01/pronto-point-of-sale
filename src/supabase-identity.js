@@ -779,7 +779,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    call('/rest/v1/pronto_fiscal_category_rules?select=category,treatment,rate_bps,exemption_reason&business_id=eq.'+businessId+'&order=category')
   ]);
   if(!Array.isArray(settings)||!Array.isArray(rules))throw Error('fiscal_response');
-  return {settings,rules};
+  return {settings:settings[0]?{taxRegime:settings[0].tax_regime,pricesIncludeVat:settings[0].prices_include_vat===true,effectiveFrom:settings[0].effective_from,defaultRateBps:Number(settings[0].default_rate_bps)||0}:null,rules:rules.map(r=>({category:r.category,treatment:r.treatment,rateBps:Number(r.rate_bps)||0,exemptionReason:r.exemption_reason||''}))};
  }
  async function saveFiscalSettings(businessId,data){
   if(!uuid(businessId)||!data||typeof data!=='object'||Array.isArray(data))throw Error('fiscal_scope');
