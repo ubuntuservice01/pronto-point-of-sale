@@ -21,6 +21,7 @@ import {renderFinanceView} from './supabase-finance-ui.js';
 import {renderReturnView} from './supabase-returns-ui.js';
 import {renderInventoryView,inventoryNotificationSummary} from './supabase-inventory-ui.js';
 import {icon} from './icons.js';
+import {renderFiscalSettings} from './supabase-fiscal-ui.js';
 import {renderReportsView} from './supabase-reports-ui.js';
 import {renderDocumentBrandingSettings} from './supabase-document-branding.js';
 import {renderTransfersView,canReceiveTransfer,transferNoticeText} from './supabase-transfers-ui.js';
@@ -109,6 +110,7 @@ export const OWNER_SETTINGS_TABS=Object.freeze([
  ['navegacao','Ecrã inicial e atalhos','Preferências por perfil'],
  ['catalogo','Catálogo de venda','Favoritos e categorias'],
  ['caixa','Caixa e pagamentos','Regras da filial'],
+ ['fiscal','Fiscal e IVA','Enquadramento e taxas'],
  ['equipa','Equipa e acessos','Utilizadores'],
  ['filiais','Filiais','Estabelecimentos'],
  ['stock','Stock e alertas','Monitorização'],
@@ -137,7 +139,7 @@ function renderShopNavigationSettings({businessType,enabledModules,navigationPre
   '</fieldset><p class="shop-help">Deixe os três atalhos vazios para usar os atalhos padrão. As opções ocultas em Módulos do negócio voltam a aparecer quando o módulo é mostrado.</p>'+
   '<button type="submit" class="shop-submit">Guardar preferências</button></form></section>';
 }
-export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier',catalogSettings,receiptPreferences}={}){
+export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier',catalogSettings,receiptPreferences,fiscal=null}={}){
  const active=OWNER_SETTINGS_TABS.some(([key])=>key===selected)?selected:'personalizacao';
  const choose=(key,label)=>'<button type="button" data-shop-settings-section="'+key+'">'+esc(label)+' →</button>';
  const linked=(title,description,target,label)=>showBusinessMenuItem(target,enabledModules)?'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
@@ -182,6 +184,8 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
    '<div class="owner-settings-actions">'+choose('personalizacao','Alterar modelo e pré-visualizar')+'</div></section>'+
    '<section class="shop-box"><h3>Exportações</h3><p class="shop-help">Relatórios PDF (através de Imprimir/Guardar como PDF) e Excel aplicam os dados visuais do negócio. CSV é um formato simples de dados e não contém formatação nem logótipo.</p>'+
    linked('Relatórios e históricos','Escolha o mês, ano ou intervalo pretendido. Os registos existentes não são substituídos ao mudar de período.','reports','Abrir relatórios')+'</section>';
+ }else if(active==='fiscal'){
+  body=renderFiscalSettings({fiscal,role:'owner'});
  }else if(active==='caixa'){
   body='<section class="shop-box"><h3>Configuração do caixa</h3><p class="shop-help">Estas regras aplicam-se à filial '+esc(branchName||'seleccionada')+'. Outros operadores só podem gerir as sessões permitidas pelo seu perfil.</p>'+
    (cashState?.policy?'<form data-shop-form="cash_configure" class="shop-form">'+
@@ -295,7 +299,7 @@ export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,
    (stock.total>5?' ('+stock.total+')':'')+'</button>':'')+'</div>';
 }
 
-export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,canGoBack=false,canGoForward=false}){
+export function renderShopScreen({trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -413,7 +417,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
   body=renderOwnerSettings({selected:settingsSection,branding,logoUrl,businessName:grant.name,businessType:grant.businessType,email:account.email,branchName:branch?.name,cashState,staffManagement,branches,alertDays,pendingOffline,enabledModules,navigationPreferences,navigationRole,
-   catalogSettings:{products,preferences:catalogPreferences,draft:catalogDraft,query:favoriteSearch},receiptPreferences});
+   catalogSettings:{products,preferences:catalogPreferences,draft:catalogDraft,query:favoriteSearch},receiptPreferences,fiscal});
  }else if(view==='branding'&&grant.role==='owner'){
   body=renderDocumentBrandingSettings({branding,logoUrl,businessName:grant.name});
  }else if(view==='counter'){
