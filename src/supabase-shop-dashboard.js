@@ -1989,7 +1989,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
-   if(['shop-vat-assessment','shop-vat-pdf','shop-vat-xlsx'].includes(form.id)){
+   if(['shop-vat-assessment','shop-vat-pdf','shop-vat-xlsx','shop-vat-close'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     const b=grant.id;
     if(form.id==='shop-vat-pdf'){
@@ -2011,13 +2011,23 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      return;
     }
     if(disconnected())return showMessage('Ligue-se à Internet para calcular o IVA.',true);
+    if(form.id==='shop-vat-close'){
+     const r=fiscal?.vatAssessment,f=new FormData(form);
+     if(r?.business_id!==b||r.adjustment_preview||f.get('confirm_close')!=='on')return showMessage('Confirme o apuramento e a revisão documental.',true);
+     if(!globalThis.confirm('Encerrar este mês e bloquear novos lançamentos retroactivos?'))return;
+     busy=true;showMessage('A encerrar período contabilístico…');
+     try{await client.closeVATPeriod(b,r.from,String(f.get('prior_reference')||'').trim());const periods=await client.vatPeriods(b);if(grant.id!==b)return;fiscal={...fiscal,vatPeriods:periods};render();showMessage('Período encerrado.');}
+     catch(e){showMessage('Encerramento não efectuado: '+String(e.message||e),true);}
+     finally{finishBusy();}
+     return;
+    }
     busy=true;showMessage('A calcular IVA…');
     try{
      const filter=parseVATAssessment(new FormData(form).entries());
-     const result=await client.vatAssessment(b,filter);
+     const [result,periods]=await Promise.all([client.vatAssessment(b,filter),client.vatPeriods(b)]);
      vatDocumentData(result);
      if(grant.id!==b)return;
-     fiscal={...fiscal,vatAssessment:result,vatFilter:filter};render();showMessage('Apuramento preliminar actualizado.');
+     fiscal={...fiscal,vatAssessment:result,vatFilter:filter,vatPeriods:periods};render();showMessage('Apuramento preliminar actualizado.');
     }catch(e){if(grant.id===b){fiscal={...fiscal,vatAssessment:null};render();}showMessage('Não foi possível apurar o IVA: '+String(e.message||e),true);}
     finally{finishBusy();}
     return;
