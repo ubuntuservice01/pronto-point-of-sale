@@ -16,40 +16,50 @@ export function filterManual(chapters,query){
  const words=fold(query).trim().split(/\s+/).filter(Boolean);
  return chapters.filter(c=>{const hay=fold([c.title,c.audience,c.body].join(' '));return words.every(w=>hay.includes(w));});
 }
-export function renderManualEditor(chapters=[],key=''){
- if(!chapters.length)return '<section class="pronto-admin-panel"><h2>Manual técnico e funcional</h2><p>Manual indisponível. Utilize Actualizar.</p></section>';
- const c=chapters.find(x=>x.chapter_key===key)||chapters[0];
- const options=chapters.map(x=>'<option value="'+esc(x.chapter_key)+'"'+(x.chapter_key===c.chapter_key?' selected':'')+'>'+esc(x.position+'. '+x.title+(x.state==='draft'?' (rascunho)':''))+'</option>').join('');
- return '<section class="pronto-admin-panel"><h2>Manual técnico e funcional</h2><p>'+chapters.length+' capítulos · Edite e publique cada capítulo separadamente. Os rascunhos não são visíveis aos utilizadores. Guarde antes de mudar de capítulo.</p><label>Capítulo<select data-manual-chapter>'+options+'</select></label><p>Revisão actual: '+esc(c.revision)+' · Publicada: '+esc(c.published_revision)+' · '+esc(c.state==='draft'?'Rascunho':'Publicada')+' · '+esc(date(c.created_at))+'</p><form data-manual-editor data-chapter="'+esc(c.chapter_key)+'" data-revision="'+esc(c.revision)+'"><label>Título<input name="title" maxlength="200" required value="'+esc(c.title)+'"></label><label>Público-alvo<input name="audience" maxlength="200" required value="'+esc(c.audience)+'"></label><label>Instruções<textarea name="body" maxlength="30000" required rows="19" style="display:block;width:100%;box-sizing:border-box;line-height:1.55">'+esc(c.body)+'</textarea></label><p>Não inclua credenciais, dados de clientes ou segredos. A publicação não altera a autorização fiscal.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button name="action" value="draft" type="submit">Guardar rascunho</button><button name="action" value="publish" type="submit" class="primary">Publicar capítulo</button></div></form></section>';
+export function manualCollection(chapters,kind='general'){
+ if(!['general','fiscal'].includes(kind))throw Error('manual_collection_invalid');
+ return chapters.filter(c=>c.chapter_key.startsWith('pf_')===(kind==='fiscal'));
 }
-export function mountSoftwareManual(client,root=document){
- const button=root.querySelector('#pronto-manual-button');if(!button)return;
+const collectionTitle=kind=>kind==='fiscal'?'Manual de procedimentos fiscais e contabilísticos':'Manual técnico e funcional';
+const chapterNumber=(c,kind)=>kind==='fiscal'?c.position-20:c.position;
+export function renderManualEditor(chapters=[],key='',kind='general'){
+ chapters=manualCollection(chapters,kind);
+ const heading=collectionTitle(kind);
+ if(!chapters.length)return '<section class="pronto-admin-panel"><h2>'+esc(heading)+'</h2><p>Manual indisponível. Utilize Actualizar.</p></section>';
+ const c=chapters.find(x=>x.chapter_key===key)||chapters[0];
+ const options=chapters.map(x=>'<option value="'+esc(x.chapter_key)+'"'+(x.chapter_key===c.chapter_key?' selected':'')+'>'+esc(chapterNumber(x,kind)+'. '+x.title+(x.state==='draft'?' (rascunho)':''))+'</option>').join('');
+ return '<section class="pronto-admin-panel"><h2>'+esc(heading)+'</h2><p>'+chapters.length+' capítulos · Edite e publique cada capítulo separadamente. Os rascunhos não são visíveis aos utilizadores. Guarde antes de mudar de capítulo.</p><label>Capítulo<select data-manual-chapter>'+options+'</select></label><p>Revisão actual: '+esc(c.revision)+' · Publicada: '+esc(c.published_revision)+' · '+esc(c.state==='draft'?'Rascunho':'Publicada')+' · '+esc(date(c.created_at))+'</p><form data-manual-editor data-chapter="'+esc(c.chapter_key)+'" data-revision="'+esc(c.revision)+'"><label>Título<input name="title" maxlength="200" required value="'+esc(c.title)+'"></label><label>Público-alvo<input name="audience" maxlength="200" required value="'+esc(c.audience)+'"></label><label>Instruções<textarea name="body" maxlength="30000" required rows="19" style="display:block;width:100%;box-sizing:border-box;line-height:1.55">'+esc(c.body)+'</textarea></label><p>Não inclua credenciais, dados de clientes ou segredos. A publicação não altera a autorização fiscal.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button name="action" value="draft" type="submit">Guardar rascunho</button><button name="action" value="publish" type="submit" class="primary">Publicar capítulo</button></div></form></section>';
+}
+export function mountSoftwareManual(client,root=document,kind='general'){
+ const headingText=collectionTitle(kind);
+ const button=root.querySelector(kind==='fiscal'?'#pronto-fiscal-manual-button':'#pronto-manual-button');if(!button)return;
  button.hidden=false;
  let dialog=null,request=0;
  function closeViewer(){request++;dialog?.replaceChildren();}
  const element=(tag,text)=>{const el=root.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
  button.onclick=async()=>{
   if(dialog?.open)return;
-  if(!dialog){dialog=element('dialog');dialog.setAttribute('aria-label','Manual técnico e funcional');Object.assign(dialog.style,{width:'min(860px,92vw)',maxHeight:'85vh',border:'1px solid #bbb',borderRadius:'12px',padding:'20px',overflow:'auto',background:'#fff',color:'#1c2929'});root.body.append(dialog);dialog.addEventListener('close',closeViewer);}
+  if(!dialog){dialog=element('dialog');dialog.setAttribute('aria-label',headingText);Object.assign(dialog.style,{width:'min(860px,92vw)',maxHeight:'85vh',border:'1px solid #bbb',borderRadius:'12px',padding:'20px',overflow:'auto',background:'#fff',color:'#1c2929'});root.body.append(dialog);dialog.addEventListener('close',closeViewer);}
   dialog.replaceChildren();
-  const seq=++request,heading=element('h2','Manual técnico e funcional — Pronto POS'),close=element('button','Fechar'),status=element('p','A carregar os capítulos…');
+  const seq=++request,heading=element('h2',headingText+' — Pronto POS'),close=element('button','Fechar'),status=element('p','A carregar os capítulos…');
   close.type='button';close.onclick=()=>dialog.close();status.setAttribute('role','status');dialog.append(heading,close,status);dialog.showModal();
   try{
-   const chapters=await client.softwareManual();if(seq!==request||!dialog.open)return;
+   const chapters=manualCollection(await client.softwareManual(),kind);if(seq!==request||!dialog.open)return;
+   if(!chapters.length){status.textContent='Ainda não existem capítulos publicados nesta secção.';return;}
    status.textContent=chapters.length+' capítulos publicados · Consulte apenas os módulos autorizados para o seu perfil.';
    const search=element('input');search.type='search';search.placeholder='Pesquisar vendas, caixa, stock, IVA…';search.setAttribute('aria-label','Pesquisar no manual');Object.assign(search.style,{display:'block',width:'100%',boxSizing:'border-box',margin:'12px 0'});
    const list=element('div'),article=element('article');
    const print=element('button','Imprimir manual / Guardar PDF');print.type='button';
-   print.onclick=()=>{if(client.isScreenLocked?.())return;const win=window.open('','_blank');if(!win)return;win.opener=null;win.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Manual Pronto POS</title><style>@page{margin:18mm}body{font:12pt Arial,sans-serif;line-height:1.5}section{break-before:page}section:first-of-type{break-before:auto}article{white-space:pre-wrap;overflow-wrap:anywhere}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h1>Manual técnico e funcional — Pronto POS</h1>'+chapters.map(c=>'<section><h2>'+esc(c.position+'. '+c.title)+'</h2><p>'+esc(c.audience)+' · Revisão '+esc(c.revision)+' · '+esc(date(c.created_at))+'</p><article>'+esc(c.body)+'</article></section>').join('')+'</body></html>');win.document.close();};
+   print.onclick=()=>{if(client.isScreenLocked?.())return;const win=window.open('','_blank');if(!win)return;win.opener=null;win.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Manual Pronto POS</title><style>@page{margin:18mm}body{font:12pt Arial,sans-serif;line-height:1.5}section{break-before:page}section:first-of-type{break-before:auto}article{white-space:pre-wrap;overflow-wrap:anywhere}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h1>'+esc(headingText)+' — Pronto POS</h1>'+chapters.map(c=>'<section><h2>'+esc(chapterNumber(c,kind)+'. '+c.title)+'</h2><p>'+esc(c.audience)+' · Revisão '+esc(c.revision)+' · '+esc(date(c.created_at))+'</p><article>'+esc(c.body)+'</article></section>').join('')+'</body></html>');win.document.close();};
    function show(c){
-    article.replaceChildren(element('h3',c.position+'. '+c.title),element('p',c.audience+' · Revisão '+c.revision+' · '+date(c.created_at)));
+    article.replaceChildren(element('h3',chapterNumber(c,kind)+'. '+c.title),element('p',c.audience+' · Revisão '+c.revision+' · '+date(c.created_at)));
     const body=element('div',c.body);Object.assign(body.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:'1.6'});article.append(body);
     for(const b of list.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.chapter===c.chapter_key?'true':'false');
    }
    function results(){
     const found=filterManual(chapters,search.value);list.replaceChildren();article.replaceChildren();
     if(!found.length){list.append(element('p','Nenhum capítulo corresponde à pesquisa.'));return;}
-    for(const c of found){const b=element('button',c.position+'. '+c.title);b.type='button';b.dataset.chapter=c.chapter_key;Object.assign(b.style,{display:'block',width:'100%',textAlign:'left',margin:'4px 0'});b.onclick=()=>show(c);list.append(b);}
+    for(const c of found){const b=element('button',chapterNumber(c,kind)+'. '+c.title);b.type='button';b.dataset.chapter=c.chapter_key;Object.assign(b.style,{display:'block',width:'100%',textAlign:'left',margin:'4px 0'});b.onclick=()=>show(c);list.append(b);}
     show(found[0]);
    }
    search.addEventListener('input',results);dialog.append(print,search,list,article);results();

@@ -17,6 +17,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
  const client=createProntoIdentity(prontoSupabaseConfig);
  mountSoftwareAbout(client);
  mountSoftwareManual(client);
+ mountSoftwareManual(client,document,'fiscal');
  const recovery=extractRecoveryFromHash(location,history);
  const beginRecovery=(token,kind='recovery')=>mountPasswordRecovery({root,client,token,kind,onBack:form});
  const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({

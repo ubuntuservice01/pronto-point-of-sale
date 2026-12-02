@@ -1,4 +1,4 @@
-import {renderManualEditor} from './software-manual.js';
+import {renderManualEditor,manualCollection} from './software-manual.js';
 import {renderMemoryEditor} from './software-memory.js';
 import {merchantState,merchantStates,merchantOutcome} from './admin-merchant-lifecycle.js';
 import {admin360AuditCSV} from './supabase-admin-360.js';
@@ -80,7 +80,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   search.placeholder=tab==='members'?'Pesquisar nome, email ou loja':'Pesquisar comerciante ou contacto';
   search.setAttribute('aria-label',tab==='members'?'Pesquisar utilizadores':'Pesquisar comerciantes');
   const query=tab==='businesses'||tab==='members'?search.value:'';
-  content.innerHTML=tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey)):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
+  content.innerHTML=tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button> <button type="button" data-documentation-view="fiscal" aria-pressed="'+(documentationView==='fiscal')+'">Procedimentos fiscais e contabilísticos</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey,documentationView==='fiscal'?'fiscal':'general')):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
   tabs.forEach(button=>{
    const selected=button.dataset.adminTab===tab;
    button.setAttribute('aria-current',selected?'page':'false');
@@ -368,22 +368,23 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  });
  content.addEventListener('click',event=>{
   const b=event.target.closest('[data-documentation-view]');
-  if(!b||busy||tab!=='documentation'||!['memory','manual'].includes(b.dataset.documentationView)||documentationView===b.dataset.documentationView)return;
+  if(!b||busy||tab!=='documentation'||!['memory','manual','fiscal'].includes(b.dataset.documentationView)||documentationView===b.dataset.documentationView)return;
   if(!window.confirm('Mudar de documento? Alterações não guardadas serão perdidas.'))return;
-  documentationView=b.dataset.documentationView;render();
+  documentationView=b.dataset.documentationView;manualKey='';render();
  });
  content.addEventListener('change',event=>{
   const select=event.target.closest('[data-manual-chapter]');
-  if(!select||busy||tab!=='documentation'||documentationView!=='manual')return;
-  const next=select.value,old=manualKey||manual[0]?.chapter_key;
+  if(!select||busy||tab!=='documentation'||!['manual','fiscal'].includes(documentationView))return;
+  const collection=manualCollection(manual,documentationView==='fiscal'?'fiscal':'general');
+  const next=select.value,old=collection.find(c=>c.chapter_key===manualKey)?.chapter_key||collection[0]?.chapter_key;
   if(next===old)return;
   if(!window.confirm('Mudar de capítulo? Alterações não guardadas serão perdidas.')){select.value=old;return;}
-  if(manual.some(c=>c.chapter_key===next)){manualKey=next;render();}
+  if(collection.some(c=>c.chapter_key===next)){manualKey=next;render();}
  });
  content.addEventListener('submit',async event=>{
   const form=event.target.closest('form[data-manual-editor]');if(!form)return;
-  event.preventDefault();if(busy||tab!=='documentation'||documentationView!=='manual'||client.isScreenLocked?.())return;
-  const chapter=manual.find(c=>c.chapter_key===form.dataset.chapter&&c.revision===Number(form.dataset.revision));if(!chapter)return;
+  event.preventDefault();if(busy||tab!=='documentation'||!['manual','fiscal'].includes(documentationView)||client.isScreenLocked?.())return;
+  const chapter=manualCollection(manual,documentationView==='fiscal'?'fiscal':'general').find(c=>c.chapter_key===form.dataset.chapter&&c.revision===Number(form.dataset.revision));if(!chapter)return;
   const fd=new FormData(form),title=String(fd.get('title')||'').trim(),audience=String(fd.get('audience')||'').trim(),body=String(fd.get('body')||'');
   if(title.length<3||audience.length<3||body.trim().length<20){message.textContent='Preencha o título, público-alvo e instruções.';return;}
   const publish=event.submitter?.value==='publish';
