@@ -1,0 +1,58 @@
+// Published manual is plain text. Never execute administrator-supplied markup.
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const date=s=>new Date(s).toLocaleString('pt-PT',{timeZone:'Africa/Maputo'});
+const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+export function normalizeManualChapter(c,admin=false){
+ if(!c||typeof c.chapter_key!=='string'||!/^[a-z][a-z0-9_]{1,39}$/.test(c.chapter_key)||!Number.isSafeInteger(c.position)||c.position<1||c.position>100||!Number.isSafeInteger(c.revision)||c.revision<1||!Number.isSafeInteger(c.published_revision)||c.published_revision<1||c.published_revision>c.revision||!['draft','published'].includes(c.state)||(!admin&&c.state!=='published')||(c.state==='published'&&c.published_revision!==c.revision)||typeof c.title!=='string'||c.title.length>200||typeof c.audience!=='string'||c.audience.length>200||typeof c.body!=='string'||c.body.length>30000||typeof c.created_at!=='string'||!Number.isFinite(Date.parse(c.created_at)))throw Error('manual_response_invalid');
+ return c;
+}
+export function normalizeManualList(rows,admin=false){
+ if(!Array.isArray(rows)||!rows.length||rows.length>100)throw Error('manual_response_invalid');
+ const chapters=rows.map(c=>normalizeManualChapter(c,admin));
+ if(new Set(chapters.map(c=>c.chapter_key)).size!==chapters.length||new Set(chapters.map(c=>c.position)).size!==chapters.length)throw Error('manual_response_invalid');
+ return chapters.sort((a,b)=>a.position-b.position);
+}
+export function filterManual(chapters,query){
+ const words=fold(query).trim().split(/\s+/).filter(Boolean);
+ return chapters.filter(c=>{const hay=fold([c.title,c.audience,c.body].join(' '));return words.every(w=>hay.includes(w));});
+}
+export function renderManualEditor(chapters=[],key=''){
+ if(!chapters.length)return '<section class="pronto-admin-panel"><h2>Manual técnico e funcional</h2><p>Manual indisponível. Utilize Actualizar.</p></section>';
+ const c=chapters.find(x=>x.chapter_key===key)||chapters[0];
+ const options=chapters.map(x=>'<option value="'+esc(x.chapter_key)+'"'+(x.chapter_key===c.chapter_key?' selected':'')+'>'+esc(x.position+'. '+x.title+(x.state==='draft'?' (rascunho)':''))+'</option>').join('');
+ return '<section class="pronto-admin-panel"><h2>Manual técnico e funcional</h2><p>'+chapters.length+' capítulos · Edite e publique cada capítulo separadamente. Os rascunhos não são visíveis aos utilizadores. Guarde antes de mudar de capítulo.</p><label>Capítulo<select data-manual-chapter>'+options+'</select></label><p>Revisão actual: '+esc(c.revision)+' · Publicada: '+esc(c.published_revision)+' · '+esc(c.state==='draft'?'Rascunho':'Publicada')+' · '+esc(date(c.created_at))+'</p><form data-manual-editor data-chapter="'+esc(c.chapter_key)+'" data-revision="'+esc(c.revision)+'"><label>Título<input name="title" maxlength="200" required value="'+esc(c.title)+'"></label><label>Público-alvo<input name="audience" maxlength="200" required value="'+esc(c.audience)+'"></label><label>Instruções<textarea name="body" maxlength="30000" required rows="19" style="display:block;width:100%;box-sizing:border-box;line-height:1.55">'+esc(c.body)+'</textarea></label><p>Não inclua credenciais, dados de clientes ou segredos. A publicação não altera a autorização fiscal.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button name="action" value="draft" type="submit">Guardar rascunho</button><button name="action" value="publish" type="submit" class="primary">Publicar capítulo</button></div></form></section>';
+}
+export function mountSoftwareManual(client,root=document){
+ const button=root.querySelector('#pronto-manual-button');if(!button)return;
+ button.hidden=false;
+ let dialog=null,request=0;
+ function closeViewer(){request++;dialog?.replaceChildren();}
+ const element=(tag,text)=>{const el=root.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
+ button.onclick=async()=>{
+  if(dialog?.open)return;
+  if(!dialog){dialog=element('dialog');dialog.setAttribute('aria-label','Manual técnico e funcional');Object.assign(dialog.style,{width:'min(860px,92vw)',maxHeight:'85vh',border:'1px solid #bbb',borderRadius:'12px',padding:'20px',overflow:'auto',background:'#fff',color:'#1c2929'});root.body.append(dialog);dialog.addEventListener('close',closeViewer);}
+  dialog.replaceChildren();
+  const seq=++request,heading=element('h2','Manual técnico e funcional — Pronto POS'),close=element('button','Fechar'),status=element('p','A carregar os capítulos…');
+  close.type='button';close.onclick=()=>dialog.close();status.setAttribute('role','status');dialog.append(heading,close,status);dialog.showModal();
+  try{
+   const chapters=await client.softwareManual();if(seq!==request||!dialog.open)return;
+   status.textContent=chapters.length+' capítulos publicados · Consulte apenas os módulos autorizados para o seu perfil.';
+   const search=element('input');search.type='search';search.placeholder='Pesquisar vendas, caixa, stock, IVA…';search.setAttribute('aria-label','Pesquisar no manual');Object.assign(search.style,{display:'block',width:'100%',boxSizing:'border-box',margin:'12px 0'});
+   const list=element('div'),article=element('article');
+   const print=element('button','Imprimir manual / Guardar PDF');print.type='button';
+   print.onclick=()=>{if(client.isScreenLocked?.())return;const win=window.open('','_blank');if(!win)return;win.opener=null;win.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Manual Pronto POS</title><style>@page{margin:18mm}body{font:12pt Arial,sans-serif;line-height:1.5}section{break-before:page}section:first-of-type{break-before:auto}article{white-space:pre-wrap;overflow-wrap:anywhere}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h1>Manual técnico e funcional — Pronto POS</h1>'+chapters.map(c=>'<section><h2>'+esc(c.position+'. '+c.title)+'</h2><p>'+esc(c.audience)+' · Revisão '+esc(c.revision)+' · '+esc(date(c.created_at))+'</p><article>'+esc(c.body)+'</article></section>').join('')+'</body></html>');win.document.close();};
+   function show(c){
+    article.replaceChildren(element('h3',c.position+'. '+c.title),element('p',c.audience+' · Revisão '+c.revision+' · '+date(c.created_at)));
+    const body=element('div',c.body);Object.assign(body.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:'1.6'});article.append(body);
+    for(const b of list.querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.chapter===c.chapter_key?'true':'false');
+   }
+   function results(){
+    const found=filterManual(chapters,search.value);list.replaceChildren();article.replaceChildren();
+    if(!found.length){list.append(element('p','Nenhum capítulo corresponde à pesquisa.'));return;}
+    for(const c of found){const b=element('button',c.position+'. '+c.title);b.type='button';b.dataset.chapter=c.chapter_key;Object.assign(b.style,{display:'block',width:'100%',textAlign:'left',margin:'4px 0'});b.onclick=()=>show(c);list.append(b);}
+    show(found[0]);
+   }
+   search.addEventListener('input',results);dialog.append(print,search,list,article);results();
+  }catch{if(seq===request&&dialog.open)status.textContent='Inicie sessão, desbloqueie o ecrã e verifique a ligação para consultar o manual.';}
+ };
+}

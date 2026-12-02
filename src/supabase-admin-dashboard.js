@@ -1,3 +1,4 @@
+import {renderManualEditor} from './software-manual.js';
 import {renderMemoryEditor} from './software-memory.js';
 import {merchantState,merchantStates,merchantOutcome} from './admin-merchant-lifecycle.js';
 import {admin360AuditCSV} from './supabase-admin-360.js';
@@ -61,7 +62,7 @@ const errorMessages={
 export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  if(!account?.ubuntuAdmin)throw Error('admin_required');
  root.innerHTML=renderUbuntuAdminShell(account);
- let data=null,insights=null,trials=[],tab='overview',busy=false,businessFilter='all',memory=null;
+ let data=null,insights=null,trials=[],tab='overview',busy=false,businessFilter='all',memory=null,manual=[],manualKey='',documentationView='memory';
  const message=root.querySelector('#pronto-admin-message');
  const content=root.querySelector('#pronto-admin-content');
  const refreshButton=root.querySelector('#pronto-admin-refresh');
@@ -79,7 +80,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   search.placeholder=tab==='members'?'Pesquisar nome, email ou loja':'Pesquisar comerciante ou contacto';
   search.setAttribute('aria-label',tab==='members'?'Pesquisar utilizadores':'Pesquisar comerciantes');
   const query=tab==='businesses'||tab==='members'?search.value:'';
-  content.innerHTML=tab==='documentation'?renderMemoryEditor(memory):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
+  content.innerHTML=tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey)):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
   tabs.forEach(button=>{
    const selected=button.dataset.adminTab===tab;
    button.setAttribute('aria-current',selected?'page':'false');
@@ -106,7 +107,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   let succeeded=false;
   toggleBusy(true);message.textContent='';
   try{
-   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='documentation')memory=await client.softwareMemory(true);tab=nextTab;
+   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='documentation')[memory,manual]=await Promise.all([client.softwareMemory(true),client.softwareManual(true)]);tab=nextTab;
    message.textContent='';render();succeeded=true;
   }catch(error){
    if(await failure(error))return;
@@ -363,6 +364,34 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   toggleBusy(true);message.textContent='';
   try{memory=await client.saveSoftwareMemory(memory.revision,title,body,publish);render();message.textContent=publish?'Memória publicada com sucesso.':'Rascunho guardado. A publicação anterior permanece disponível.';}
   catch(e){if(e.detail==='memory_revision_conflict')message.textContent='A memória foi alterada noutra sessão. Copie o seu texto antes de actualizar e compare as revisões.';else await failure(e);}
+  finally{if(root.querySelector('#pronto-admin-refresh')===refreshButton)toggleBusy(false);}
+ });
+ content.addEventListener('click',event=>{
+  const b=event.target.closest('[data-documentation-view]');
+  if(!b||busy||tab!=='documentation'||!['memory','manual'].includes(b.dataset.documentationView)||documentationView===b.dataset.documentationView)return;
+  if(!window.confirm('Mudar de documento? Alterações não guardadas serão perdidas.'))return;
+  documentationView=b.dataset.documentationView;render();
+ });
+ content.addEventListener('change',event=>{
+  const select=event.target.closest('[data-manual-chapter]');
+  if(!select||busy||tab!=='documentation'||documentationView!=='manual')return;
+  const next=select.value,old=manualKey||manual[0]?.chapter_key;
+  if(next===old)return;
+  if(!window.confirm('Mudar de capítulo? Alterações não guardadas serão perdidas.')){select.value=old;return;}
+  if(manual.some(c=>c.chapter_key===next)){manualKey=next;render();}
+ });
+ content.addEventListener('submit',async event=>{
+  const form=event.target.closest('form[data-manual-editor]');if(!form)return;
+  event.preventDefault();if(busy||tab!=='documentation'||documentationView!=='manual'||client.isScreenLocked?.())return;
+  const chapter=manual.find(c=>c.chapter_key===form.dataset.chapter&&c.revision===Number(form.dataset.revision));if(!chapter)return;
+  const fd=new FormData(form),title=String(fd.get('title')||'').trim(),audience=String(fd.get('audience')||'').trim(),body=String(fd.get('body')||'');
+  if(title.length<3||audience.length<3||body.trim().length<20){message.textContent='Preencha o título, público-alvo e instruções.';return;}
+  const publish=event.submitter?.value==='publish';
+  if(publish&&!await showConfirmModal({title:'Publicar capítulo do manual',message:'Esta revisão ficará disponível a todos os utilizadores autenticados. Confirma?',confirmText:'Publicar'}))return;
+  if(busy||client.isScreenLocked?.()||!root.contains(form))return;
+  toggleBusy(true);message.textContent='';
+  try{const saved=await client.saveSoftwareManual(chapter.chapter_key,chapter.revision,title,audience,body,publish);manual=manual.map(c=>c.chapter_key===saved.chapter_key?saved:c);manualKey=saved.chapter_key;render();message.textContent=publish?'Capítulo publicado.':'Rascunho guardado. A revisão publicada não mudou.';}
+  catch(e){if(e.detail==='manual_revision_conflict')message.textContent='Este capítulo foi alterado noutra sessão. Copie a edição antes de actualizar e compare as revisões.';else await failure(e);}
   finally{if(root.querySelector('#pronto-admin-refresh')===refreshButton)toggleBusy(false);}
  });
  content.addEventListener('submit',submit);

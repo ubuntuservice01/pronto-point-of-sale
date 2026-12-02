@@ -1,3 +1,4 @@
+import {mountSoftwareManual} from './software-manual.js';
 import {mountSoftwareAbout} from './software-memory.js';
 import {mountComandaDashboard} from './comanda-dashboard.js';
 import {prontoSupabaseConfig} from './pronto-supabase-config.js';
@@ -15,6 +16,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
  if(!root)throw Error('auth_root');
  const client=createProntoIdentity(prontoSupabaseConfig);
  mountSoftwareAbout(client);
+ mountSoftwareManual(client);
  const recovery=extractRecoveryFromHash(location,history);
  const beginRecovery=(token,kind='recovery')=>mountPasswordRecovery({root,client,token,kind,onBack:form});
  const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({
