@@ -201,10 +201,10 @@ const GL_REPORT_NOTICE='Relatório de preparação — apenas lançamentos conta
 export function parseGLReport(entries){
  const f=new Map(entries),kind=String(f.get('kind')||''),from=String(f.get('from')||''),to=String(f.get('to')||''),branch=String(f.get('branch')||'')||null,account=String(f.get('account')||'')||null;
  const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
- if(!['journal','ledger'].includes(kind)||!validDate(from)||!validDate(to)||from>to||(Date.parse(to)-Date.parse(from))/86400000>366)throw Error('Seleccione um período válido de até 367 dias.');
+ if(!['journal','ledger','trial_balance'].includes(kind)||!validDate(from)||!validDate(to)||from>to||(Date.parse(to)-Date.parse(from))/86400000>366)throw Error('Seleccione um período válido de até 367 dias.');
  if(kind==='ledger'&&!account)throw Error('Seleccione a conta para consultar o Razão Geral.');
  if(account&&!/^[1-8](\.\d{1,5}){0,6}$/.test(account))throw Error('Conta inválida.');
- return {kind,from,to,branch,account};
+ return {kind,from,to,branch,account:kind==='trial_balance'?null:account,includeZero:kind==='trial_balance'&&f.get('include_zero')==='on'};
 }
 export function glExactMoney(cents){
  if(cents==null||! /^-?\d+$/.test(String(cents)))return '—';
@@ -212,7 +212,45 @@ export function glExactMoney(cents){
  return (n<0n?'-':'')+(abs/100n).toString()+','+(abs%100n).toString().padStart(2,'0')+' MT';
 }
 const glBalance=cents=>cents==null?'—':glExactMoney(String(cents).replace(/^-/,'')).concat(BigInt(cents)<0n?' C':BigInt(cents)>0n?' D':'');
+
+const TRIAL_KEYS=['opening_debit','opening_credit','period_debit','period_credit','accumulated_debit','accumulated_credit','closing_debit','closing_credit'];
+const TRIAL_LABELS=['Inicial D','Inicial C','Período D','Período C','Acumulado D','Acumulado C','Final D','Final C'];
+export function validateTrialBalance(r){
+ if(r?.kind!=='trial_balance'||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count||!r.totals||r.currency!=='MZN')throw Error('Balancete incompleto ou inválido.');
+ const totals=Object.fromEntries(TRIAL_KEYS.map(k=>[k,0n])),codes=new Set();
+ const cents=v=>{if(typeof v!=='string'||!/^\d+$/.test(v))throw Error('Valor contabilístico inválido.');return BigInt(v);};
+ for(const row of r.rows){
+  if(typeof row.code!=='string'||codes.has(row.code))throw Error('Conta duplicada ou inválida.');
+  codes.add(row.code);
+  const v=Object.fromEntries(TRIAL_KEYS.map(k=>[k,cents(row[k])]));
+  const initial=v.opening_debit-v.opening_credit,closing=initial+v.period_debit-v.period_credit;
+  if((v.opening_debit>0n&&v.opening_credit>0n)||(v.closing_debit>0n&&v.closing_credit>0n)||v.closing_debit-v.closing_credit!==closing||v.accumulated_debit-v.accumulated_credit!==closing||v.accumulated_debit<v.period_debit||v.accumulated_credit<v.period_credit)throw Error('Saldos inconsistentes na conta '+row.code);
+  for(const k of TRIAL_KEYS)totals[k]+=v[k];
+ }
+ for(const k of TRIAL_KEYS)if(cents(r.totals[k])!==totals[k])throw Error('Totais do balancete inconsistentes.');
+ const balanced=TRIAL_KEYS.every((k,i)=>i%2===1||totals[k]===totals[TRIAL_KEYS[i+1]]);
+ if(r.balanced!==balanced)throw Error('Estado de equilíbrio inconsistente.');
+ return balanced;
+}
+export function trialBalanceDocumentData(r){
+ const balanced=validateTrialBalance(r);
+ const summary=[['Estado',GL_REPORT_NOTICE],['Equilíbrio',r.entry_count===0?'Sem lançamentos contabilizados':balanced?'Equilibrado':'ATENÇÃO: desequilibrado'],['Regime',r.regime],['Filial',r.branch_name],['Moeda','MZN'],['Contas',r.row_count],['Lançamentos acumulados',r.entry_count]];
+ const money=v=>{const n=BigInt(v);return n<=999999999999999n?Number(n)/100:glExactMoney(v);};
+ const rows=r.rows.map(x=>[x.code,x.name,...TRIAL_KEYS.map(k=>money(x[k]))]);
+ rows.push(['TOTAL','',...TRIAL_KEYS.map(k=>money(r.totals[k]))]);
+ return {title:'Balancete analítico — preparação',period:r.from+' a '+r.to,summary,sections:[{title:'Saldos e movimentos em MT (D = débito, C = crédito)',columns:['Conta','Designação',...TRIAL_LABELS],rows}]};
+}
+function renderTrialBalance(r,pageIndex){
+ let balanced;try{balanced=validateTrialBalance(r);}catch(e){return '<p role="alert">'+esc(e.message)+'</p>';}
+ const pageCount=Math.max(1,Math.ceil(r.rows.length/50)),page=Math.max(0,Math.min(Number.isInteger(pageIndex)?pageIndex:0,pageCount-1));
+ const cells=x=>TRIAL_KEYS.map(k=>'<td style="text-align:right;white-space:nowrap">'+esc(glExactMoney(x[k]))+'</td>').join('');
+ return '<h4>Balancete analítico — '+esc(r.regime)+'</h4><p>'+esc(r.from+' a '+r.to)+' · '+esc(r.branch_name)+'</p><p>'+esc(r.entry_count===0?'Sem lançamentos contabilizados — não representa saldos reais da empresa.':balanced?'Balancete equilibrado':'ATENÇÃO: balancete desequilibrado')+'</p><p>Contas: '+esc(r.row_count)+' · Lançamentos acumulados: '+esc(r.entry_count)+'</p>'+
+ '<form id="shop-gl-report-pdf"><button type="submit">Imprimir / Guardar PDF</button></form><form id="shop-gl-report-xlsx"><button type="submit">Exportar Excel</button></form>'+
+ '<div style="overflow-x:auto"><table><thead><tr><th>Conta</th><th>Designação</th>'+TRIAL_LABELS.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+r.rows.slice(page*50,page*50+50).map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td>'+cells(x)+'</tr>').join('')+'</tbody><tfoot><tr><th colspan="2">TOTAL GERAL</th>'+cells(r.totals)+'</tr></tfoot></table></div><p>D = débito · C = crédito. Contas directas, sem duplicar agrupamentos.</p><p>Página '+(page+1)+' de '+pageCount+'</p><form id="shop-gl-report-page" class="shop-form"><label>Página<input name="page" type="number" min="1" max="'+pageCount+'" value="'+(page+1)+'" required></label><button type="submit">Ir para página</button></form>';
+}
+
 export function glReportDocumentData(r){
+ if(r?.kind==='trial_balance')return trialBalanceDocumentData(r);
  if(!r||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Relatório incompleto. Reduza o período ou seleccione uma filial/conta.');
  const ledger=r.kind==='ledger',title=ledger?'Razão Geral — preparação':'Diário Contabilístico — preparação';
  const summary=[['Estado',GL_REPORT_NOTICE],['Filial',r.branch_name||'Filiais autorizadas'],['Conta',r.account?[r.account,r.account_name].filter(Boolean).join(' — '):'Todas'],['Lançamentos',r.entry_count],['Linhas',r.row_count],['Total a débito',glExactMoney(r.debit_cents)],['Total a crédito',glExactMoney(r.credit_cents)]];
@@ -223,20 +261,21 @@ export function glReportDocumentData(r){
  return {title,period:r.from+' a '+r.to,summary,sections:[{title:'Movimentos contabilísticos',columns,rows}]};
 }
 export function glReportPrintHTML(r,branding={}){
- const p=glReportDocumentData(r);
+ const p=glReportDocumentData(r);branding=branding||{};
  return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(p.title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px Arial,sans-serif;color:#18232d}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}th,td{padding:5px;border-bottom:1px solid #aaa;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h2>'+esc(branding.displayName||'Pronto POS')+'</h2><p>'+esc(branding.nuit?'NUIT: '+branding.nuit:'')+' '+esc(branding.address||'')+'</p><h1>'+esc(p.title)+'</h1><p>'+esc(p.period)+'</p>'+p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+p.sections.map(s=>'<table><thead><tr>'+s.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</body></html>';
 }
 export function renderGLReports(fiscal,role='owner'){
  if(role!=='owner')return '';
  const pgc=fiscal?.pgc,gl=fiscal?.gl;
- let html='<section class="shop-box"><h3>Diário contabilístico e Razão Geral</h3><p class="shop-help">'+esc(GL_REPORT_NOTICE)+'</p>';
+ let html='<section class="shop-box"><h3>Diário contabilístico, Razão Geral e Balancete</h3><p class="shop-help">'+esc(GL_REPORT_NOTICE)+'</p>';
  if(!pgc?.plan||!gl||pgc.businessId!==gl.businessId)return html+'<p>Inicialize o PGC e actualize a contabilidade na secção anterior.</p></section>';
  const r=fiscal.glReport?.business_id===pgc.businessId?fiscal.glReport:null;
  const f=fiscal.glReportFilter||{},today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Maputo'}),date=/^\d{4}-\d{2}-\d{2}$/.test(today)?today:new Date().toISOString().slice(0,10);
- html+='<form id="shop-gl-report" class="shop-form"><label>Relatório<select name="kind"><option value="journal"'+(f.kind!=='ledger'?' selected':'')+'>Diário contabilístico</option><option value="ledger"'+(f.kind==='ledger'?' selected':'')+'>Razão Geral por conta</option></select></label><label>De<input type="date" name="from" required value="'+esc(f.from||date.slice(0,7)+'-01')+'"></label><label>Até<input type="date" name="to" required value="'+esc(f.to||date)+'"></label>'+
+ html+='<form id="shop-gl-report" class="shop-form"><label>Relatório<select name="kind"><option value="journal"'+(f.kind!=='ledger'&&f.kind!=='trial_balance'?' selected':'')+'>Diário contabilístico</option><option value="ledger"'+(f.kind==='ledger'?' selected':'')+'>Razão Geral por conta</option><option value="trial_balance"'+(f.kind==='trial_balance'?' selected':'')+'>Balancete analítico</option></select></label><label>De<input type="date" name="from" required value="'+esc(f.from||date.slice(0,7)+'-01')+'"></label><label>Até<input type="date" name="to" required value="'+esc(f.to||date)+'"></label>'+
  '<label>Filial<select name="branch"><option value="">Todas as filiais autorizadas</option>'+((gl.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(f.branch===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join(''))+'</select></label>'+
- '<label>Conta (obrigatória no Razão)<select name="account"><option value="">Todas as contas</option>'+((pgc.accounts||[]).filter(a=>a.postable).map(a=>'<option value="'+esc(a.code)+'"'+(f.account===a.code?' selected':'')+'>'+esc(a.code+' — '+a.name)+'</option>').join(''))+'</select></label><button type="submit" class="shop-submit">Gerar relatório</button></form>';
+ '<label>Conta (obrigatória no Razão)<select name="account"><option value="">Todas as contas</option>'+((pgc.accounts||[]).filter(a=>a.postable).map(a=>'<option value="'+esc(a.code)+'"'+(f.account===a.code?' selected':'')+'>'+esc(a.code+' — '+a.name)+'</option>').join(''))+'</select></label><label><input type="checkbox" name="include_zero"'+(f.includeZero?' checked':'')+'> Incluir contas sem movimento (balancete)</label><button type="submit" class="shop-submit">Gerar relatório</button></form>';
  if(!r)return html+'</section>';
+ if(r.kind==='trial_balance')return html+renderTrialBalance(r,fiscal.glReportPage)+'</section>';
  const ledger=r.kind==='ledger';
  html+='<h4>'+esc(ledger?'Razão Geral — '+r.account:'Diário contabilístico')+'</h4><p>'+esc(r.from+' a '+r.to)+' · '+esc(r.branch_name)+'</p><p>Lançamentos: '+esc(r.entry_count)+' · Linhas: '+esc(r.row_count)+'</p><p>Total a débito: '+esc(glExactMoney(r.debit_cents))+' · Total a crédito: '+esc(glExactMoney(r.credit_cents))+'</p>'+
  (ledger?'<p>Saldo inicial: '+esc(glBalance(r.opening_cents))+' · Saldo final: '+esc(glBalance(r.closing_cents))+'</p>':'<p>'+esc(r.debit_cents===r.credit_cents?'Movimentos equilibrados':'Atenção: movimentos desequilibrados')+'</p>')+

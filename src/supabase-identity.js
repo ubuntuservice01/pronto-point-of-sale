@@ -799,8 +799,13 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(!uuid(businessId)||!data||!['create','activate','close'].includes(data.action))throw Error('fiscal_scope');
   return call('/rest/v1/rpc/pronto_fiscal_series_manage',{method:'POST',payload:{p_data:{...data,business_id:businessId}}});
  }
- async function glReport(businessId,{kind,from,to,branch=null,account=null}){
-  if(!uuid(businessId)||!['journal','ledger'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||(branch!==null&&!uuid(branch))||(account!==null&&!/^[1-8](\.\d{1,5}){0,6}$/.test(account)))throw Error('gl_report_scope');
+ async function glReport(businessId,{kind,from,to,branch=null,account=null,includeZero=false}){
+  if(!uuid(businessId)||!['journal','ledger','trial_balance'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||(branch!==null&&!uuid(branch))||(account!==null&&!/^[1-8](\.\d{1,5}){0,6}$/.test(account)))throw Error('gl_report_scope');
+  if(kind==='trial_balance'){
+   const r=await call('/rest/v1/rpc/pronto_gl_trial_balance',{method:'POST',payload:{p_business:businessId,p_from:from,p_to:to,p_branch:branch,p_include_zero:includeZero===true}});
+   if(r?.business_id!==businessId||r.kind!==kind||r.from!==from||r.to!==to||r.branch_id!==branch||r.include_zero!==(includeZero===true)||r.complete!==true||!Number.isSafeInteger(r.row_count)||!Array.isArray(r.rows)||r.rows.length!==r.row_count||!r.totals)throw Error('gl_trial_response');
+   return r;
+  }
   const r=await call('/rest/v1/rpc/pronto_gl_report',{method:'POST',payload:{p_business:businessId,p_kind:kind,p_from:from,p_to:to,p_branch:branch,p_account:account}});
   if(r?.business_id!==businessId||r.kind!==kind||r.from!==from||r.to!==to||!Array.isArray(r.rows)||!Number.isSafeInteger(r.row_count)||r.rows.length!==Math.min(r.row_count,2000))throw Error('gl_report_response');
   return r;
