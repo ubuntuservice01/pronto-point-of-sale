@@ -1385,6 +1385,24 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     'Operação não realizada: '+e.message,true);}
    finally{finishBusy();}})();return;
   }
+  if(el.hasAttribute('data-audit-chain-check')||el.hasAttribute('data-audit-chain-proof')){
+   if(grant.role!=='owner'||view!=='audit'||!audit||busy||accessBlocked||client.isScreenLocked?.())return;
+   const b=grant.id;
+   if(el.hasAttribute('data-audit-chain-proof')){
+    const check=audit.integrity;if(check?.business_id!==b)return;
+    const proof={format:'pronto-audit-chain-checkpoint-v1',...check,official_signature:false};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(proof,null,2)],{type:'application/json;charset=utf-8'})),a=document.createElement('a');
+    a.href=url;a.download='pronto-auditoria-integridade-'+check.last_sequence+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+   }
+   if(disconnected())return showMessage('Ligue-se à Internet para verificar a integridade.',true);
+   busy=true;showMessage('A verificar toda a cadeia de auditoria…');
+   const snapshot=audit;
+   try{const check=await client.ownerAuditChainCheck(b);
+    if(grant.id!==b||view!=='audit'||signal.aborted||accessBlocked||client.isScreenLocked?.()||audit!==snapshot)return;
+    audit={...snapshot,integrity:check};render();showMessage(check.valid?'Integridade confirmada.':'Divergência detectada na auditoria.',!check.valid);
+   }catch(e){if(grant.id===b&&audit===snapshot){audit={...snapshot,integrity:null};render();}showMessage('Verificação não concluída: '+String(e.message||e),true);}
+   finally{finishBusy();}return;
+  }
   if(el.hasAttribute('data-audit-prev')||el.hasAttribute('data-audit-next')){
    if(grant.role!=='owner')return;
    auditPage=Math.max(0,auditPage+(el.hasAttribute('data-audit-next')?1:-1));
