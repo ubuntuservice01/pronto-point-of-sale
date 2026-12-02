@@ -140,6 +140,35 @@ export function renderFiscalWorkbench(fiscal,role='owner'){
  return html+'</section>';
 }
 
+
+export function filterPGCAccounts(accounts,query='',accountClass='all'){
+ const fold=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const q=fold(query).trim();
+ return (Array.isArray(accounts)?accounts:[]).filter(a=>(accountClass==='all'||String(a.code).split('.')[0]===accountClass)&&(!q||fold(a.code).includes(q)||fold(a.name).includes(q))).sort((a,b)=>String(a.code).localeCompare(String(b.code),'pt',{numeric:true}));
+}
+export function renderPGC(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const pgc=fiscal?.pgc;
+ let html='<section class="shop-box"><h3>Contabilidade — Plano Geral de Contas (PGC)</h3><p class="shop-help">PGC-PE, Decreto n.º 70/2009. Catálogo de preparação: 433 contas oficiais transcritas e 4 agrupamentos técnicos. Confirme o regime e a classificação com o contabilista. O PGC-NIRF ainda não está disponível. Não são criados lançamentos contabilísticos nesta etapa.</p><form id="shop-pgc-refresh"><button type="submit">Actualizar plano de contas</button></form>';
+ if(!pgc)return html+'<p>Carregue o plano com ligação à Internet.</p></section>';
+ if(!pgc.plan)return html+'<p>Nenhum plano inicializado para esta empresa.</p><form id="shop-pgc-init" class="shop-form"><label>Regime contabilístico<select name="regime"><option value="PGC-PE">PGC-PE — Pequenas empresas</option></select></label><label><input type="checkbox" name="confirmed" required> Confirmo a escolha do regime com o responsável contabilístico.</label><button class="shop-submit" type="submit">Inicializar plano de contas</button></form></section>';
+ const accounts=Array.isArray(pgc.accounts)?pgc.accounts:[];
+ const filter=fiscal.pgcFilter||{},q=String(filter.query||''),cl=String(filter.accountClass||'all');
+ const rows=filterPGCAccounts(accounts,q,cl);
+ const parents=accounts.filter(a=>a.official&&a.active&&String(a.code).includes('.')&&String(a.code).split('.').length<7).sort((a,b)=>String(a.code).localeCompare(String(b.code),'pt',{numeric:true}));
+ const page=Math.max(0,Math.min(Number.isInteger(filter.page)?filter.page:0,Math.max(0,Math.ceil(rows.length/50)-1)));
+ html+='<p><strong>'+esc(pgc.plan.regime)+'</strong> · '+esc(accounts.length)+' registos · '+esc(accounts.filter(a=>a.postable&&a.active).length)+' contas aptas para movimento</p>'+
+ (pgc.possiblyTruncated?'<p class="shop-help">Limite de consulta atingido. A lista pode estar incompleta.</p>':'')+
+ '<form id="shop-pgc-filter" class="shop-form"><label>Pesquisar conta<input name="query" maxlength="100" value="'+esc(q)+'" placeholder="Código, caixa, IVA…"></label><label>Classe<select name="account_class">'+[['all','Todas as classes'],...accounts.filter(a=>!a.parent_code).map(a=>[String(a.code),a.code+' — '+a.name])].map(([value,label])=>'<option value="'+esc(value)+'"'+(cl===value?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label><button type="submit">Pesquisar</button></form>'+
+ '<p>'+esc(rows.length)+' resultados · Página '+esc(page+1)+' de '+esc(Math.max(1,Math.ceil(rows.length/50)))+'</p>'+
+ '<div style="overflow-x:auto"><table><thead><tr><th>Código</th><th>Designação</th><th>Tipo</th><th>Movimento</th></tr></thead><tbody>'+
+ rows.slice(page*50,page*50+50).map(a=>'<tr><td>'+esc(a.code)+'</td><td style="padding-left:'+Math.min(42,(String(a.code).split('.').length-1)*7)+'px">'+esc(a.name)+'</td><td>'+esc(a.official?'Oficial':String(a.code).split('.').at(-1).length===5?'Subconta':'Técnica')+'</td><td>'+esc(a.active?(a.postable?'Sim':'Agrupamento'):'Inactiva')+'</td></tr>').join('')+
+ '</tbody></table></div>'+
+ '<form id="shop-pgc-page" class="shop-form"><label>Página<input type="number" name="page" min="1" max="'+Math.max(1,Math.ceil(rows.length/50))+'" value="'+(page+1)+'" required></label><button type="submit">Ir para página</button></form>'+
+ '<h4>Subconta personalizada</h4><p class="shop-help">O servidor atribui um código interno sob a conta oficial seleccionada. As contas oficiais não são modificadas.</p><form id="shop-pgc-subaccount" class="shop-form"><label>Conta superior<select name="parent" required><option value="">Seleccione</option>'+parents.map(a=>'<option value="'+esc(a.code)+'">'+esc(a.code+' — '+a.name)+'</option>').join('')+'</select></label><label>Designação<input name="name" minlength="2" maxlength="250" required></label><button type="submit" class="shop-submit">Criar subconta</button></form>';
+ return html+'</section>';
+}
+
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
@@ -157,7 +186,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];

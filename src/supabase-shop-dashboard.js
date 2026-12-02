@@ -1989,6 +1989,33 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
+   if(['shop-pgc-refresh','shop-pgc-init','shop-pgc-subaccount','shop-pgc-filter','shop-pgc-page'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id,f=new FormData(form);
+    if(form.id==='shop-pgc-filter'||form.id==='shop-pgc-page'){
+     if(fiscal?.pgc?.businessId!==b)return;
+     const previous=fiscal.pgcFilter||{};
+     const next=form.id==='shop-pgc-filter'?{query:String(f.get('query')||'').slice(0,100),accountClass:String(f.get('account_class')||'all'),page:0}:{...previous,page:Math.max(0,Math.floor(Number(f.get('page'))||1)-1)};
+     fiscal={...fiscal,pgcFilter:next};render();return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para gerir o plano de contas.',true);
+    busy=true;showMessage('A consultar plano contabilístico…');
+    try{
+     if(form.id==='shop-pgc-init'){
+      if(fiscal?.pgc?.businessId!==b||f.get('confirmed')!=='on'||f.get('regime')!=='PGC-PE')throw Error('Confirme o regime contabilístico.');
+      await client.initializePGC(b,'PGC-PE');
+     }
+     if(form.id==='shop-pgc-subaccount'){
+      if(fiscal?.pgc?.businessId!==b||!fiscal.pgc.plan)throw Error('Carregue o plano primeiro.');
+      await client.addPGCSubaccount(b,String(f.get('parent')||''),String(f.get('name')||'').trim());
+     }
+     const pgc=await client.pgcSnapshot(b);
+     if(grant.id!==b)return;
+     fiscal={...fiscal,pgc,pgcFilter:{query:'',accountClass:'all',page:0}};render();showMessage('Plano contabilístico actualizado.');
+    }catch(error){showMessage('Não foi possível concluir a operação: '+String(error.message||error),true);}
+    finally{finishBusy();}
+    return;
+   }
    if(form.classList.contains('shop-fiscal-identity-open')||form.id==='shop-fiscal-sale-identity'||form.id==='shop-fiscal-identity-cancel'){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(form.id==='shop-fiscal-identity-cancel'){fiscal={...fiscal,identityDraft:null};render();return;}
