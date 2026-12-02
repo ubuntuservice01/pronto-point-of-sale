@@ -2241,6 +2241,16 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     finally{finishBusy();}
     return;
    }
+   if(['shop-fiscal-history','shop-fiscal-history-prev','shop-fiscal-history-next'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    if(disconnected())return showMessage('Ligue-se à Internet para consultar o histórico.',true);
+    const b=grant.id,page=Number(new FormData(form).get('page')||0);
+    busy=true;showMessage('A consultar histórico fiscal…');
+    try{const ruleHistory=await client.fiscalRuleHistory(b,page);if(grant.id!==b)return;fiscal={...fiscal,ruleHistory};render();showMessage('Histórico actualizado.');}
+    catch(e){showMessage('Não foi possível consultar o histórico: '+String(e.message||e),true);}
+    finally{finishBusy();}
+    return;
+   }
    if(form.id==='shop-fiscal-settings-form'){
    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal')return;
    if(disconnected())return showMessage('Ligue-se à Internet para guardar a configuração fiscal.',true);
@@ -2830,7 +2840,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(!['owner','manager'].includes(grant.role))throw Error('price_permission');
      if(values.has('allow_fractional')&&!allowsFractionalSale({unit:get('unit'),allowFractional:true}))throw Error('A unidade não permite venda fraccionada');
      payload={product_id:p.id,expected_revision:revision,name:get('name'),category:get('category'),
-      unit:get('unit'),price_cents:toCents(get('price')),min_stock:Number(get('min_stock')),
+      unit:get('unit'),price_cents:toCents(get('price')),price_excludes_vat:values.has('price_excludes_vat'),min_stock:Number(get('min_stock')),
       active:values.has('active'),
       fiscal_treatment:get('fiscal_treatment')||null,
       fiscal_rate_bps:get('fiscal_rate')===''?null:Math.round(Number(get('fiscal_rate').replace(',','.'))*100),

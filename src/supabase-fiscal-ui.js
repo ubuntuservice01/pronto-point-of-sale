@@ -356,6 +356,20 @@ export function renderGLReports(fiscal,role='owner'){
  return html+'</section>';
 }
 
+
+export function renderFiscalRuleHistory(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const h=fiscal?.ruleHistory;
+ const state=v=>v==null?'—':Object.entries(v).filter(([k])=>k!=='business_id').map(([k,x])=>k+': '+(x==null?'—':typeof x==='object'?JSON.stringify(x):String(x))).join(' · ');
+ let html='<section class="shop-box"><h3>Histórico das regras fiscais</h3><p class="shop-help">Registo de alterações a taxas, regimes, categorias e produtos. Não altera vendas anteriores.</p><form id="shop-fiscal-history"><input type="hidden" name="page" value="0"><button type="submit">Consultar histórico</button></form>';
+ if(!h)return html+'</section>';
+ html+='<p>Página '+(h.page+1)+'</p><div style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Tipo / referência</th><th>Operação</th><th>Antes</th><th>Depois</th><th>Utilizador (ID)</th></tr></thead><tbody>'+h.rows.map(r=>'<tr><td>'+esc(r.changed_at)+'</td><td>'+esc(r.scope+' / '+r.record_key)+'</td><td>'+esc(r.action)+'</td><td>'+esc(state(r.before_state))+'</td><td>'+esc(state(r.after_state))+'</td><td>'+esc(r.actor_id||'Sistema')+'</td></tr>').join('')+'</tbody></table></div>';
+ if(!h.rows.length)html+='<p>Sem alterações registadas nesta página.</p>';
+ if(h.page>0)html+='<form id="shop-fiscal-history-prev"><input type="hidden" name="page" value="'+(h.page-1)+'"><button type="submit">Anterior</button></form>';
+ if(h.more)html+='<form id="shop-fiscal-history-next"><input type="hidden" name="page" value="'+(h.page+1)+'"><button type="submit">Seguinte</button></form>';
+ return html+'</section>';
+}
+
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
@@ -365,7 +379,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<label>Enquadramento<select name="tax_regime">'+regimes.map(([v,l])=>'<option value="'+v+'"'+(s.taxRegime===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
   '<label>Data de início das regras<input type="date" name="effective_from" required value="'+esc(s.effectiveFrom)+'"></label>'+
   '<label>Taxa padrão (%)<input name="default_rate" type="number" min="0" max="30" step="0.01" required value="'+(s.defaultRateBps/100).toFixed(2)+'"></label>'+
-  '<label class="shop-check-label"><input type="checkbox" checked disabled> Os preços do catálogo incluem IVA (modo actual)</label>'+
+  '<label class="shop-check-label"><input type="checkbox" checked disabled> O preço final do catálogo inclui IVA. No inventário pode introduzir um preço sem IVA; o servidor calcula o preço final.</label>'+
   '<h4>Regras fiscais por categoria</h4><p class="shop-help">Uma regra por linha: categoria | tratamento | taxa (%) | motivo da isenção (quando aplicável). Exemplo: Livros | reduced | 5 |</p>'+
   '<textarea name="category_rules" rows="5" maxlength="12000" placeholder="Alimentação | standard | 16 |&#10;Livros | reduced | 5 |&#10;Serviços isentos | exempt | 0 | Base legal aplicável">'+
   esc(rules.map(r=>[r.category,r.treatment,(r.rateBps/100).toFixed(2),r.exemptionReason].join(' | ')).join('\n'))+'</textarea>'+
@@ -373,7 +387,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];
