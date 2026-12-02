@@ -40,8 +40,8 @@ Deno.serve(async (req: Request) => {
   const span = (Date.parse(String(to) + "T00:00:00Z") - Date.parse(String(from) + "T00:00:00Z")) / 86400000;
   if (!Number.isFinite(span) || span > 31) return json(400, { error: "period_too_large" });
 
-  const openaiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!openaiKey) return json(503, { error: "ai_not_configured" });
+  const groqKey = Deno.env.get("GROQ_API_KEY");
+  if (!groqKey) return json(503, { error: "ai_not_configured" });
 
   const publishable = (() => {
     try {
@@ -185,16 +185,17 @@ Deno.serve(async (req: Request) => {
   ];
   let aiResponse: Response;
   try {
-    aiResponse = await fetch("https://api.openai.com/v1/responses", {
+    aiResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
-      headers: { Authorization: "Bearer " + openaiKey, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(25000),
       body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") || "gpt-6.2-astra",
-        instructions,
-        input,
-        max_output_tokens: 700,
-        store: false,
+        model: Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-20b",
+        messages: [
+          { role: "system", content: instructions },
+          ...input,
+        ],
+        max_tokens: 700,
       }),
     });
   } catch {
@@ -206,10 +207,8 @@ Deno.serve(async (req: Request) => {
     });
   }
   const result = await aiResponse.json();
-  const answer = Array.isArray(result.output)
-    ? result.output.flatMap((item: any) => item.type === "message" && Array.isArray(item.content)
-      ? item.content.filter((part: any) => part.type === "output_text").map((part: any) => part.text)
-      : []).join("\n").trim()
+  const answer = typeof result.choices?.[0]?.message?.content === "string"
+    ? result.choices[0].message.content.trim()
     : "";
   if (!answer) return json(502, { error: "ai_empty_response" });
   return json(200, { answer, period: { from, to }, model: result.model || null });
