@@ -781,9 +781,10 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   });
  }
  async function fiscalInvoiceRegister(businessId,f){
-  if(!uuid(businessId)||!/^\d{4}-\d{2}-\d{2}$/.test(f?.from||'')||!/^\d{4}-\d{2}-\d{2}$/.test(f?.to||'')||!['all','FT','FR'].includes(f.type)||(f.branch&&!uuid(f.branch))||(f.series&&!uuid(f.series)))throw Error('invoice_register_scope');
-  const r=await call('/rest/v1/rpc/pronto_fiscal_invoice_register',{method:'POST',payload:{p_business:businessId,p_from:f.from,p_to:f.to,p_branch:f.branch||null,p_series:f.series||null,p_type:f.type}});
-  if(r?.business_id!==businessId||r.kind!=='invoice_register'||r.from!==f.from||r.to!==f.to||r.branch_id!==(f.branch||null)||r.series_id!==(f.series||null)||r.type!==f.type||!Array.isArray(r.rows)||!Number.isSafeInteger(r.row_count)||r.rows.length!==Math.min(r.row_count,2000))throw Error('invoice_register_response');return r;
+  if(!uuid(businessId)||!/^\d{4}-\d{2}-\d{2}$/.test(f?.from||'')||!/^\d{4}-\d{2}-\d{2}$/.test(f?.to||'')||!['all','FT','FR','corrections','NC','ND','RC'].includes(f.type)||(f.branch&&!uuid(f.branch))||(f.series&&!uuid(f.series)))throw Error('invoice_register_scope');
+  const correction=['corrections','NC','ND','RC'].includes(f.type),type=f.type==='corrections'?'all':f.type;
+  const r=await call('/rest/v1/rpc/'+(correction?'pronto_fiscal_correction_register':'pronto_fiscal_invoice_register'),{method:'POST',payload:{p_business:businessId,p_from:f.from,p_to:f.to,p_branch:f.branch||null,p_series:f.series||null,p_type:type}});
+  if(r?.business_id!==businessId||r.kind!==(correction?'correction_register':'invoice_register')||r.from!==f.from||r.to!==f.to||r.branch_id!==(f.branch||null)||r.series_id!==(f.series||null)||r.type!==type||!Array.isArray(r.rows)||!Number.isSafeInteger(r.row_count)||r.rows.length!==Math.min(r.row_count,2000))throw Error('invoice_register_response');return r;
  }
  async function fiscalRuleHistory(businessId,page=0){
   if(!uuid(businessId)||!Number.isSafeInteger(page)||page<0||page>100000)throw Error('fiscal_history_scope');

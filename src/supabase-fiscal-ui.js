@@ -324,7 +324,7 @@ const INVOICE_NOTICE='Registo de facturas emitidas (FT/FR). Exclui recibos, nota
 export function parseInvoiceRegister(entries){
  const f=new Map(entries),from=String(f.get('from')||''),to=String(f.get('to')||''),type=String(f.get('type')||'all'),branch=String(f.get('branch')||'')||null,series=String(f.get('series')||'')||null;
  const date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
- if(!date(from)||!date(to)||from>to||(Date.parse(to)-Date.parse(from))/86400000>366||!['all','FT','FR'].includes(type))throw Error('Seleccione um período válido de até 367 dias.');
+ if(!date(from)||!date(to)||from>to||(Date.parse(to)-Date.parse(from))/86400000>366||!['all','FT','FR','corrections','NC','ND','RC'].includes(type))throw Error('Seleccione um período válido de até 367 dias.');
  return {from,to,type,branch,series};
 }
 export function validateInvoiceRegister(r){
@@ -342,31 +342,69 @@ export function validateInvoiceRegister(r){
 const INVOICE_COLUMNS=['Tipo','Número','Data','Série','Sequência','Filial','Emitente','NUIT emitente','Cliente','NUIT cliente','Base (MT)','IVA (MT)','Total (MT)','ID documento','ID venda','Emitido em','ID operador'];
 const invoiceMoney=v=>BigInt(v)<=999999999999999n?Number(v)/100:glExactMoney(v);
 const invoiceRow=(x,money)=>[x.type,x.number,x.date,x.series,x.sequence,x.branch,x.seller_name,x.seller_nuit,x.customer_name,x.customer_nuit,money(x.net_cents),money(x.vat_cents),money(x.total_cents),x.id,x.sale_id,x.issued_at,x.issued_by];
+
+const CORRECTION_NOTICE='Notas de crédito (NC) reduzem vendas e IVA; notas de débito (ND) aumentam. Recibos (RC) comprovam liquidação de facturas e não constituem nova venda nem novo IVA. Valores dos documentos apresentados em montantes absolutos. Não é SAF-T nem declaração fiscal.';
+export function validateCorrectionRegister(r){
+ if(r?.kind!=='correction_register'||r.complete!==true||r.currency!=='MZN'||r.invalid_count!==0||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Registo incompleto ou inconsistente.');
+ const c=v=>{if(typeof v!=='string'||! /^\d+$/.test(v))throw Error('Valor fiscal inválido.');return BigInt(v);};
+ const t={nc_count:0,nd_count:0,rc_count:0,nc_net:0n,nc_vat:0n,nc_total:0n,nd_net:0n,nd_vat:0n,nd_total:0n,rc_total:0n},ids=new Set(),numbers=new Set();
+ for(const x of r.rows){
+  const key=x.type+'|'+x.number;
+  if(!x.id||ids.has(x.id)||!x.number||numbers.has(key)||!['NC','ND','RC'].includes(x.type)||x.currency!=='MZN'||x.date<r.from||x.date>r.to||(r.type!=='all'&&x.type!==r.type)||(r.series_id&&x.series_id!==r.series_id)||!x.original_id||!x.original_number||!['FT','FR'].includes(x.original_type))throw Error('Documento ou referência original inválidos.');
+  ids.add(x.id);numbers.add(key);
+  const n=c(x.net_cents),v=c(x.vat_cents),g=c(x.total_cents),p=x.type.toLowerCase();
+  if(n+v!==g)throw Error('Total do documento inconsistente.');
+  t[p+'_count']++;
+  if(p==='rc'){
+   if(v!==0n||x.original_type!=='FT'||!x.payment_id||x.settlement_only!==true)throw Error('Recibo inválido.');
+   t.rc_total+=g;
+  }else{
+   if(x.settlement_only!==false||typeof x.reason!=='string'||x.reason.trim().length<5)throw Error('Nota sem motivo válido.');
+   t[p+'_net']+=n;t[p+'_vat']+=v;t[p+'_total']+=g;
+  }
+ }
+ for(const [k,v] of Object.entries(t))if(typeof v==='bigint'?c(r[k])!==v:r[k]!==v)throw Error('Totais fiscais inconsistentes: '+k);
+ for(const k of ['net','vat','total'])if(r['adjustment_'+k]!==String(t['nd_'+k]-t['nc_'+k]))throw Error('Regularização líquida inconsistente.');
+ return true;
+}
+const CORRECTION_COLUMNS=['Tipo','Número','Data','Série','Sequência','Filial','Emitente','NUIT emitente','Cliente','NUIT cliente','Factura original','Tipo original','Motivo','Base NC/ND (MT)','IVA NC/ND (MT)','Total NC/ND (MT)','Liquidação RC (MT)','Método pagamento','Referência pagamento','ID pagamento','ID documento','ID original','ID venda','Emitido em','ID operador'];
+const correctionRow=(x,m)=>[x.type,x.number,x.date,x.series,x.sequence,x.branch,x.seller_name,x.seller_nuit,x.customer_name,x.customer_nuit,x.original_number,x.original_type,x.reason,x.type==='RC'?'':m(x.net_cents),x.type==='RC'?'':m(x.vat_cents),x.type==='RC'?'':m(x.total_cents),x.type==='RC'?m(x.total_cents):'',x.payment_method,x.payment_reference,x.payment_id,x.id,x.original_id,x.sale_id,x.issued_at,x.issued_by];
+function correctionSummary(r){
+ return [['Âmbito',CORRECTION_NOTICE],['Filial',r.branch_name],['Série',r.series_name],['Tipo',r.type],['Documentos',r.row_count],['NC — quantidade',r.nc_count],['NC — base',glExactMoney(r.nc_net)],['NC — IVA',glExactMoney(r.nc_vat)],['NC — total',glExactMoney(r.nc_total)],['ND — quantidade',r.nd_count],['ND — base',glExactMoney(r.nd_net)],['ND — IVA',glExactMoney(r.nd_vat)],['ND — total',glExactMoney(r.nd_total)],['Regularização líquida — base',glExactMoney(r.adjustment_net)],['Regularização líquida — IVA',glExactMoney(r.adjustment_vat)],['Regularização líquida — total',glExactMoney(r.adjustment_total)],['RC — quantidade',r.rc_count],['RC — liquidações (fora das vendas)',glExactMoney(r.rc_total)],['Consulta gerada em',r.generated_at]];
+}
+export function correctionRegisterDocumentData(r){
+ validateCorrectionRegister(r);
+ const rows=r.rows;
+ return {title:'Registo de notas de crédito, débito e recibos — preparação',period:r.from+' a '+r.to,summary:correctionSummary(r),sections:[{title:'Notas de crédito e débito — valores absolutos',columns:CORRECTION_COLUMNS,rows:rows.filter(x=>x.type!=='RC').map(x=>correctionRow(x,invoiceMoney))},{title:'Recibos — liquidações, não vendas',columns:CORRECTION_COLUMNS,rows:rows.filter(x=>x.type==='RC').map(x=>correctionRow(x,invoiceMoney))}]};
+}
+
 export function invoiceRegisterDocumentData(r){
+ if(r?.kind==='correction_register')return correctionRegisterDocumentData(r);
  validateInvoiceRegister(r);
  return {title:'Registo de facturas emitidas — preparação',period:r.from+' a '+r.to,summary:[['Âmbito',INVOICE_NOTICE],['Filial',r.branch_name],['Série',r.series_name],['Tipo',r.type],['Documentos',r.row_count],['Base tributável / líquida',glExactMoney(r.net_cents)],['IVA',glExactMoney(r.vat_cents)],['Total',glExactMoney(r.total_cents)],['Consulta gerada em',r.generated_at]],sections:[{title:'Facturas emitidas',columns:INVOICE_COLUMNS,rows:r.rows.map(x=>invoiceRow(x,invoiceMoney))}]};
 }
 export function invoiceRegisterCSV(r){
- validateInvoiceRegister(r);
+ const correction=r?.kind==='correction_register';if(correction)validateCorrectionRegister(r);else validateInvoiceRegister(r);
  const exact=v=>{const n=BigInt(v);return (n/100n).toString()+'.'+(n%100n).toString().padStart(2,'0');};
  const safe=v=>{let s=String(v??'');if(/^[\s]*[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
- return '\uFEFF'+[INVOICE_COLUMNS,...r.rows.map(x=>invoiceRow(x,exact))].map(row=>row.map(safe).join(';')).join('\r\n');
+ return '\uFEFF'+[correction?CORRECTION_COLUMNS:INVOICE_COLUMNS,...r.rows.map(x=>correction?correctionRow(x,exact):invoiceRow(x,exact))].map(row=>row.map(safe).join(';')).join('\r\n');
 }
 export function renderInvoiceRegister(fiscal,role='owner'){
  if(role!=='owner')return '';
  const f=fiscal?.invoiceFilter||{},r=fiscal?.invoiceRegister,options=fiscal?.invoiceOptions||{},month=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),today=['year','month','day'].map(k=>month.find(x=>x.type===k).value).join('-');
- let html='<section class="shop-box"><h3>Exportação do registo de facturas</h3><p class="shop-help">'+esc(INVOICE_NOTICE)+'</p><form id="shop-invoice-options"><button type="submit">Actualizar filiais e séries</button></form><form id="shop-invoice-register" class="shop-form"><label>De<input type="date" name="from" required value="'+esc(f.from||today.slice(0,7)+'-01')+'"></label><label>Até<input type="date" name="to" required value="'+esc(f.to||today)+'"></label><label>Tipo<select name="type">'+[['all','FT e FR'],['FT','Facturas'],['FR','Facturas-recibo']].map(([k,l])=>'<option value="'+k+'"'+(f.type===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label><label>Filial<select name="branch"><option value="">Todas</option>'+((options.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(f.branch===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join(''))+'</select></label><label>Série<select name="series"><option value="">Todas</option>'+((options.series||[]).filter(s=>['FT','FR'].includes(s.document_type)).map(s=>'<option value="'+esc(s.id)+'"'+(f.series===s.id?' selected':'')+'>'+esc(s.document_type+' '+s.series_code+' / '+s.fiscal_year)+'</option>').join(''))+'</select></label><button type="submit" class="shop-submit">Gerar registo de facturas</button></form>';
+ let html='<section class="shop-box"><h3>Exportação de documentos fiscais</h3><p class="shop-help">'+esc(INVOICE_NOTICE+' '+CORRECTION_NOTICE)+'</p><form id="shop-invoice-options"><button type="submit">Actualizar filiais e séries</button></form><form id="shop-invoice-register" class="shop-form"><label>De<input type="date" name="from" required value="'+esc(f.from||today.slice(0,7)+'-01')+'"></label><label>Até<input type="date" name="to" required value="'+esc(f.to||today)+'"></label><label>Tipo<select name="type">'+[['all','FT e FR'],['FT','Facturas'],['FR','Facturas-recibo'],['corrections','NC, ND e RC'],['NC','Notas de crédito'],['ND','Notas de débito'],['RC','Recibos']].map(([k,l])=>'<option value="'+k+'"'+(f.type===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label><label>Filial<select name="branch"><option value="">Todas</option>'+((options.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(f.branch===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join(''))+'</select></label><label>Série<select name="series"><option value="">Todas</option>'+((options.series||[]).filter(s=>['FT','FR','NC','ND','RC'].includes(s.document_type)).map(s=>'<option value="'+esc(s.id)+'"'+(f.series===s.id?' selected':'')+'>'+esc(s.document_type+' '+s.series_code+' / '+s.fiscal_year)+'</option>').join(''))+'</select></label><button type="submit" class="shop-submit">Gerar registo fiscal</button></form>';
  if(!r)return html+'</section>';
- html+='<p>'+esc(r.from+' a '+r.to)+' · '+esc(r.branch_name)+' · '+esc(r.series_name)+'</p><p>Documentos: '+esc(r.row_count)+' · Base: '+esc(glExactMoney(r.net_cents))+' · IVA: '+esc(glExactMoney(r.vat_cents))+' · Total: '+esc(glExactMoney(r.total_cents))+'</p>';
- let valid=false;try{valid=validateInvoiceRegister(r);}catch(e){html+='<p role="alert">'+esc(e.message)+'</p>';}
+ const correction=r.kind==='correction_register';
+ html+='<p>'+esc(r.from+' a '+r.to)+' · '+esc(r.branch_name)+' · '+esc(r.series_name)+'</p>'+(correction?correctionSummary(r).slice(4).map(([k,v])=>'<p>'+esc(k)+': '+esc(v)+'</p>').join(''):'<p>Documentos: '+esc(r.row_count)+' · Base: '+esc(glExactMoney(r.net_cents))+' · IVA: '+esc(glExactMoney(r.vat_cents))+' · Total: '+esc(glExactMoney(r.total_cents))+'</p>');
+ let valid=false;try{valid=correction?validateCorrectionRegister(r):validateInvoiceRegister(r);}catch(e){html+='<p role="alert">'+esc(e.message)+'</p>';}
  if(valid)html+='<form id="shop-invoice-pdf"><button type="submit">Imprimir / Guardar PDF</button></form><form id="shop-invoice-xlsx"><button type="submit">Exportar Excel</button></form><form id="shop-invoice-csv"><button type="submit">Exportar CSV</button></form>';
  const pages=Math.max(1,Math.ceil(r.rows.length/50)),page=Math.max(0,Math.min(fiscal.invoicePage||0,pages-1));
- html+='<div style="overflow-x:auto"><table><thead><tr><th>Número</th><th>Data</th><th>Cliente</th><th>NUIT</th><th>Base</th><th>IVA</th><th>Total</th></tr></thead><tbody>'+r.rows.slice(page*50,page*50+50).map(x=>'<tr>'+[x.number,x.date,x.customer_name,x.customer_nuit,glExactMoney(x.net_cents),glExactMoney(x.vat_cents),glExactMoney(x.total_cents)].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>Página '+(page+1)+' de '+pages+'</p><form id="shop-invoice-page"><label>Página<input type="number" name="page" required min="1" max="'+pages+'" value="'+(page+1)+'"></label><button type="submit">Consultar página</button></form>';
+ html+='<div style="overflow-x:auto"><table><thead><tr><th>Número</th><th>Data</th><th>Cliente</th><th>NUIT</th>'+(correction?'<th>Factura original</th><th>Motivo</th><th>Base NC/ND</th><th>IVA NC/ND</th><th>Total NC/ND</th><th>Liquidação RC</th>':'<th>Base</th><th>IVA</th><th>Total</th>')+'</tr></thead><tbody>'+r.rows.slice(page*50,page*50+50).map(x=>'<tr>'+[x.number,x.date,x.customer_name,x.customer_nuit,...(correction?[x.original_number,x.reason,x.type==='RC'?'—':glExactMoney(x.net_cents),x.type==='RC'?'—':glExactMoney(x.vat_cents),x.type==='RC'?'—':glExactMoney(x.total_cents),x.type==='RC'?glExactMoney(x.total_cents):'—']:[glExactMoney(x.net_cents),glExactMoney(x.vat_cents),glExactMoney(x.total_cents)])].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>Página '+(page+1)+' de '+pages+'</p><form id="shop-invoice-page"><label>Página<input type="number" name="page" required min="1" max="'+pages+'" value="'+(page+1)+'"></label><button type="submit">Consultar página</button></form>';
  return html+'</section>';
 }
 
 export function glReportDocumentData(r){
- if(r?.kind==='invoice_register')return invoiceRegisterDocumentData(r);
+ if(['invoice_register','correction_register'].includes(r?.kind))return invoiceRegisterDocumentData(r);
  if(r?.kind==='vat_assessment')return vatDocumentData(r);
  if(r?.kind==='trial_balance')return trialBalanceDocumentData(r);
  if(!r||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Relatório incompleto. Reduza o período ou seleccione uma filial/conta.');

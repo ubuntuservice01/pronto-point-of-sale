@@ -2003,13 +2003,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     }
     if(form.id==='shop-invoice-csv'){
      if(r?.business_id!==b)return;
-     try{const url=URL.createObjectURL(new Blob([invoiceRegisterCSV(r)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-facturas-'+r.from+'-'+r.to+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+     try{const url=URL.createObjectURL(new Blob([invoiceRegisterCSV(r)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-'+(r.kind==='correction_register'?'notas-recibos':'facturas')+'-'+r.from+'-'+r.to+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
      catch(e){showMessage(String(e.message||e),true);}return;
     }
     if(form.id==='shop-invoice-xlsx'){
      if(r?.business_id!==b)return;
      busy=true;showMessage('A preparar Excel de facturas…');
-     try{await downloadBrandedExcel({...invoiceRegisterDocumentData(r),filename:'pronto-facturas-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel preparado.');}
+     try{await downloadBrandedExcel({...invoiceRegisterDocumentData(r),filename:'pronto-'+(r.kind==='correction_register'?'notas-recibos':'facturas')+'-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel preparado.');}
      catch(e){showMessage(String(e.message||e),true);}finally{finishBusy();}return;
     }
     if(disconnected())return showMessage('Ligue-se à Internet para consultar as facturas.',true);
