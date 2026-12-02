@@ -51,7 +51,7 @@ const cell=(row,index,value,style=0)=>{
  const v=String(value??'').replace(/\u00a0/g,' ').trim();
  if(/^-?(?:\d{1,3}(?:[ .]\d{3})*|\d+),\d{2} MT$/.test(v)){
   const number=Number(v.replace(/ MT$/,'').replace(/[ .]/g,'').replace(',','.'));
-  if(Number.isFinite(number))return '<c r="'+ref+'" s="3"><v>'+number.toFixed(2)+'</v></c>';
+  if(Number.isFinite(number)&&BigInt(v.replace(/ MT$/,'').replace(/[ .,]/g,''))<=999999999999999n&&BigInt(v.replace(/ MT$/,'').replace(/[ .,]/g,''))>=-999999999999999n)return '<c r="'+ref+'" s="3"><v>'+number.toFixed(2)+'</v></c>';
  }
  return '<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
 };

@@ -1,3 +1,4 @@
+import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
 import {customerBasket,customerDisplay,clearCustomerDisplay,mountCustomerDisplaySettings} from './ui/pronto-customer-display.js';
 import {mountWindowsReceiptSettings,readWindowsReceiptLayout,windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {cashNoticeLabels,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
@@ -125,7 +126,22 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  alertDays=readAlertDays();
  // The same identity, colours and logo are reused by each formatted workbook.
- const downloadBrandedExcel=async({title,period,summary=[],sections=[],filename})=>{
+ const fiscalDownloadBlob=async(blob,filename,r)=>{
+  const b=grant.id;
+  if(r?.business_id!==b||grant.role!=='owner'||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Exportação fiscal sem autorização.');
+  const manifest=await fiscalIntegrityManifest(blob,{filename,businessId:b,kind:r.kind,from:r.from,to:r.to});
+  if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Sessão alterada durante a exportação.');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  fiscal={...fiscal,integrityManifest:manifest,integrityResult:''};render();
+ };
+ const printFiscalReport=async(win,r,b)=>{
+  // Print-to-PDF is browser controlled: identify the validated source, not inaccessible PDF bytes.
+  glReportDocumentData(r);
+  const hash=await fiscalSHA256(JSON.stringify(r));
+  if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Sessão alterada durante a exportação.');
+  win.opener=null;win.document.write(glReportPrintHTML(r,branding,hash));win.document.close();
+ };
+ const downloadBrandedExcel=async({title,period,summary=[],sections=[],filename,fiscalSource=null})=>{
   let logoPng=null;
   if(branding?.logoPath){
    try{
@@ -144,6 +160,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    }catch{/* The report remains available if the private logo is temporarily unavailable. */}
   }
   const bytes=buildBrandedXLSX({branding,title,period,summary,sections,logoPng});
+  if(fiscalSource)return fiscalDownloadBlob(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename,fiscalSource);
   const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const link=document.createElement('a');
   link.href=url;link.download=filename;
@@ -1989,6 +2006,22 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
+   if(['shop-fiscal-integrity-manifest','shop-fiscal-integrity-verify'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id;
+    if(form.id==='shop-fiscal-integrity-manifest'){
+     const m=fiscal?.integrityManifest;if(m?.business_id!==b)return;
+     const url=URL.createObjectURL(new Blob([JSON.stringify(m,null,2)],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=m.filename+'.integridade.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+    }
+    const f=new FormData(form),file=f.get('file'),proof=f.get('manifest');
+    if(!file?.size||!proof?.size||proof.size>65536||file.size>100*1024*1024)return showMessage('Seleccione um ficheiro até 100 MB e o comprovativo original.',true);
+    busy=true;
+    try{const m=JSON.parse(await proof.text());if(m.business_id!==b)throw Error('Comprovativo de outra empresa.');
+     const v=await verifyFiscalFile(file,m);if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())return;
+     fiscal={...fiscal,integrityResult:v.matches?'Integridade confirmada: ficheiro idêntico ao comprovativo fornecido.':'Divergência: ficheiro alterado, danificado ou comprovativo incorrecto.'};render();showMessage(fiscal.integrityResult,!v.matches);
+    }catch(e){if(grant.id===b){fiscal={...fiscal,integrityResult:''};render();}showMessage(String(e.message||e),true);}
+    finally{finishBusy();}return;
+   }
    if(['shop-fiscal-interchange','shop-fiscal-interchange-download','shop-fiscal-interchange-xml'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     const b=grant.id;
@@ -2004,14 +2037,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
       const parsed=new DOMParser().parseFromString(r.xml_text,'application/xml'),rootNode=parsed.documentElement;
       const field=k=>rootNode.getElementsByTagNameNS(r.namespace,k)[0]?.textContent;
       if(parsed.getElementsByTagName('parsererror').length||rootNode.localName!=='AuditFile'||rootNode.namespaceURI!==r.namespace||rootNode.getAttribute('experimental')!=='true'||rootNode.getAttribute('submissionAllowed')!=='false'||field('InternalCompanyID')!==b||field('StartDate')!==r.from||field('EndDate')!==r.to)throw Error('fiscal_xml_invalid');
-      const url=URL.createObjectURL(new Blob([r.xml_text],{type:'application/xml;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-saft-referencia-pt-mz-'+r.from.slice(0,7)+'.xml';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+      await fiscalDownloadBlob(new Blob([r.xml_text],{type:'application/xml;charset=utf-8'}),'pronto-saft-referencia-pt-mz-'+r.from.slice(0,7)+'.xml',r);
       showMessage('XML de referência preparado. Homologação AT pendente.');
      }catch(e){showMessage('Não foi possível gerar XML: '+String(e.message||e),true);}
      finally{finishBusy();}return;
     }
     if(form.id==='shop-fiscal-interchange-download'){
      const r=fiscal?.interchangeSource;if(r?.business_id!==b)return;
-     try{const raw=validateFiscalInterchangeSource(r),url=URL.createObjectURL(new Blob([raw],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-dados-internos-nao-saft-'+r.from.slice(0,7)+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}catch(e){showMessage(String(e.message||e),true);}return;
+     try{const raw=validateFiscalInterchangeSource(r);await fiscalDownloadBlob(new Blob([raw],{type:'application/json;charset=utf-8'}),'pronto-dados-internos-nao-saft-'+r.from.slice(0,7)+'.json',r);}catch(e){showMessage(String(e.message||e),true);}return;
     }
     if(disconnected())return showMessage('Ligue-se à Internet para preparar a extracção.',true);
     const month=String(new FormData(form).get('month')||'');
@@ -2027,15 +2060,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(form.id==='shop-fiscal-maps-pdf'){
      if(r?.business_id!==b)return;
      const win=window.open('','_blank');if(!win)return showMessage('Autorize a janela de impressão.',true);
-     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}catch(e){win.close();showMessage(String(e.message||e),true);}return;
+     try{await printFiscalReport(win,r,b);}catch(e){win.close();showMessage(String(e.message||e),true);}return;
     }
     if(form.id==='shop-fiscal-maps-csv'){
      if(r?.business_id!==b)return;
-     try{const index=Number(new FormData(form).get('section'));const url=URL.createObjectURL(new Blob([monthlyFiscalMapCSV(r,index)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-mapa-'+r.from.slice(0,7)+'-'+index+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}catch(e){showMessage(String(e.message||e),true);}return;
+     try{const index=Number(new FormData(form).get('section'));await fiscalDownloadBlob(new Blob([monthlyFiscalMapCSV(r,index)],{type:'text/csv;charset=utf-8'}),'pronto-mapa-'+r.from.slice(0,7)+'-'+index+'.csv',r);}catch(e){showMessage(String(e.message||e),true);}return;
     }
     if(form.id==='shop-fiscal-maps-xlsx'){
      if(r?.business_id!==b)return;
-     busy=true;try{await downloadBrandedExcel({...monthlyFiscalMapData(r),filename:'pronto-mapas-'+r.from.slice(0,7)+'.xlsx'});showMessage('Excel preparado.');}catch(e){showMessage(String(e.message||e),true);}finally{finishBusy();}return;
+     busy=true;try{await downloadBrandedExcel({...monthlyFiscalMapData(r),fiscalSource:r,filename:'pronto-mapas-'+r.from.slice(0,7)+'.xlsx'});showMessage('Excel preparado.');}catch(e){showMessage(String(e.message||e),true);}finally{finishBusy();}return;
     }
     if(disconnected())return showMessage('Ligue-se à Internet para gerar os mapas.',true);
     const month=String(new FormData(form).get('month')||'');
@@ -2055,17 +2088,17 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(form.id==='shop-invoice-pdf'){
      if(r?.business_id!==b)return;
      const win=window.open('','_blank');if(!win)return showMessage('Autorize a janela de impressão.',true);
-     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}catch(e){win.close();showMessage(String(e.message||e),true);}return;
+     try{await printFiscalReport(win,r,b);}catch(e){win.close();showMessage(String(e.message||e),true);}return;
     }
     if(form.id==='shop-invoice-csv'){
      if(r?.business_id!==b)return;
-     try{const url=URL.createObjectURL(new Blob([invoiceRegisterCSV(r)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-'+(r.kind==='correction_register'?'notas-recibos':'facturas')+'-'+r.from+'-'+r.to+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+     try{await fiscalDownloadBlob(new Blob([invoiceRegisterCSV(r)],{type:'text/csv;charset=utf-8'}),'pronto-'+(r.kind==='correction_register'?'notas-recibos':'facturas')+'-'+r.from+'-'+r.to+'.csv',r);}
      catch(e){showMessage(String(e.message||e),true);}return;
     }
     if(form.id==='shop-invoice-xlsx'){
      if(r?.business_id!==b)return;
      busy=true;showMessage('A preparar Excel de facturas…');
-     try{await downloadBrandedExcel({...invoiceRegisterDocumentData(r),filename:'pronto-'+(r.kind==='correction_register'?'notas-recibos':'facturas')+'-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel preparado.');}
+     try{await downloadBrandedExcel({...invoiceRegisterDocumentData(r),fiscalSource:r,filename:'pronto-'+(r.kind==='correction_register'?'notas-recibos':'facturas')+'-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel preparado.');}
      catch(e){showMessage(String(e.message||e),true);}finally{finishBusy();}return;
     }
     if(disconnected())return showMessage('Ligue-se à Internet para consultar as facturas.',true);
@@ -2086,7 +2119,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(r?.business_id!==b)return showMessage('Calcule primeiro o IVA.',true);
      const win=window.open('','_blank');
      if(!win)return showMessage('Autorize a janela de impressão.',true);
-     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}
+     try{await printFiscalReport(win,r,b);}
      catch(e){win.close();showMessage(String(e.message||e),true);}
      return;
     }
@@ -2094,7 +2127,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      const r=fiscal?.vatAssessment;
      if(r?.business_id!==b)return showMessage('Calcule primeiro o IVA.',true);
      busy=true;showMessage('A preparar Excel do IVA…');
-     try{await downloadBrandedExcel({...vatDocumentData(r),filename:'pronto-iva-'+r.from.slice(0,7)+'.xlsx'});showMessage('Excel preparado.');}
+     try{await downloadBrandedExcel({...vatDocumentData(r),fiscalSource:r,filename:'pronto-iva-'+r.from.slice(0,7)+'.xlsx'});showMessage('Excel preparado.');}
      catch(e){showMessage(String(e.message||e),true);}
      finally{finishBusy();}
      return;
@@ -2133,7 +2166,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(r?.business_id!==b||r.complete!==true)return showMessage('Gere um relatório completo primeiro.',true);
      const win=window.open('','_blank');
      if(!win)return showMessage('Autorize a janela de impressão.',true);
-     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}
+     try{await printFiscalReport(win,r,b);}
      catch(error){win.close();showMessage(String(error.message||error),true);}
      return;
     }
@@ -2141,7 +2174,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      const r=fiscal?.glReport;
      if(r?.business_id!==b||r.complete!==true)return showMessage('Gere um relatório completo primeiro.',true);
      busy=true;showMessage('A preparar Excel contabilístico…');
-     try{await downloadBrandedExcel({...glReportDocumentData(r),filename:'pronto-'+r.kind+'-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel contabilístico preparado.');}
+     try{await downloadBrandedExcel({...glReportDocumentData(r),fiscalSource:r,filename:'pronto-'+r.kind+'-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel contabilístico preparado.');}
      catch(error){showMessage(String(error.message||error),true);}
      finally{finishBusy();}
      return;

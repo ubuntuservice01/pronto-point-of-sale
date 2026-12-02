@@ -1,3 +1,4 @@
+import {validateJournalLedger} from './fiscal-export-integrity.js';
 import {esc,MONEY} from './supabase-shop-core.js';
 const regimes=[['vat_registered','Regime normal de IVA'],['small_taxpayer','Pequeno contribuinte'],['exempt','Isento'],['not_registered','Não registado para IVA']];
 export function normalizeFiscalSnapshot(raw){
@@ -471,6 +472,7 @@ export function glReportDocumentData(r){
  if(r?.kind==='vat_assessment')return vatDocumentData(r);
  if(r?.kind==='trial_balance')return trialBalanceDocumentData(r);
  if(!r||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Relatório incompleto. Reduza o período ou seleccione uma filial/conta.');
+ validateJournalLedger(r);
  const ledger=r.kind==='ledger',title=ledger?'Razão Geral — preparação':'Diário Contabilístico — preparação';
  const summary=[['Estado',GL_REPORT_NOTICE],['Filial',r.branch_name||'Filiais autorizadas'],['Conta',r.account?[r.account,r.account_name].filter(Boolean).join(' — '):'Todas'],['Lançamentos',r.entry_count],['Linhas',r.row_count],['Total a débito',glExactMoney(r.debit_cents)],['Total a crédito',glExactMoney(r.credit_cents)]];
  if(ledger)summary.push(['Saldo inicial',glBalance(r.opening_cents)],['Saldo final',glBalance(r.closing_cents)]);
@@ -479,8 +481,9 @@ export function glReportDocumentData(r){
  const rows=r.rows.map(x=>[x.date,[x.entry_id,x.reference].filter(Boolean).join(' / '),x.branch,x.code,x.name,glExactMoney(x.debit_cents),glExactMoney(x.credit_cents),...(ledger?[glBalance(x.balance_cents)]:[])]);
  return {title,period:r.from+' a '+r.to,summary,sections:[{title:'Movimentos contabilísticos',columns,rows}]};
 }
-export function glReportPrintHTML(r,branding={}){
+export function glReportPrintHTML(r,branding={},sourceHash=''){
  const p=glReportDocumentData(r);branding=branding||{};
+ if(sourceHash)p.summary.push(['SHA-256 dos dados de origem (não do PDF)',sourceHash]);
  return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(p.title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px Arial,sans-serif;color:#18232d}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}th,td{padding:5px;border-bottom:1px solid #aaa;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h2>'+esc(branding.displayName||'Pronto POS')+'</h2><p>'+esc(branding.nuit?'NUIT: '+branding.nuit:'')+' '+esc(branding.address||'')+'</p><h1>'+esc(p.title)+'</h1><p>'+esc(p.period)+'</p>'+p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+p.sections.map(s=>'<table><thead><tr>'+s.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</body></html>';
 }
 export function renderGLReports(fiscal,role='owner'){
@@ -538,6 +541,15 @@ export function renderFiscalInterchange(fiscal,role='owner'){
  return html+'<p>Limitações: data da factura do fornecedor, autofacturação e esquema oficial ainda não suportados. Dados para análise técnica, não para submissão.</p><form id="shop-fiscal-interchange-download"><button type="submit">Descarregar dados internos JSON</button></form><form id="shop-fiscal-interchange-xml"><button type="submit" class="shop-submit">Exportar SAF-T — modelo de referência PT (XML)</button></form></section>';
 }
 
+
+export function renderFiscalIntegrity(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const m=fiscal?.integrityManifest;
+ let html='<section class="shop-box"><h3>Validação de integridade dos ficheiros</h3><p class="shop-help">Os ficheiros XML, JSON, CSV e Excel fiscais são acompanhados de um comprovativo SHA-256 dos bytes descarregados. Guarde o comprovativo separadamente. Este controlo não é assinatura digital ou validação oficial da AT. Para PDF de impressão, o hash identifica os dados de origem, não os bytes do PDF final.</p>';
+ if(m)html+='<p>Último ficheiro: '+esc(m.filename)+'</p><p>SHA-256: <code style="overflow-wrap:anywhere">'+esc(m.sha256)+'</code></p><form id="shop-fiscal-integrity-manifest"><button type="submit">Descarregar comprovativo de integridade</button></form>';
+ return html+'<form id="shop-fiscal-integrity-verify" class="shop-form"><label>Ficheiro fiscal<input type="file" name="file" required></label><label>Comprovativo JSON original<input type="file" name="manifest" accept=".json,application/json" required></label><button type="submit">Verificar integridade</button></form>'+(fiscal?.integrityResult?'<p role="status">'+esc(fiscal.integrityResult)+'</p>':'')+'</section>';
+}
+
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
@@ -555,7 +567,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role)+renderFiscalIntegrity(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];

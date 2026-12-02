@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile,validateJournalLedger} from '../src/fiscal-export-integrity.js';
+const meta={filename:'pronto-facturas.csv',businessId:'qa',kind:'invoice_register',from:'2026-01-01',to:'2026-01-31'};
+test('SHA-256 known vector',async()=>assert.equal(await fiscalSHA256('abc',webcrypto),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'));
+test('same bytes pass; changed bytes and truncation fail',async()=>{const f=new Blob(['abc']),m=await fiscalIntegrityManifest(f,meta,webcrypto);assert.equal((await verifyFiscalFile(f,m,webcrypto)).matches,true);assert.equal((await verifyFiscalFile(new Blob(['abd']),m,webcrypto)).matches,false);assert.equal((await verifyFiscalFile(new Blob(['ab']),m,webcrypto)).matches,false);});
+test('invalid manifest fails',async()=>{await assert.rejects(verifyFiscalFile(new Blob(['abc']),{algorithm:'MD5'},webcrypto));});
+const d={entry_id:'a',line_no:1,code:'1.1',date:'2026-01-01',debit_cents:'100',credit_cents:'0'},c={...d,line_no:2,code:'7.1',debit_cents:'0',credit_cents:'100'};
+const r={kind:'journal',from:'2026-01-01',to:'2026-01-31',complete:true,row_count:2,entry_count:1,debit_cents:'100',credit_cents:'100',rows:[d,c]};
+test('journal reconciles and rejects duplicates, mismatched and incomplete rows',()=>{assert.equal(validateJournalLedger(r),true);assert.throws(()=>validateJournalLedger({...r,rows:[d,d]}));assert.throws(()=>validateJournalLedger({...r,credit_cents:'0'}));assert.throws(()=>validateJournalLedger({...r,complete:false}));});
+test('ledger running balance reconciles',()=>{const l={...r,kind:'ledger',account:'1.1',row_count:1,credit_cents:'0',opening_cents:'50',closing_cents:'150',rows:[{...d,balance_cents:'150'}]};assert.equal(validateJournalLedger(l),true);assert.throws(()=>validateJournalLedger({...l,closing_cents:'149'}));});
