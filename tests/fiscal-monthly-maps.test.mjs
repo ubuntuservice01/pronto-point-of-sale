@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateMonthlyFiscalMaps,monthlyFiscalMapData,monthlyFiscalMapCSV} from '../src/supabase-fiscal-ui.js';
+const r={business_id:'qa',kind:'monthly_fiscal_maps',currency:'MZN',preparation_only:true,complete:true,from:'2026-01-01',to:'2026-01-31',sales_count:2,input_count:1,missing_sales:0,pending_inputs:0,summary:{net:'9000',vat:'1440',gross:'10440',purchase_gross:'5800',expense_gross:'0',input_posted_vat:'800',input_declared_vat:'800',input_missing_metadata:0,unposted:0,invalid:0},sales:[{id:'1',type:'FT',number:'FT 1',date:'2026-01-01',net:'10000',vat:'1600',gross:'11600',posted:true},{id:'2',type:'NC',number:'NC 1',date:'2026-01-02',net:'-1000',vat:'-160',gross:'-1160',posted:true}],inputs:[{id:'3',kind:'purchase',date:'2026-01-03',label:'=QA',net:'5000',vat:'800',gross:'5800',declared_deductible:'800',posted_deductible:'800',valid:true,entry_id:'e',entry_date:'2026-01-03'}],vat:null};
+test('signed totals and missing VAT labelled',()=>{assert.equal(validateMonthlyFiscalMaps(r),true);assert.match(monthlyFiscalMapData(r).sections[2].rows[0][0],/indisponível/);});
+test('reject truncation or inconsistent total',()=>{assert.throws(()=>validateMonthlyFiscalMaps({...r,complete:false}));assert.throws(()=>validateMonthlyFiscalMaps({...r,summary:{...r.summary,vat:'0'}}));});
+test('CSV contains warnings and escapes formulas',()=>assert.match(monthlyFiscalMapCSV(r,1),/"'=QA"/));

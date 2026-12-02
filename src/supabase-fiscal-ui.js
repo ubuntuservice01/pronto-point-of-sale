@@ -403,7 +403,70 @@ export function renderInvoiceRegister(fiscal,role='owner'){
  return html+'</section>';
 }
 
+
+const MAP_NOTICE='Mapas mensais internos de toda a empresa. NC e anulações com sinal negativo; recibos excluídos das vendas. Compras e despesas pela data de registo/anulação, não pela data da factura do fornecedor. Não é declaração fiscal nem SAF-T.';
+const MAP_TYPES={purchase:'Compra',expense:'Despesa',expense_reversal:'Anulação de despesa'};
+export function validateMonthlyFiscalMaps(r){
+ if(r?.kind!=='monthly_fiscal_maps'||r.complete!==true||r.preparation_only!==true||r.currency!=='MZN'||!r.summary||!Array.isArray(r.sales)||!Array.isArray(r.inputs)||r.sales.length!==r.sales_count||r.inputs.length!==r.input_count)throw Error('Mapas incompletos. O limite é 2.000 movimentos por mapa; não exporte dados parciais.');
+ const c=v=>{if(typeof v!=='string'||! /^-?\d+$/.test(v))throw Error('Valor inválido no mapa.');return BigInt(v);};
+ const eq=(a,b)=>{if(a!==b)throw Error('Totais dos mapas inconsistentes.');};
+ const s=r.summary,t={net:0n,vat:0n,gross:0n,purchase_gross:0n,expense_gross:0n,input_posted_vat:0n,input_declared_vat:0n},seen=new Set();
+ let missing=0,unposted=0,pending=0;
+ for(const x of r.sales){
+  if(!x.id||seen.has(x.id)||!x.number||!['FT','FR','NC','ND'].includes(x.type)||x.date<r.from||x.date>r.to)throw Error('Documento inválido.');
+  seen.add(x.id);const n=c(x.net),v=c(x.vat),g=c(x.gross);eq(n+v,g);
+  if(x.type==='NC'?[n,v,g].some(z=>z>0n):[n,v,g].some(z=>z<0n))throw Error('Sinal fiscal inválido.');
+  t.net+=n;t.vat+=v;t.gross+=g;if(!x.posted)unposted++;
+ }
+ seen.clear();
+ for(const x of r.inputs){
+  const key=x.kind+'|'+x.id;if(!x.id||seen.has(key)||!Object.hasOwn(MAP_TYPES,x.kind)||x.date<r.from||x.date>r.to)throw Error('Movimento de compra inválido.');
+  seen.add(key);const g=c(x.gross),posted=c(x.posted_deductible),claim=x.declared_deductible==null?null:c(x.declared_deductible);
+  t[x.kind==='purchase'?'purchase_gross':'expense_gross']+=g;
+  if(x.entry_date&&x.entry_date>=r.from&&x.entry_date<=r.to)t.input_posted_vat+=posted;
+  if(claim!==null)t.input_declared_vat+=claim;
+  if(!x.valid)missing++;
+  else{eq(c(x.net)+c(x.vat),g);if(claim===null|| (x.kind==='expense_reversal'?claim>0n||claim<c(x.vat):claim<0n||claim>c(x.vat)))throw Error('Dedução inválida.');}
+  if(!x.entry_id||x.entry_date!==x.date||!x.valid||claim===null||claim!==posted)pending++;
+ }
+ for(const [k,v] of Object.entries(t))eq(v,c(s[k]));
+ eq(missing,s.input_missing_metadata);eq(unposted,s.unposted);eq(pending,r.pending_inputs);eq(s.invalid,0);
+ if(r.vat){validateVATAssessment(r.vat);if(r.vat.business_id!==r.business_id||r.vat.from!==r.from||r.vat.to!==r.to)throw Error('Apuramento de outro período ou empresa.');}
+ return true;
+}
+export function monthlyFiscalMapData(r){
+ validateMonthlyFiscalMaps(r);
+ const m=v=>v==null?'Por preencher':glExactMoney(v),s=r.summary;
+ const reconciled=r.vat&&String(r.vat.output_vat)===String(s.vat)&&String(r.vat.input_vat)===String(s.input_posted_vat);
+ const summary=[['Âmbito',MAP_NOTICE],['Período',r.from+' a '+r.to],['Estado do IVA',r.vat?.closed?'Encerrado (apuramento guardado)':r.vat?'Preliminar':'Não disponível para o enquadramento fiscal'],['Documentos de venda',r.sales_count],['Compras/despesas/anulações',r.input_count],['Vendas sem factura',r.missing_sales],['Documentos fiscais por contabilizar',s.unposted],['Movimentos de entrada pendentes',r.pending_inputs],['Dados de entrada incompletos',s.input_missing_metadata],['Base de vendas líquida',m(s.net)],['IVA de vendas líquido',m(s.vat)],['Vendas líquidas com IVA',m(s.gross)],['Compras brutas',m(s.purchase_gross)],['Despesas líquidas de anulações',m(s.expense_gross)],['Dedução indicada nos registos',m(s.input_declared_vat)],['Dedução contabilizada',m(s.input_posted_vat)],['Reconciliação mapas/IVA',reconciled?'Totais coincidentes':'Não confirmada'],['Consulta gerada em',r.generated_at]];
+ const sections=[{title:'Mapa de vendas documentadas',columns:['Data','Tipo','Documento','Filial','Cliente','NUIT','Base (MT)','IVA (MT)','Total (MT)','Contabilizado','ID'],rows:r.sales.map(x=>[x.date,x.type,x.number,x.branch,x.customer,x.nuit,m(x.net),m(x.vat),m(x.gross),x.posted?'Sim':'Não',x.id])},{title:'Mapa de compras, despesas e anulações',columns:['Data registo','Tipo','Filial','Fornecedor / descrição','NUIT','Documento','Base (MT)','IVA (MT)','Total (MT)','Dedução indicada (MT)','Dedução contabilizada (MT)','Estado','Data lançamento','ID lançamento','ID origem'],rows:r.inputs.map(x=>[x.date,MAP_TYPES[x.kind],x.branch,x.label,x.nuit,x.number,m(x.net),m(x.vat),m(x.gross),m(x.declared_deductible),m(x.posted_deductible),!x.valid?'Dados incompletos':!x.entry_id?'Por contabilizar':x.entry_date!==x.date||x.declared_deductible!==x.posted_deductible?'Divergência':'Contabilizado',x.entry_date,x.entry_id,x.id])}];
+ if(r.vat){const v=vatDocumentData(r.vat);sections.push({title:'Mapa de IVA — controlo',columns:['Rubrica','Valor'],rows:v.summary},...v.sections);
+  if(r.vat.closed)sections.push({title:'Encerramento contabilístico',columns:['Rubrica','Valor'],rows:[['Crédito anterior utilizado',m(r.vat.prior_credit_cents)],['IVA a pagar',m(r.vat.closed_payable)],['Crédito a reportar',m(r.vat.closed_credit)],['Lançamento',r.vat.closing_entry_id],['Encerrado em',r.vat.closed_at]]});
+ }else sections.push({title:'Mapa de IVA',columns:['Estado'],rows:[['Apuramento indisponível para este período/regime. Não equivale a IVA zero.']]});
+ return {title:'Mapas mensais de vendas, compras e IVA — preparação',period:r.from+' a '+r.to,summary,sections};
+}
+export function monthlyFiscalMapCSV(r,index){
+ const p=monthlyFiscalMapData(r),s=p.sections[index];
+ if(!s)throw Error('Mapa inexistente.');
+ const safe=v=>{let s=String(v??'');if(/^[\s]*[=+\-@\t\r\n]/.test(s)&&!/^-\d+,\d{2} MT$/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ // Include warning and reporting scope on every exported row, including empty reports.
+ const meta=[p.period,MAP_NOTICE,r.missing_sales,r.pending_inputs,r.summary.unposted];
+ return '\uFEFF'+[['Período','Âmbito','Vendas sem factura','Entradas pendentes','Documentos por contabilizar',...s.columns],...(s.rows.length?s.rows:[Array(s.columns.length).fill('')]).map(row=>[...meta,...row])].map(row=>row.map(safe).join(';')).join('\r\n');
+}
+export function renderMonthlyFiscalMaps(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const r=fiscal?.monthlyMaps,parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit'}).formatToParts(new Date()),month=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value;
+ let html='<section class="shop-box"><h3>Mapas de vendas, compras e IVA</h3><p class="shop-help">'+esc(MAP_NOTICE)+'</p><form id="shop-fiscal-maps" class="shop-form"><label>Mês<input type="month" name="month" required value="'+esc(r?.from?.slice(0,7)||month)+'"></label><button type="submit" class="shop-submit">Gerar mapas</button></form>';
+ if(!r)return html+'</section>';
+ let p;try{p=monthlyFiscalMapData(r);}catch(e){return html+'<p role="alert">'+esc(e.message)+'</p></section>';}
+ if(r.missing_sales||r.pending_inputs||r.summary.unposted||!r.vat)html+='<p role="alert">Mapas com pendências; não representam uma declaração fiscal validada.</p>';
+ html+=p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+'<form id="shop-fiscal-maps-pdf"><button type="submit">Imprimir / Guardar PDF</button></form><form id="shop-fiscal-maps-xlsx"><button type="submit">Exportar Excel</button></form><form id="shop-fiscal-maps-csv" class="shop-form"><label>Mapa CSV<select name="section">'+p.sections.map((s,i)=>'<option value="'+i+'">'+esc(s.title)+'</option>').join('')+'</select></label><button type="submit">Exportar CSV</button></form>';
+ for(const s of p.sections)html+='<h4>'+esc(s.title)+'</h4><p>'+s.rows.length+' linhas; pré-visualização das primeiras 20.</p><div style="overflow-x:auto"><table><thead><tr>'+s.columns.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.slice(0,20).map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ return html+'</section>';
+}
+
 export function glReportDocumentData(r){
+ if(r?.kind==='monthly_fiscal_maps')return monthlyFiscalMapData(r);
  if(['invoice_register','correction_register'].includes(r?.kind))return invoiceRegisterDocumentData(r);
  if(r?.kind==='vat_assessment')return vatDocumentData(r);
  if(r?.kind==='trial_balance')return trialBalanceDocumentData(r);
@@ -472,7 +535,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];

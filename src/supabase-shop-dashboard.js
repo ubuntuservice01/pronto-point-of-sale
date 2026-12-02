@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData,parseInvoiceRegister,invoiceRegisterDocumentData,invoiceRegisterCSV} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData,parseInvoiceRegister,invoiceRegisterDocumentData,invoiceRegisterCSV,monthlyFiscalMapData,monthlyFiscalMapCSV} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1988,6 +1988,30 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      branchId:String(filters.get('branch_id')||'')||null};
     void loadCounterSummary();
     return;
+   }
+   if(['shop-fiscal-maps','shop-fiscal-maps-pdf','shop-fiscal-maps-xlsx','shop-fiscal-maps-csv'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id,r=fiscal?.monthlyMaps;
+    if(form.id==='shop-fiscal-maps-pdf'){
+     if(r?.business_id!==b)return;
+     const win=window.open('','_blank');if(!win)return showMessage('Autorize a janela de impressão.',true);
+     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}catch(e){win.close();showMessage(String(e.message||e),true);}return;
+    }
+    if(form.id==='shop-fiscal-maps-csv'){
+     if(r?.business_id!==b)return;
+     try{const index=Number(new FormData(form).get('section'));const url=URL.createObjectURL(new Blob([monthlyFiscalMapCSV(r,index)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-mapa-'+r.from.slice(0,7)+'-'+index+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}catch(e){showMessage(String(e.message||e),true);}return;
+    }
+    if(form.id==='shop-fiscal-maps-xlsx'){
+     if(r?.business_id!==b)return;
+     busy=true;try{await downloadBrandedExcel({...monthlyFiscalMapData(r),filename:'pronto-mapas-'+r.from.slice(0,7)+'.xlsx'});showMessage('Excel preparado.');}catch(e){showMessage(String(e.message||e),true);}finally{finishBusy();}return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para gerar os mapas.',true);
+    const month=String(new FormData(form).get('month')||'');
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return showMessage('Seleccione um mês válido.',true);
+    busy=true;showMessage('A gerar mapas fiscais…');
+    try{const result=await client.fiscalMonthlyMaps(b,month+'-01');if(grant.id!==b)return;fiscal={...fiscal,monthlyMaps:result};render();showMessage('Mapas consultados.');}
+    catch(e){if(grant.id===b){fiscal={...fiscal,monthlyMaps:null};render();}showMessage(String(e.message||e),true);}
+    finally{finishBusy();}return;
    }
    if(['shop-invoice-options','shop-invoice-register','shop-invoice-page','shop-invoice-pdf','shop-invoice-xlsx','shop-invoice-csv'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
