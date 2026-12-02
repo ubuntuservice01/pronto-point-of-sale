@@ -1,3 +1,4 @@
+import {renderMemoryEditor} from './software-memory.js';
 import {merchantState,merchantStates,merchantOutcome} from './admin-merchant-lifecycle.js';
 import {admin360AuditCSV} from './supabase-admin-360.js';
 import {showConfirmModal,showPromptModal,showSuccessModal} from './ui/pronto-modal.js';
@@ -60,7 +61,7 @@ const errorMessages={
 export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  if(!account?.ubuntuAdmin)throw Error('admin_required');
  root.innerHTML=renderUbuntuAdminShell(account);
- let data=null,insights=null,trials=[],tab='overview',busy=false,businessFilter='all';
+ let data=null,insights=null,trials=[],tab='overview',busy=false,businessFilter='all',memory=null;
  const message=root.querySelector('#pronto-admin-message');
  const content=root.querySelector('#pronto-admin-content');
  const refreshButton=root.querySelector('#pronto-admin-refresh');
@@ -78,7 +79,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   search.placeholder=tab==='members'?'Pesquisar nome, email ou loja':'Pesquisar comerciante ou contacto';
   search.setAttribute('aria-label',tab==='members'?'Pesquisar utilizadores':'Pesquisar comerciantes');
   const query=tab==='businesses'||tab==='members'?search.value:'';
-  content.innerHTML=renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
+  content.innerHTML=tab==='documentation'?renderMemoryEditor(memory):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
   tabs.forEach(button=>{
    const selected=button.dataset.adminTab===tab;
    button.setAttribute('aria-current',selected?'page':'false');
@@ -105,7 +106,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   let succeeded=false;
   toggleBusy(true);message.textContent='';
   try{
-   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);tab=nextTab;
+   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='documentation')memory=await client.softwareMemory(true);tab=nextTab;
    message.textContent='';render();succeeded=true;
   }catch(error){
    if(await failure(error))return;
@@ -351,6 +352,19 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  tabs.forEach(button=>button.addEventListener('click',()=>{if(busy)return;search.value='';load(button.dataset.adminTab);}));
  refreshButton.addEventListener('click',()=>load(tab));
  root.querySelector('#pronto-admin-logout').addEventListener('click',logout);
+ content.addEventListener('submit',async event=>{
+  const form=event.target.closest('form[data-memory-editor]');if(!form)return;
+  event.preventDefault();if(busy||tab!=='documentation'||!memory||client.isScreenLocked?.())return;
+  const publish=event.submitter?.value==='publish';
+  const fd=new FormData(form),title=String(fd.get('title')||'').trim(),body=String(fd.get('body')||'');
+  if(title.length<3||body.trim().length<20){message.textContent='Preencha o título e conteúdo da memória.';return;}
+  if(publish&&!await showConfirmModal({title:'Publicar memória descritiva',message:'Esta revisão ficará disponível a todos os utilizadores autenticados. Confirma a publicação?',confirmText:'Publicar'}))return;
+  if(busy||client.isScreenLocked?.()||!root.contains(form))return;
+  toggleBusy(true);message.textContent='';
+  try{memory=await client.saveSoftwareMemory(memory.revision,title,body,publish);render();message.textContent=publish?'Memória publicada com sucesso.':'Rascunho guardado. A publicação anterior permanece disponível.';}
+  catch(e){if(e.detail==='memory_revision_conflict')message.textContent='A memória foi alterada noutra sessão. Copie o seu texto antes de actualizar e compare as revisões.';else await failure(e);}
+  finally{if(root.querySelector('#pronto-admin-refresh')===refreshButton)toggleBusy(false);}
+ });
  content.addEventListener('submit',submit);
  search.addEventListener('input',()=>{if((tab==='businesses'||tab==='members')&&data&&!busy)render();});
  await load();

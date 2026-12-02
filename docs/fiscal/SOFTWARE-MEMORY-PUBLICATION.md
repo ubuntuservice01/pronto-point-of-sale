@@ -1,0 +1,5 @@
+# Memória descritiva — publicação no produto
+
+Super Admin > Documentação: edição de título e texto, guardar rascunho ou publicar mediante confirmação. Suporte > Sobre o Pronto POS: leitura autenticada da última revisão publicada, impressão/guardar PDF. O texto inicial foi transposto da memória MD-PPOS-001 rev. 1.0 (versão 0.13.0), incluindo as tabelas convertidas em linhas de texto, condições pendentes e declaração sem assinatura. A versão inicial está publicada como revisão de aplicação 1; não é certificação AT. O original Word é conservado separadamente. O editor usa texto simples, não HTML.
+
+O servidor valida o Super Admin pelo registo privado activo, não por metadados editáveis. Tabela privada append-only com revisão, estado, actor e instante; o leitor comum recebe somente o último publicado. Rascunhos nunca são enviados pelo leitor normal. A chave de revisão esperada e o bloqueio transaccional evitam perda silenciosa de edições concorrentes. Nenhuma alteração ao bloqueio de emissão fiscal. Testes autenticados e publicação Lovable requerem validação em ambiente autorizado. Não guardar dados de clientes ou credenciais no documento.
