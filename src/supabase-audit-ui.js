@@ -12,7 +12,8 @@ const fieldLabels={
  manual_mode:'Controlo manual',qty_delta:'Variação do stock',quantity:'Quantidade',qty:'Quantidade',
  due_on:'Vencimento',next_due_on:'Próxima data',repeat_months:'Repetição em meses',
  expires_at:'Validade',cancelled:'Cancelado',reversed_at:'Data de reversão',
- close_type:'Tipo de fecho',emergency_difference_cents:'Diferença de caixa'
+ close_type:'Tipo de fecho',emergency_difference_cents:'Diferença de caixa',
+ net_cents:'Base líquida',vat_cents:'IVA',net_amount_cents:'Base líquida',net_subtotal_cents:'Base líquida',vat_amount_cents:'IVA',deductible_vat_cents:'IVA dedutível',subtotal_cents:'Subtotal',discount_cents:'Desconto',unit_price_cents:'Preço unitário',line_total_cents:'Total da linha',unit_cost_cents:'Custo unitário',original_cents:'Valor original',balance_after_cents:'Saldo posterior',expected_cash_cents:'Caixa esperado',expected_at_close_cents:'Valor esperado no fecho',debit_cents:'Débito',credit_cents:'Crédito',prior_credit_cents:'Crédito anterior',payable_cents:'IVA a pagar',fiscal_rate_bps:'Taxa IVA (pontos base)',fiscal_treatment:'Tratamento fiscal',tax_regime:'Regime fiscal',prices_include_vat:'Preço inclui IVA',effective_from:'Vigência',default_rate_bps:'Taxa padrão (pontos base)',rate_bps:'Taxa (pontos base)',treatment:'Tratamento',enabled:'Activado',document_type:'Tipo documental',document_number:'Número documental',series_code:'Série',sequence_number:'Sequência',last_number:'Último número',fiscal_year:'Ano fiscal',document_date:'Data documental',entry_date:'Data de lançamento',month:'Mês',regime:'Regime contabilístico',template_version:'Versão do plano',code:'Código',account_code:'Conta',line_no:'Linha',line_count:'Número de linhas',source_kind:'Origem',line_role:'Natureza da linha',postable:'Movimentável',official:'Conta oficial',revenue_code:'Conta de proveitos',cash_code:'Conta caixa',bank_code:'Conta bancária',mpesa_code:'Conta M-Pesa',emola_code:'Conta e-Mola',report_kind:'Tipo de relatório',file_format:'Formato',hash_scope:'Âmbito do hash',byte_length:'Tamanho em bytes',period_from:'Início do período',period_to:'Fim do período',state:'Estado',direction:'Direcção',location_type:'Tipo de local',resellable:'Reintegrável no stock',state_purchase:'Compra estatal',paper_format:'Papel',show_logo:'Mostrar logótipo',archived_at:'Arquivado em',removed_at:'Removido em',closed_at:'Encerrado em',received_at:'Recebido em',cancelled_at:'Cancelado em',blocked_at:'Bloqueado em',submitted_at:'Submetido em',reviewed_at:'Revisto em',approved_at:'Aprovado em',expires_on:'Validade',imported_count:'Importados'
 };
 const entityLabels={products:'Produto',customers:'Cliente',suppliers:'Fornecedor',
  expenses:'Despesa',expense_schedules:'Lembrete de despesa',purchases:'Compra',
@@ -21,7 +22,7 @@ const entityLabels={products:'Produto',customers:'Cliente',suppliers:'Fornecedor
  staff_access_rules:'Acesso de colaborador',document_settings:'Modelo de documento',
  branches:'Filial',businesses:'Empresa',sales:'Venda',refunds:'Devolução',
  stock_transfers:'Transferência de stock',stock_movements:'Movimento de stock',
- subscriptions:'Subscrição',held_sales:'Venda suspensa'};
+ subscriptions:'Subscrição',held_sales:'Venda suspensa',accounting_plans:'Plano contabilístico',batches:'Lote de stock',business_module_preferences:'Módulos da empresa',cash_difference_notes:'Nota de diferença de caixa',debt_ledger:'Movimento de dívida',fiscal_documents:'Documento fiscal',issued_fiscal_documents:'Documento fiscal emitido',fiscal_export_history:'Exportação fiscal',fiscal_sale_identity:'Identificação fiscal da venda',fiscal_settings:'Definições fiscais',fiscal_category_rules:'Regra fiscal de categoria',fiscal_series:'Série fiscal',gl_accounts:'Conta contabilística',gl_entries:'Lançamento contabilístico',gl_lines:'Linha contabilística',gl_posting_config:'Configuração contabilística',gl_vat_periods:'Período de IVA',payment_allocations:'Pagamento de venda',purchase_payments:'Pagamento de compra',return_headers:'Devolução',return_lines:'Linha de devolução',sale_items:'Linha de venda',stock_transfer_lines:'Linha de transferência',product_imports:'Importação de produtos',sale_receipt_preferences:'Preferências do recibo',fiscal_issue_release:'Autorização fiscal',restaurant_tables:'Mesa',restaurant_tabs:'Comanda',restock_requests:'Pedido de reposição',shift_count_settings:'Regras de contagem',shift_handovers:'Passagem de turno',stock_usage_incidents:'Consumo de stock',platform_payments:'Pagamento da plataforma'};
 const safeScalar=x=>x===null||['string','number','boolean'].includes(typeof x);
 const changesFor=e=>{
  if(typeof e.event!=='string'||!e.event.startsWith('record.'))return[];
@@ -29,7 +30,7 @@ const changesFor=e=>{
  const after=e.after&&typeof e.after==='object'&&!Array.isArray(e.after)?e.after:{};
  const changed=Array.isArray(e.changed_fields)?e.changed_fields:[];
  return changed.filter(key=>Object.hasOwn(fieldLabels,key)&&
-  safeScalar(before[key])&&safeScalar(after[key])).slice(0,6).map(key=>({
+  (Object.hasOwn(before,key)||Object.hasOwn(after,key))&&safeScalar(before[key]??null)&&safeScalar(after[key]??null)).map(key=>({
   field:key,label:fieldLabels[key],before:before[key]??null,after:after[key]??null
  }));
 };
@@ -53,7 +54,7 @@ export function normalizeAuditSnapshot(raw){
    id:String(e.id),event:String(e.event),actor:String(e.actor_name||'Operador'),
    actorId:e.actor_id?String(e.actor_id):null,
    createdAt:e.created_at,targetId:e.target_id?String(e.target_id):null,
-   changes:changesFor(e)
+   changes:changesFor(e),changedFields:Array.isArray(e.changed_fields)?e.changed_fields.filter(k=>typeof k==='string'):[]
   }))
  };
 }
@@ -84,7 +85,7 @@ export function filterAuditEvents(snapshot,search=''){
  const q=String(search).trim().toLocaleLowerCase();
  if(!q)return snapshot.events;
  return snapshot.events.filter(e=>eventTitle(e.event).toLocaleLowerCase().includes(q)||
-  e.actor.toLocaleLowerCase().includes(q)||e.event.toLocaleLowerCase().includes(q));
+  e.actor.toLocaleLowerCase().includes(q)||e.event.toLocaleLowerCase().includes(q)||String(e.targetId||'').toLocaleLowerCase().includes(q)||describeChanges(e).toLocaleLowerCase().includes(q));
 }
 export function renderAuditView({audit=null,search=''}={}){
  if(!audit)return '<section class="shop-box"><h3>Histórico de actividades</h3><p></p></section>';
@@ -96,9 +97,10 @@ export function renderAuditView({audit=null,search=''}={}){
  (rows.length?rows.map(e=>'<article class="audit-record" role="row">'+
   '<strong>'+esc(eventTitle(e.event))+'</strong>'+
   '<small>'+esc(fmtDate(e.createdAt))+' · '+esc(e.actor)+'</small>'+
-  (e.actorId?'<small>ID do operador: '+esc(e.actorId.slice(0,8))+'</small>':'')+
-  (e.targetId?'<span>Referência: '+esc(e.targetId.slice(0,8))+'</span>':'')+
+  (e.actorId?'<small>ID do operador: '+esc(e.actorId)+'</small>':'')+
+  (e.targetId?'<span>Referência: '+esc(e.targetId)+'</span>':'')+
   (e.changes.length?'<span class="audit-change-summary">'+esc(describeChanges(e))+'</span>':'')+
+  (e.changedFields?.length?'<small>Campos alterados: '+esc(e.changedFields.map(k=>fieldLabels[k]||k).join(', '))+'</small>':'')+
   '<small>Rasto electrónico: '+esc(e.id)+'</small>'+
   '</article>').join(''):'<p class="shop-help">Sem actividades nesta página para os filtros seleccionados.</p>')+
  '</div><div class="audit-pagination">'+
@@ -115,8 +117,8 @@ const cell=value=>{
 };
 export function auditCSV(audit){
  if(!audit)throw Error('audit_snapshot_invalid');
- const headings=['Data','Actividade','Colaborador','ID do operador','Referência','Alterações','Rasto electrónico'];
+ const headings=['Data','Actividade','Colaborador','ID do operador','Referência','Alterações','Campos alterados','Rasto electrónico'];
  return '\uFEFF'+headings.map(cell).join(';')+'\r\n'+
- audit.events.map(e=>[fmtDate(e.createdAt),eventTitle(e.event),e.actor,e.actorId||'',e.targetId||'',describeChanges(e),e.id]
+ audit.events.map(e=>[fmtDate(e.createdAt),eventTitle(e.event),e.actor,e.actorId||'',e.targetId||'',describeChanges(e),(e.changedFields||[]).join(', '),e.id]
   .map(cell).join(';')).join('\r\n');
 }
