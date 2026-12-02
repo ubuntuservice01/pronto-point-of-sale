@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -394,7 +394,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     grant.businessType==='pharmacy'&&view==='trace'&&authorizedView('trace')&&typeof client.pharmacyTraceSnapshot==='function'?client.pharmacyTraceSnapshot(grant.id,branchId,traceFrom,traceTo):null,
      typeof client.fiscalSnapshot==='function'?client.fiscalSnapshot(grant.id).then(async snapshot=>{
       if(grant.role!=='owner'||typeof client.fiscalSeriesSnapshot!=='function')return snapshot;
-      try{return {...snapshot,series:await client.fiscalSeriesSnapshot(grant.id)};}
+      try{return {...snapshot,series:await client.fiscalSeriesSnapshot(grant.id),workbench:await client.fiscalWorkbench(grant.id).catch(()=>null)};}
       catch{return {...snapshot,seriesError:true};}
      }):null
    ]);
@@ -1989,17 +1989,50 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
-   if(form.id==='shop-fiscal-series-create'||form.classList.contains('shop-fiscal-series-close')){
+   if(form.id==='shop-fiscal-refresh'||form.id==='shop-fiscal-print'||['shop-fiscal-preview','shop-fiscal-issue','shop-fiscal-history'].some(c=>form.classList.contains(c))){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    if(form.id==='shop-fiscal-print'){
+     if(!fiscal?.preview||fiscal.preview.business_id!==grant.id)return;
+     const win=window.open('','_blank');
+     if(!win)return showMessage('Autorize a janela de impressão.',true);
+     try{win.opener=null;win.document.write(fiscalDocumentPrintHTML(fiscal.preview));win.document.close();}
+     catch(error){win.close();showMessage('Não foi possível preparar a impressão.',true);}
+     return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para consultar documentos fiscais.',true);
+    const f=new FormData(form),type=String(f.get('document_type')||''),sourceId=String(f.get('source_id')||'');
+    const b=grant.id,issuing=form.classList.contains('shop-fiscal-issue');
+    if(issuing&&(!fiscal?.workbench?.issuance_enabled||!globalThis.confirm('Emitir documento fiscal definitivo? A emissão não pode ser anulada por eliminação.')))return;
+    busy=true;showMessage('A consultar documentos fiscais…');
+    try{
+     let next={...fiscal};
+     if(form.id==='shop-fiscal-refresh'){
+      next.series=await client.fiscalSeriesSnapshot(b);next.seriesError=false;next.workbench=await client.fiscalWorkbench(b);
+     }else if(form.classList.contains('shop-fiscal-history')){
+      next.preview=await client.fiscalIssuedDocument(b,String(f.get('document_id')||''));
+     }else if(issuing){
+      const docId=await client.issueFiscalDocument(b,type,sourceId,String(f.get('series_id')||''));
+      next.preview=await client.fiscalIssuedDocument(b,docId);
+      next.series=await client.fiscalSeriesSnapshot(b);next.workbench=await client.fiscalWorkbench(b);
+     }else next.preview=await client.fiscalDocumentPreview(b,type,sourceId);
+     if(grant.id!==b)return;
+     fiscal=next;render();showMessage(issuing?'Documento emitido.':'Documentos actualizados.');
+    }catch(error){showMessage('Operação fiscal não concluída: '+String(error.message||error),true);}
+    finally{finishBusy();}
+    return;
+   }
+   if(form.id==='shop-fiscal-series-create'||form.classList.contains('shop-fiscal-series-close')||form.classList.contains('shop-fiscal-series-activate')){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(disconnected())return showMessage('Ligue-se à Internet para gerir as séries fiscais.',true);
     const fields=new FormData(form);
     const closing=form.classList.contains('shop-fiscal-series-close');
-    const payload=closing?{action:'close',series_id:String(fields.get('series_id')||'')}:
+    const activating=form.classList.contains('shop-fiscal-series-activate');
+    const payload=closing||activating?{action:closing?'close':'activate',series_id:String(fields.get('series_id')||'')}:
      {action:'create',document_type:String(fields.get('document_type')||''),series_code:String(fields.get('series_code')||'').trim().toUpperCase(),fiscal_year:Number(fields.get('fiscal_year')),branch_id:null};
     if(closing&&!globalThis.confirm('Encerrar esta série definitivamente? Não poderá ser reaberta.'))return;
-    if(!closing&&(!['FT','FR','RC','NC','ND'].includes(payload.document_type)||!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(payload.series_code)||!Number.isInteger(payload.fiscal_year)))return showMessage('Dados da série inválidos.',true);
+    if(!closing&&!activating&&(!['FT','FR','RC','NC','ND'].includes(payload.document_type)||!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(payload.series_code)||!Number.isInteger(payload.fiscal_year)))return showMessage('Dados da série inválidos.',true);
     busy=true;showMessage('A guardar a série fiscal…');
-    try{await client.manageFiscalSeries(grant.id,payload);fiscal={...fiscal,series:await client.fiscalSeriesSnapshot(grant.id),seriesError:false};render();showMessage(closing?'Série encerrada.':'Série criada em preparação.');}
+    try{await client.manageFiscalSeries(grant.id,payload);fiscal={...fiscal,series:await client.fiscalSeriesSnapshot(grant.id),seriesError:false};render();showMessage(closing?'Série encerrada.':activating?'Série activada.':'Série criada em preparação.');}
     catch(error){showMessage('Não foi possível concluir a operação da série: '+String(error.message||error),true);}
     finally{finishBusy();}
     return;
