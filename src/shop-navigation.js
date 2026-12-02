@@ -41,7 +41,6 @@ const viewRoles = {
 };
 const menuItems = [
  ['operations','Painel de operações'],
- ['assistant','Pronto AI'],
  ['sell','Vender'],
  ['products','Produtos e stock'],
  ['cash','Caixa'],
@@ -60,6 +59,7 @@ const menuItems = [
  ['alerts','Alertas'],
  ['shopping_list','Lista de compras'],
  ['reports','Relatórios'],
+ ['assistant','Pronto AI'],
  ['team','Colaboradores'],
  ['settings','Definições'],
  ['audit','Auditoria'],
