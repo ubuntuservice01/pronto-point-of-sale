@@ -1,0 +1,236 @@
+# Manual técnico e funcional — Pronto POS
+
+Ubuntu Service, Lda. | Versão de referência 0.13.0 | Revisão inicial 02/12/2026
+
+A emissão fiscal oficial está bloqueada; consultar a memória descritiva para as condições de avaliação. O manual publicado no sistema pode ter revisões posteriores a este texto inicial.
+
+## 1. Primeiros passos e acesso
+
+**Destinatários:** Todos os utilizadores
+
+1. Entre com o e-mail ou número de telemóvel registado e a palavra-passe. Se recebeu credenciais temporárias, siga a alteração solicitada.
+2. Configure ou introduza o PIN pessoal de cinco dígitos. Nunca partilhe a palavra-passe, PIN ou códigos de recuperação.
+3. Seleccione o negócio e, quando disponível, a filial onde vai trabalhar. Os menus dependem do perfil e dos módulos activos.
+4. Para recuperação de acesso, use «Esqueceu-se da palavra-passe?» no ecrã de entrada. Para recuperar o PIN, utilize a opção do ecrã bloqueado.
+5. Proprietários sem negócio podem usar o registo de negócio e o período de teste disponível. Colaboradores devem entrar com a conta que lhes foi atribuída, sem criar outro negócio.
+Se o acesso estiver suspenso ou fora de horário, contacte o responsável. Não utilize credenciais de outra pessoa.
+
+## 2. Empresa, filiais e colaboradores
+
+**Destinatários:** Proprietário / gerente autorizado
+
+1. Em «Definições → Filiais», organize balcões, armazéns e respectivas localizações; indique o armazém principal quando aplicável.
+2. Em «Colaboradores» ou «Equipa e acessos», crie a conta, escolha o perfil, atribua as filiais e configure as restrições de acesso.
+3. Entregue credenciais em privado. O colaborador deve alterar as credenciais temporárias quando solicitado e configurar o PIN.
+4. Confirme o estado da conta e o horário se um colaborador não conseguir entrar.
+5. Em «Definições → Módulos do negócio», active as funções do estabelecimento. Em «Ecrã inicial e atalhos», escolha os atalhos por perfil.
+Perfis: proprietário administra a própria empresa; gerente supervisiona operações autorizadas; caixa/vendedor regista vendas e caixa; stock gere mercadoria; financeiro consulta e regista operações autorizadas; cozinha e atendimento de mesas têm espaços próprios. As permissões do servidor prevalecem sobre a visibilidade dos menus.
+
+## 3. Caixa e passagem de turno
+
+**Destinatários:** Proprietário, gerente e caixa autorizados
+
+ABERTURA
+1. Seleccione a filial e abra «Caixa». Escolha «Abrir caixa», identifique o terminal e declare o fundo inicial em MT (incluindo zero se aplicável).
+2. Confirme antes de vender quando a abertura é obrigatória.
+MOVIMENTOS
+3. Em «Reforço / retirada», escolha a operação, valor e motivo. Registe apenas dinheiro efectivamente movimentado.
+FECHO
+4. Solicite o fecho da sessão correcta. Sincronize movimentos pendentes antes do encerramento.
+5. Conte o dinheiro físico e confirme a contagem. No fecho cego, o valor esperado permanece oculto antes da contagem. Registe a diferença e observação quando solicitada.
+PASSAGEM DE TURNO
+6. Em «Caixa → Passagem de turno», escolha a sessão encerrada e conte os produtos configurados. Registe a entrega. O próximo operador confirma a recepção com a própria conta e assinala divergências.
+Não use o fecho de caixa para apagar vendas ou corrigir valores sem justificação.
+
+## 4. Vendas, pagamentos e recibos
+
+**Destinatários:** Proprietário, gerente e caixa autorizados
+
+1. Abra «Vender» e confirme a filial/sessão. Pesquise o produto ou leia o código de barras.
+2. Confira quantidades, preço, desconto permitido e total no carrinho.
+3. Escolha o meio de pagamento. Em dinheiro, indique o montante recebido e confira o troco. Em M-Pesa, e-Mola ou outro meio digital, confirme o recebimento efectivo antes de registar. O registo do operador não comprova confirmação automática do prestador.
+4. Para pagamento repartido, confirme que as parcelas perfazem o total. Conclua a venda uma única vez e aguarde a resposta.
+5. Imprima o comprovativo ou reimprima em «Vendas recentes». A referência da venda identifica a operação; não é número de factura fiscal certificada.
+6. Para interromper o atendimento, use «Pôr em espera» e retome em «Vendas em espera». Se falhar a resposta, consulte «Vendas recentes» e use «Repetir o mesmo pedido» quando disponível. Não volte a cobrar sem verificar.
+A emissão oficial de documentos fiscais está bloqueada até aprovação e conclusão dos requisitos da AT. Os comprovativos comerciais não substituem factura fiscal.
+
+## 5. Clientes, vendas a crédito e cobranças
+
+**Destinatários:** Proprietário, gerente, caixa e financeiro autorizados
+
+1. Identifique o cliente e confirme os seus dados em «Clientes».
+2. Na venda, seleccione «Vender a crédito», indique o cliente e a data de vencimento quando solicitada. O sistema verifica as restrições e limite de crédito configurados.
+3. Consulte «Gestão de dívidas», identifique a dívida e confirme o saldo antes da cobrança.
+4. Registe apenas o pagamento efectivamente recebido, com o meio e referência correctos. Confira o saldo restante.
+5. Se existir erro ou duplicação, não crie um pagamento fictício para compensar. Comunique ao responsável e utilize a regularização autorizada.
+A cobrança de dívida não constitui uma nova venda. O recibo fiscal RC, quando autorizado, liquida uma factura anterior sem duplicar o IVA.
+
+## 6. Produtos, lotes e inventário
+
+**Destinatários:** Proprietário, gerente e stock autorizados
+
+1. Em «Produtos e stock», cadastre nome, unidade, categoria, preço, código/código de barras e fotografia quando exigida.
+2. Verifique a filial e o tratamento fiscal aplicável. Se introduzir preço sem IVA pela opção prevista, confira o preço final calculado pelo servidor.
+3. Utilize «Receber stock» para registar mercadoria efectivamente recebida, quantidade, lote e validade quando aplicável.
+4. Em «Inventário» ou «Conferência física», compare quantidade do sistema e quantidade física; identifique o motivo de diferenças e submeta a correcção permitida.
+5. Consulte «Alertas» para stock abaixo do mínimo ou lotes a vencer/vencidos; utilize «Lista de compras» para planeamento.
+6. Não altere o stock de outra filial através de cadastro ou ajuste local. Use transferências para movimentação entre localizações.
+
+## 7. Transferências, reposição, perdas e ofertas
+
+**Destinatários:** Perfis autorizados de stock e operações
+
+TRANSFERÊNCIA
+1. Escolha a origem e abra «Transferências». Indique o destino, produtos, quantidades e motivo. Confirme a expedição.
+2. O stock sai da origem na expedição. No destino, abra o movimento em trânsito ou o aviso no sininho, confira o recebido e escolha «Confirmar recepção». Só depois se regista a entrada no destino.
+REPOSIÇÃO
+3. No balcão, abra «Reposição de stock», escolha armazém, produtos e quantidades; envie o pedido.
+4. O responsável na origem confere e aprova/expede, ou recusa com motivo. O destino confirma a recepção em «Transferências».
+PERDAS E OFERTAS
+5. Abra «Perdas e ofertas», seleccione produto, quantidade e motivo. O responsável pode rever a ocorrência; confira o estado antes de repetir.
+Não confunda pedido aprovado com mercadoria recebida. A expedição e recepção são operações distintas.
+
+## 8. Fornecedores, compras e pagamentos
+
+**Destinatários:** Proprietário, gerente, stock e financeiro conforme permissões
+
+1. Em «Fornecedores», registe a entidade e confirme os dados disponíveis.
+2. Em «Compras», escolha a filial e fornecedor; registe artigos, quantidades, custos e lotes/validade, quando aplicável.
+3. Confira o documento do fornecedor e os valores da compra. Quando houver pretensão de IVA dedutível, registe os elementos exigidos pela configuração fiscal, incluindo NUIT e referência documental.
+4. Registe o pagamento efectuado pelo meio correcto, verificando o saldo a pagar. Não repita o pagamento por falha de rede sem conferir o registo.
+5. Para conferência, consulte compras, stock e relatórios disponíveis. A dedução fiscal depende de requisitos legais e reconciliação contabilística; não decorre automaticamente do cadastro da compra.
+
+## 9. Despesas e controlo financeiro
+
+**Destinatários:** Proprietário, gerente e financeiro autorizados
+
+1. Abra «Despesas» e introduza descrição, categoria, valor e meio de pagamento.
+2. Confira a filial, sessão de caixa e referência quando aplicáveis. Registe informação do documento de suporte e IVA quando exigido.
+3. Confirme apenas uma despesa efectivamente realizada. Para despesas recorrentes, utilize a configuração disponível e confira as ocorrências geradas.
+4. Se uma despesa tiver de ser anulada, use a operação de reversão autorizada, com justificação; preserve o histórico.
+5. Consulte relatórios por período e reconcilie caixa, pagamentos e despesas. Para fins fiscais, o contabilista deve confirmar a dedutibilidade dos valores.
+
+## 10. Devoluções e regularizações
+
+**Destinatários:** Proprietário e gerente autorizados
+
+1. Em «Devoluções», localize a venda original; confira a referência, artigos e quantidades ainda devolvíveis.
+2. Seleccione a quantidade devolvida, estado do artigo e meio de reembolso. Indique motivo quando solicitado.
+3. Confirme se a mercadoria pode regressar ao stock. Se o reembolso for digital, confirme o pagamento efectivo antes de o registar.
+4. Verifique o resultado no histórico e o efeito nos saldos e inventário.
+5. Não elimine a venda original. Quando a emissão fiscal estiver autorizada, a regularização por NC ou ND exige referência ao documento original e motivo. A nota fiscal e a devolução operacional são processos distintos que devem ser reconciliados.
+
+## 11. Mesas, comandas, cozinha e balcão
+
+**Destinatários:** Atendimento de mesas, cozinha, caixa e responsáveis autorizados
+
+ATENDIMENTO
+1. Abra «Mesas e pedidos» ou entre no perfil «Atendimento de mesas». Escolha a mesa, abra o atendimento e adicione artigos. Marque os pratos para envio à cozinha; registe observações.
+2. Acrescente novos pedidos à mesa aberta. Acompanhe os estados dos itens.
+COZINHA E BALCÃO
+3. Na fila da cozinha, escolha «Começar preparação» para iniciar o cronómetro e «Marcar como pronto» ao terminar. Consulte «Pedidos de hoje».
+4. Em «Pedidos do balcão», confirme as entregas efectivas. Para cancelamentos, use o fluxo de pedido, motivo e aprovação quando aplicável; não apague itens entregues.
+PAGAMENTO
+5. No atendimento, escolha «Pedir conta». O caixa localiza a mesa que aguarda pagamento, selecciona «Cobrar mesa» e confirma os valores e meio de pagamento.
+6. Imprima o comprovativo ou consulte a venda em «Vendas recentes». Verifique se a mesa foi encerrada.
+O perfil de atendimento não deve substituir o caixa; a cozinha não deve efectuar cobranças.
+
+## 12. Farmácia, receitas e rastreabilidade
+
+**Destinatários:** Profissionais e operadores autorizados de farmácia
+
+1. Confirme o tipo de negócio e os módulos de farmácia activos. Registe produtos e lotes com os elementos disponíveis.
+2. Em «Receitas médicas», encaminhe as vendas que necessitam validação para profissional habilitado e aprovado.
+3. Aguarde a decisão e conserve a referência original se a venda ficar pendente. Não contorne a validação nem repita a venda.
+4. Em «Rastreabilidade», consulte lotes, movimentos e informação disponível segundo as permissões.
+5. Verifique alertas de validade e bloqueios de lote antes da disponibilização de mercadoria.
+A plataforma não substitui a avaliação do profissional habilitado nem os requisitos legais próprios da actividade farmacêutica.
+
+## 13. Relatórios, notificações e painel de operações
+
+**Destinatários:** Perfis autorizados
+
+1. Abra «Relatórios», escolha o período e âmbito permitido (empresa ou filial conforme o relatório). Confira os resultados antes de exportar.
+2. O «Painel de operações» permite aos responsáveis consultar pendências e históricos, com filtros por filial, tipo e período.
+3. O sininho mostra alertas associados à filial e ao perfil, como stock, validade, transferências, reposições, fecho de caixa e passagem de turno. Abra o aviso para consultar o movimento correspondente.
+4. Em «Auditoria», o proprietário consulta alterações abrangidas, operador, data e referência. Use «Verificar integridade agora» para conferir a cadeia de auditoria; guarde o comprovativo separadamente.
+5. Não utilize um relatório parcial ou desactualizado como prova de saldos definitivos. Confira filtros, pendências e reconciliação.
+
+## 14. Personalização e impressão
+
+**Destinatários:** Proprietário e operadores de impressão autorizados
+
+1. Em «Definições → Personalização», configure nome, NUIT, endereço, contactos e logótipo; confirme os dados antes de guardar.
+2. Em «Talões e impressão», seleccione formato de papel, logótipo, rodapé e posição conforme o equipamento.
+3. Na aplicação Windows, quando disponível, escolha a impressora térmica instalada e guarde a configuração no computador. Faça uma impressão de teste. No navegador, a impressão utiliza a janela do sistema.
+4. Se o talão estiver cortado, confira o formato (por exemplo, 80 mm), alinhamento, driver e preferências da fila da impressora.
+5. Depois de vender, use «Imprimir recibo» ou reimprima a mesma operação em «Vendas recentes».
+Uma reimpressão não deve criar outra venda nem nova numeração fiscal. O comprovativo comercial não é factura certificada.
+
+## 15. Fiscalidade, facturação e IVA
+
+**Destinatários:** Proprietário / contabilista responsável
+
+ATENÇÃO: A emissão fiscal oficial permanece bloqueada até avaliação e autorização da AT. Os menus de preparação não constituem autorização de emissão.
+1. Em «Definições → Fiscal e IVA», confirme enquadramento fiscal, data de vigência, taxa padrão e regras por categoria/produto com o contabilista.
+2. Prepare a identificação do emitente e adquirente, NUIT, endereço e elementos das linhas. As séries documentais são geridas por tipo e exercício; não invente numeração nem certificado.
+3. FT corresponde à factura; FR à factura-recibo; RC à liquidação de factura anterior; NC e ND à regularização com referência original e motivo. O servidor valida valores e referências e conserva os dados do documento emitido.
+4. Consulte mapas mensais, IVA liquidado e dedutível, notas de regularização e pendências de lançamento. O apuramento exclui RC de nova liquidação. O fecho exige autorização, reconciliação e períodos consistentes.
+5. Não submeta a exportação de referência XML à AT como SAF-T oficial. As especificações moçambicanas, assinatura, certificação e homologação têm de ser confirmadas. O modelo de referência PT não é substituto.
+
+## 16. Contabilidade, balancete e exportações
+
+**Destinatários:** Proprietário / contabilista responsável
+
+1. Na área fiscal, consulte o plano de contas PGC-PE de referência e configure as contas de movimentação com o contabilista. A contabilização efectiva permanece condicionada à autorização privilegiada.
+2. Consulte diário, razão geral e balancete por período e, quando aplicável, filial e conta. Confira débitos, créditos, saldos iniciais e finais; não considere ausência de movimentos como prova de inexistência de obrigações.
+3. Consulte registos de facturas, notas e recibos, mapas de vendas e entradas e apuramento de IVA. Reveja pendências e divergências.
+4. Exporte nos formatos disponibilizados por cada relatório (PDF, Excel, CSV). Para dados internos mensais, utilize JSON ou XML de referência quando aplicável. Não force exportações bloqueadas por inconsistência ou volume.
+5. Guarde o comprovativo de integridade com o ficheiro, preferencialmente em arquivo independente. Use «Validação de integridade dos ficheiros» para verificar os bytes do original. O hash do PDF de impressão identifica os dados de origem, não os bytes finais.
+6. Consulte o «Histórico de exportações fiscais» para recuperar a referência e comprovativo de preparações anteriores. O histórico não prova entrega à AT. O SHA-256 não é assinatura digital oficial.
+
+## 17. Ligação interrompida, incidentes e suporte
+
+**Destinatários:** Todos os utilizadores
+
+1. Se perder a Internet antes de confirmar a venda, preserve o carrinho como rascunho protegido quando a função estiver disponível. Guarde a frase de recuperação em privado.
+2. Se a confirmação se perder após o envio, consulte «Vendas recentes» antes de repetir o mesmo pedido. Nunca cobre de novo sem conferir.
+3. Sincronize os movimentos de caixa pendentes antes do fecho. O funcionamento offline limita-se às funções suportadas e validadas; não autoriza emissão fiscal oficial.
+4. Em caso de acesso bloqueado, verifique a conta, a ligação, a filial e o horário junto do responsável.
+5. Utilize o botão «Suporte» para contactar a equipa ou consultar este manual. Informe módulo, hora, referência e mensagem de erro sem enviar senhas, PIN, códigos, tokens ou dados desnecessários de clientes.
+6. Não altere directamente a base de dados nem restaure dados por conta própria. Em incidente grave, interrompa a operação afectada, preserve as evidências e contacte o responsável.
+
+## 18. Manual técnico — arquitectura e segurança
+
+**Destinatários:** Equipa técnica e administração
+
+1. O ambiente comercial utiliza cliente web/PWA, autenticação Supabase, funções de API e PostgreSQL. O modo de demonstração local não integra a avaliação fiscal.
+2. Os registos são associados a business_id e, quando aplicável, filial. O servidor valida vínculo activo, perfil, disponibilidade do negócio e âmbito de filial. Políticas RLS e chaves compostas reforçam o isolamento. Os depósitos de ficheiros são privados. Não distribua credenciais privilegiadas ao cliente.
+3. A auditoria transaccional regista operações abrangidas com utilizador, instante, entidade, referência e campos autorizados. Os selos SHA-256 são encadeados por empresa. Preserve comprovativos externos; o mecanismo não impede a reescrita integral por administrador privilegiado.
+4. A facturação usa séries, unicidade, idempotência, snapshots e documentos imutáveis. O lançamento contabilístico usa partidas dobradas; os registos fiscais e contabilísticos efectivos dependem de autorização privilegiada.
+5. Para alterações de esquema, reveja migrações, permissões, compatibilidade, transacções e validação. Execute testes de acesso entre duas empresas fictícias, por perfil, filial e estado de sessão. Não simule a identidade de clientes reais.
+6. Consulte a memória descritiva e a documentação técnica controlada para limites, evidências e requisitos pendentes. Não publique segredos, configuração privada, chaves, dados pessoais ou procedimentos de acesso privilegiado nesta área de consulta geral.
+
+## 19. Manual técnico — versões, backups e recuperação
+
+**Destinatários:** Equipa técnica e Super Admin
+
+VERSÕES
+1. Registe alterações no histórico e atribua versão à entrega formal. Execute verificações de código, testes, compilação e verificação do manifesto. Registe a revisão Git, data, identificador e SHA-256 da distribuição.
+2. Valide a versão efectivamente publicada e a compatibilidade das migrações. Arquive o artefacto e manifesto num local controlado. A versão do cliente não comprova a versão do servidor nem homologação.
+BACKUP E RECUPERAÇÃO
+3. A rotina externa prevê cópia lógica da base e dos objectos de armazenamento, inventário e cifragem; programação diária proposta às 02h00 de Moçambique. A activação, primeiro arquivo externo e restauração integral continuam pendentes. Não declare backups automáticos operacionais sem evidência.
+4. Em recuperação, utilize ambiente novo e isolado, valide contagens, integridade, auditoria, permissões e fluxos fictícios; preserve chaves em local independente. Nunca restaure automaticamente sobre o ambiente activo.
+5. O objectivo proposto é RPO até 24 horas e RTO de quatro horas, condicionado a testes. A retenção deve respeitar as obrigações legais.
+6. Em incidente, preserve logs e checkpoints, identifique o ponto de recuperação e obtenha autorização antes da retoma. Não duplique numeração fiscal.
+A certificação, a validação XSD moçambicana, os testes integrados, a publicação efectiva e os requisitos de recuperação permanecem condições de avaliação.
+
+## 20. Super Admin e publicação de documentação
+
+**Destinatários:** Super Administrador
+
+1. No painel Ubuntu, use as áreas de comerciantes, utilizadores, licenças, planos, auditoria e segurança de acordo com a autorização administrativa.
+2. Em «Documentação», consulte e edite a memória descritiva e os capítulos deste manual. Escolha o capítulo, actualize título, público-alvo e conteúdo e guarde como rascunho.
+3. Reveja o texto antes de seleccionar «Publicar». A versão publicada torna-se visível aos utilizadores autenticados. O rascunho não substitui a publicação anterior.
+4. As revisões registam autor e instante. Em conflito com outra sessão, copie a sua edição e actualize antes de reaplicar; não sobreponha alterações sem revisão.
+5. Não inclua dados de clientes, credenciais ou segredos. Não altere a informação fiscal para declarar homologação inexistente. A publicação de documentação não activa emissão fiscal.
