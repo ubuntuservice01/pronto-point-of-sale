@@ -1,0 +1,17 @@
+[Unit]
+Description=Pronto POS encrypted external backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pronto-backup
+Group=pronto-backup
+UMask=0077
+EnvironmentFile=/etc/pronto-backup/backup.env
+ExecStart=/usr/bin/python3 /opt/pronto-pos/scripts/backup-pronto.py backup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/mnt/pronto-offsite /var/lib/pronto-backup/encrypted-stage
+TimeoutStartSec=3h

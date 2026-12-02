@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Pronto POS backup at 02:00 Maputo time
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Africa/Maputo
+Persistent=true
+Unit=pronto-backup.service
+
+[Install]
+WantedBy=timers.target
