@@ -1989,9 +1989,26 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
-   if(['shop-fiscal-interchange','shop-fiscal-interchange-download'].includes(form.id)){
+   if(['shop-fiscal-interchange','shop-fiscal-interchange-download','shop-fiscal-interchange-xml'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     const b=grant.id;
+    if(form.id==='shop-fiscal-interchange-xml'){
+     const source=fiscal?.interchangeSource;
+     if(source?.business_id!==b)return;
+     if(disconnected())return showMessage('Ligue-se à Internet para gerar o XML.',true);
+     busy=true;showMessage('A gerar e validar XML de referência…');
+     try{
+      const r=await client.fiscalReferenceXML(b,source.from);
+      if(grant.id!==b)return;
+      if(r.to!==source.to||/<!DOCTYPE|<!ENTITY/i.test(r.xml_text))throw Error('fiscal_xml_invalid');
+      const parsed=new DOMParser().parseFromString(r.xml_text,'application/xml'),rootNode=parsed.documentElement;
+      const field=k=>rootNode.getElementsByTagNameNS(r.namespace,k)[0]?.textContent;
+      if(parsed.getElementsByTagName('parsererror').length||rootNode.localName!=='AuditFile'||rootNode.namespaceURI!==r.namespace||rootNode.getAttribute('experimental')!=='true'||rootNode.getAttribute('submissionAllowed')!=='false'||field('InternalCompanyID')!==b||field('StartDate')!==r.from||field('EndDate')!==r.to)throw Error('fiscal_xml_invalid');
+      const url=URL.createObjectURL(new Blob([r.xml_text],{type:'application/xml;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-saft-referencia-pt-mz-'+r.from.slice(0,7)+'.xml';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+      showMessage('XML de referência preparado. Homologação AT pendente.');
+     }catch(e){showMessage('Não foi possível gerar XML: '+String(e.message||e),true);}
+     finally{finishBusy();}return;
+    }
     if(form.id==='shop-fiscal-interchange-download'){
      const r=fiscal?.interchangeSource;if(r?.business_id!==b)return;
      try{const raw=validateFiscalInterchangeSource(r),url=URL.createObjectURL(new Blob([raw],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-dados-internos-nao-saft-'+r.from.slice(0,7)+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}catch(e){showMessage(String(e.message||e),true);}return;
