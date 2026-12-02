@@ -1,3 +1,4 @@
+import {softwareVersionEvidence} from './software-version.js';
 // Local, byte-exact integrity verification. A digest is not an AT signature.
 const utf8=new TextEncoder();
 const validHash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
@@ -11,7 +12,7 @@ export async function fiscalIntegrityManifest(file,metadata,cryptoProvider=globa
  const filename=String(metadata?.filename||'');
  if(!/^[a-zA-Z0-9._-]+\.(csv|xlsx|xml|json)$/.test(filename)||!metadata?.businessId||!metadata?.kind||!metadata?.from||!metadata?.to)throw Error('Metadados de exportação inválidos.');
  if(!(file instanceof Blob)||file.size===0)throw Error('Ficheiro fiscal vazio.');
- return {format:'pronto-fiscal-integrity',version:1,algorithm:'SHA-256',business_id:metadata.businessId,kind:metadata.kind,from:metadata.from,to:metadata.to,filename,byte_length:file.size,sha256:await fiscalSHA256(file,cryptoProvider),created_at:new Date().toISOString(),official_signature:false};
+ return {format:'pronto-fiscal-integrity',version:1,algorithm:'SHA-256',business_id:metadata.businessId,kind:metadata.kind,from:metadata.from,to:metadata.to,filename,byte_length:file.size,sha256:await fiscalSHA256(file,cryptoProvider),created_at:new Date().toISOString(),software_build:softwareVersionEvidence(),official_signature:false};
 }
 export async function verifyFiscalFile(file,manifest,cryptoProvider=globalThis.crypto){
  if(!manifest||manifest.format!=='pronto-fiscal-integrity'||manifest.version!==1||manifest.algorithm!=='SHA-256'||!validHash(manifest.sha256)||!Number.isSafeInteger(manifest.byte_length)||manifest.byte_length<=0||manifest.official_signature!==false)throw Error('Comprovativo de integridade inválido.');

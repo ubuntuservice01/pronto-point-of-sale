@@ -1,3 +1,4 @@
+import {softwareVersionLabel} from './software-version.js';
 // Dependency-free OOXML workbook: genuinely formatted .xlsx (not CSV renamed to XLSX).
 // Uncompressed ZIP entries remain valid Office files and work without a network CDN.
 import {normalizeDocumentBranding} from './supabase-document-branding.js';
@@ -64,6 +65,7 @@ function spreadsheetRows({branding,title,period,summary=[],sections=[]}){
  merged([b.nuit?'NUIT: '+b.nuit:'',b.address,b.phone,b.email].filter(Boolean).join(' · '),0);
  merged(title,1);merged(period,0);
  merged('Documento informativo; não constitui factura fiscal.',0);
+ merged('Versão do cliente: '+softwareVersionLabel(),0);
  line([],0);
  if(summary.length){merged('RESUMO',2);for(const [name,value] of summary)line([name,value],0);line([],0);}
  for(const section of sections){

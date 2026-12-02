@@ -1,0 +1,11 @@
+import {readFile} from 'node:fs/promises';
+import {buildInventory,checkInventory,buildMetadata} from './build-metadata.mjs';
+const root=process.argv[2]||'dist';
+const manifest=JSON.parse(await readFile(root+'/build-manifest.json','utf8'));
+if(manifest.format!=='pronto-build-manifest-v1')throw Error('Invalid manifest format');
+const expected=buildMetadata({version:manifest.version,revision:manifest.revision,sourceHash:manifest.source_sha256,builtAt:manifest.built_at});
+for(const [key,value] of Object.entries(expected))if(manifest[key]!==value)throw Error('Invalid metadata: '+key);
+checkInventory(await buildInventory(root,{exclude:['build-manifest.json']}),manifest.files);
+const moduleText=await readFile(root+'/src/software-build.js','utf8');
+if(moduleText!=='export const SOFTWARE_BUILD=Object.freeze('+JSON.stringify(expected)+');\n')throw Error('Build metadata module mismatch');
+console.log('Build inventory verified:',manifest.build_id,manifest.files.length,'files');

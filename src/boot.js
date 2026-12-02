@@ -1,8 +1,10 @@
+import {mountSoftwareVersion} from './software-version.js';
 import {mountScreenView} from './ui/pronto-screen-view.js';
 import {mountNumberPad} from './ui/pronto-number-pad.js';
 import {mountSupportChat} from './ui/pronto-support-chat.js';
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {selectProntoEntry} from './entry-mode.js';
+mountSoftwareVersion();
 mountNumberPad();
 mountScreenView();
 const support=document.querySelector('#pronto-support');
