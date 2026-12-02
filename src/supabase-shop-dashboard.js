@@ -377,7 +377,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    return {settings,logoUrl};
   };
   const [nextPreferences,nextCatalogPreferences,nextBrand,nextCash,nextBranches,nextStaff,nextStaffCash,nextAudit,
-   nextTransfers,nextCredit,nextFinance,nextHolds,nextReturns,nextInventory,nextPharmacy,nextPharmacyTrace]=await Promise.all([
+   nextTransfers,nextCredit,nextFinance,nextHolds,nextReturns,nextInventory,nextPharmacy,nextPharmacyTrace,nextFiscal]=await Promise.all([
     preferences,nextCatalog,loadBranding(),
     typeof client.cashControl==='function'?client.cashControl('snapshot',cashData({})):null,
     grant.role==='owner'?client.manageBranch('list',{business_id:grant.id}):null,
@@ -391,7 +391,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     typeof client.returnSnapshot==='function'&&['owner','manager'].includes(grant.role)?client.returnSnapshot(grant.id,branchId):null,
     typeof client.inventorySnapshot==='function'&&['owner','manager','stock','finance'].includes(grant.role)?client.inventorySnapshot(grant.id,branchId,grant.businessType):null,
     grant.businessType==='pharmacy'&&view==='pharmacy'&&typeof client.pharmacySnapshot==='function'?client.pharmacySnapshot(grant.id,branchId):null,
-    grant.businessType==='pharmacy'&&view==='trace'&&authorizedView('trace')&&typeof client.pharmacyTraceSnapshot==='function'?client.pharmacyTraceSnapshot(grant.id,branchId,traceFrom,traceTo):null
+    grant.businessType==='pharmacy'&&view==='trace'&&authorizedView('trace')&&typeof client.pharmacyTraceSnapshot==='function'?client.pharmacyTraceSnapshot(grant.id,branchId,traceFrom,traceTo):null,
+     typeof client.fiscalSnapshot==='function'?client.fiscalSnapshot(grant.id):null
    ]);
   applyPreferences(nextPreferences);
   if(nextCatalogPreferences!==undefined)catalogPreferences=nextCatalogPreferences;
