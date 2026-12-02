@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><title>Pronto POS — QA de integridade fiscal</title></head><body>
+<h1>QA de integridade fiscal</h1><p>Dados fictícios. Não comunica com a AT nem com o Supabase.</p>
+<label>Formato <select id="format"><option>csv</option><option>json</option><option>xml</option><option>xlsx</option></select></label>
+<button id="export">Exportar amostra e gerar comprovativo</button><button id="manifest" disabled>Descarregar comprovativo</button>
+<label>Ficheiro <input id="file" type="file"></label><label>Comprovativo <input id="proof" type="file"></label><button id="verify">Verificar</button>
+<output id="result" role="status"></output>
+<script type="module">
+import {fiscalIntegrityManifest,verifyFiscalFile,fiscalSHA256} from '../src/fiscal-export-integrity.js';
+import {buildBrandedXLSX} from '../src/supabase-document-xlsx.js';
+const $=id=>document.getElementById(id);let manifest;
+const sample={csv:'Tipo;Total\r\nFT;116.00',json:'{"total_cents":11600}',xml:'<?xml version="1.0"?><AuditFile><Total>116.00</Total></AuditFile>',xlsx:()=>buildBrandedXLSX({title:'Amostra QA',period:'2026-01',summary:[['Total',116]],sections:[{title:'Teste',columns:['Tipo','Total'],rows:[['FT',116]]}]})};
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+$('export').onclick=async()=>{try{const format=$('format').value,filename='qa-fiscal.'+format,blob=new Blob([format==='xlsx'?sample.xlsx():sample[format]]);manifest=await fiscalIntegrityManifest(blob,{filename,businessId:'qa',kind:'qa',from:'2026-01-01',to:'2026-01-31'});download(blob,filename);$('manifest').disabled=false;$('result').textContent='EXPORTADO';}catch(e){$('result').textContent='ERRO: '+e.message;}};
+$('manifest').onclick=()=>download(new Blob([JSON.stringify(manifest)]),manifest.filename+'.integridade.json');
+$('verify').onclick=async()=>{try{const m=JSON.parse(await $('proof').files[0].text());const r=await verifyFiscalFile($('file').files[0],m);$('result').textContent=r.matches?'OK':'DIVERGENTE';}catch(e){$('result').textContent='INVALIDO';}};
+window.qa={fiscalSHA256};
+</script></body></html>
