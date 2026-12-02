@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1989,6 +1989,42 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
+   if(['shop-gl-report','shop-gl-report-page','shop-gl-report-pdf','shop-gl-report-xlsx'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id,f=new FormData(form);
+    if(form.id==='shop-gl-report-page'){
+     if(fiscal?.glReport?.business_id!==b)return;
+     fiscal={...fiscal,glReportPage:Math.max(0,Math.floor(Number(f.get('page'))||1)-1)};render();return;
+    }
+    if(form.id==='shop-gl-report-pdf'){
+     const r=fiscal?.glReport;
+     if(r?.business_id!==b||r.complete!==true)return showMessage('Gere um relatório completo primeiro.',true);
+     const win=window.open('','_blank');
+     if(!win)return showMessage('Autorize a janela de impressão.',true);
+     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}
+     catch(error){win.close();showMessage(String(error.message||error),true);}
+     return;
+    }
+    if(form.id==='shop-gl-report-xlsx'){
+     const r=fiscal?.glReport;
+     if(r?.business_id!==b||r.complete!==true)return showMessage('Gere um relatório completo primeiro.',true);
+     busy=true;showMessage('A preparar Excel contabilístico…');
+     try{await downloadBrandedExcel({...glReportDocumentData(r),filename:'pronto-'+r.kind+'-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel contabilístico preparado.');}
+     catch(error){showMessage(String(error.message||error),true);}
+     finally{finishBusy();}
+     return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para gerar o relatório.',true);
+    busy=true;showMessage('A gerar relatório contabilístico…');
+    try{
+     const filter=parseGLReport(f.entries());
+     const result=await client.glReport(b,filter);
+     if(grant.id!==b)return;
+     fiscal={...fiscal,glReport:result,glReportFilter:filter,glReportPage:0};render();showMessage('Relatório contabilístico actualizado.');
+    }catch(error){if(grant.id===b){fiscal={...fiscal,glReport:null};render();}showMessage('Não foi possível gerar o relatório: '+String(error.message||error),true);}
+    finally{finishBusy();}
+    return;
+   }
    if(['shop-gl-refresh','shop-gl-config','shop-gl-post'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(disconnected())return showMessage('Ligue-se à Internet para gerir a contabilidade.',true);
@@ -2007,9 +2043,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
       if(raw){if(!/^\d{1,10}(\.\d{1,2})?$/.test(raw))throw Error('Custo inválido.');const [w,d='']=raw.split('.');cost=Number(w)*100+Number(d.padEnd(2,'0'));}
       await client.postGLSource(b,kind,String(f.get('source')||'').trim(),String(f.get('account')||''),cost,String(f.get('evidence')||'').trim());
      }
-     const [pgc,gl]=await Promise.all([client.pgcSnapshot(b),client.glSnapshot(b)]);
+     const [pgc,gl,reportBranches]=await Promise.all([client.pgcSnapshot(b),client.glSnapshot(b),client.merchantBranches(b)]);gl.branches=reportBranches;
      if(grant.id!==b)return;
-     fiscal={...fiscal,pgc,gl};render();showMessage('Contabilidade actualizada.');
+     fiscal={...fiscal,pgc,gl,glReport:null,glReportFilter:null,glReportPage:0};render();showMessage('Contabilidade actualizada.');
     }catch(error){showMessage('Operação contabilística não concluída: '+String(error.message||error),true);}
     finally{finishBusy();}
     return;

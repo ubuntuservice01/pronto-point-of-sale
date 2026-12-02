@@ -196,6 +196,56 @@ export function parseGLConfig(entries){
  data.enabled=f.get('enabled')==='on';return data;
 }
 
+
+const GL_REPORT_NOTICE='Relatório de preparação — apenas lançamentos contabilizados. Não comprova contabilidade completa nem saldos de abertura anteriores à implementação.';
+export function parseGLReport(entries){
+ const f=new Map(entries),kind=String(f.get('kind')||''),from=String(f.get('from')||''),to=String(f.get('to')||''),branch=String(f.get('branch')||'')||null,account=String(f.get('account')||'')||null;
+ const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+ if(!['journal','ledger'].includes(kind)||!validDate(from)||!validDate(to)||from>to||(Date.parse(to)-Date.parse(from))/86400000>366)throw Error('Seleccione um período válido de até 367 dias.');
+ if(kind==='ledger'&&!account)throw Error('Seleccione a conta para consultar o Razão Geral.');
+ if(account&&!/^[1-8](\.\d{1,5}){0,6}$/.test(account))throw Error('Conta inválida.');
+ return {kind,from,to,branch,account};
+}
+export function glExactMoney(cents){
+ if(cents==null||! /^-?\d+$/.test(String(cents)))return '—';
+ const n=BigInt(cents),abs=n<0n?-n:n;
+ return (n<0n?'-':'')+(abs/100n).toString()+','+(abs%100n).toString().padStart(2,'0')+' MT';
+}
+const glBalance=cents=>cents==null?'—':glExactMoney(String(cents).replace(/^-/,'')).concat(BigInt(cents)<0n?' C':BigInt(cents)>0n?' D':'');
+export function glReportDocumentData(r){
+ if(!r||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Relatório incompleto. Reduza o período ou seleccione uma filial/conta.');
+ const ledger=r.kind==='ledger',title=ledger?'Razão Geral — preparação':'Diário Contabilístico — preparação';
+ const summary=[['Estado',GL_REPORT_NOTICE],['Filial',r.branch_name||'Filiais autorizadas'],['Conta',r.account?[r.account,r.account_name].filter(Boolean).join(' — '):'Todas'],['Lançamentos',r.entry_count],['Linhas',r.row_count],['Total a débito',glExactMoney(r.debit_cents)],['Total a crédito',glExactMoney(r.credit_cents)]];
+ if(ledger)summary.push(['Saldo inicial',glBalance(r.opening_cents)],['Saldo final',glBalance(r.closing_cents)]);
+ // Exact decimal strings avoid losing cents to spreadsheet floating-point limits.
+ const columns=['Data','Lançamento / referência','Filial','Conta','Designação','Débito (MT)','Crédito (MT)',...(ledger?['Saldo acumulado (D/C)']:[])];
+ const rows=r.rows.map(x=>[x.date,[x.entry_id,x.reference].filter(Boolean).join(' / '),x.branch,x.code,x.name,glExactMoney(x.debit_cents),glExactMoney(x.credit_cents),...(ledger?[glBalance(x.balance_cents)]:[])]);
+ return {title,period:r.from+' a '+r.to,summary,sections:[{title:'Movimentos contabilísticos',columns,rows}]};
+}
+export function glReportPrintHTML(r,branding={}){
+ const p=glReportDocumentData(r);
+ return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(p.title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px Arial,sans-serif;color:#18232d}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}th,td{padding:5px;border-bottom:1px solid #aaa;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h2>'+esc(branding.displayName||'Pronto POS')+'</h2><p>'+esc(branding.nuit?'NUIT: '+branding.nuit:'')+' '+esc(branding.address||'')+'</p><h1>'+esc(p.title)+'</h1><p>'+esc(p.period)+'</p>'+p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+p.sections.map(s=>'<table><thead><tr>'+s.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</body></html>';
+}
+export function renderGLReports(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const pgc=fiscal?.pgc,gl=fiscal?.gl;
+ let html='<section class="shop-box"><h3>Diário contabilístico e Razão Geral</h3><p class="shop-help">'+esc(GL_REPORT_NOTICE)+'</p>';
+ if(!pgc?.plan||!gl||pgc.businessId!==gl.businessId)return html+'<p>Inicialize o PGC e actualize a contabilidade na secção anterior.</p></section>';
+ const r=fiscal.glReport?.business_id===pgc.businessId?fiscal.glReport:null;
+ const f=fiscal.glReportFilter||{},today=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Maputo'}),date=/^\d{4}-\d{2}-\d{2}$/.test(today)?today:new Date().toISOString().slice(0,10);
+ html+='<form id="shop-gl-report" class="shop-form"><label>Relatório<select name="kind"><option value="journal"'+(f.kind!=='ledger'?' selected':'')+'>Diário contabilístico</option><option value="ledger"'+(f.kind==='ledger'?' selected':'')+'>Razão Geral por conta</option></select></label><label>De<input type="date" name="from" required value="'+esc(f.from||date.slice(0,7)+'-01')+'"></label><label>Até<input type="date" name="to" required value="'+esc(f.to||date)+'"></label>'+
+ '<label>Filial<select name="branch"><option value="">Todas as filiais autorizadas</option>'+((gl.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(f.branch===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join(''))+'</select></label>'+
+ '<label>Conta (obrigatória no Razão)<select name="account"><option value="">Todas as contas</option>'+((pgc.accounts||[]).filter(a=>a.postable).map(a=>'<option value="'+esc(a.code)+'"'+(f.account===a.code?' selected':'')+'>'+esc(a.code+' — '+a.name)+'</option>').join(''))+'</select></label><button type="submit" class="shop-submit">Gerar relatório</button></form>';
+ if(!r)return html+'</section>';
+ const ledger=r.kind==='ledger';
+ html+='<h4>'+esc(ledger?'Razão Geral — '+r.account:'Diário contabilístico')+'</h4><p>'+esc(r.from+' a '+r.to)+' · '+esc(r.branch_name)+'</p><p>Lançamentos: '+esc(r.entry_count)+' · Linhas: '+esc(r.row_count)+'</p><p>Total a débito: '+esc(glExactMoney(r.debit_cents))+' · Total a crédito: '+esc(glExactMoney(r.credit_cents))+'</p>'+
+ (ledger?'<p>Saldo inicial: '+esc(glBalance(r.opening_cents))+' · Saldo final: '+esc(glBalance(r.closing_cents))+'</p>':'<p>'+esc(r.debit_cents===r.credit_cents?'Movimentos equilibrados':'Atenção: movimentos desequilibrados')+'</p>')+
+ (r.complete!==true?'<p role="alert">Mais de 2.000 linhas. Os totais abrangem todo o período, mas a exportação está bloqueada. Reduza o período ou seleccione uma filial ou conta.</p>':'<form id="shop-gl-report-pdf"><button type="submit">Imprimir / Guardar PDF</button></form><form id="shop-gl-report-xlsx"><button type="submit">Exportar Excel</button></form>');
+ const page=Math.max(0,Math.min(Number.isInteger(fiscal.glReportPage)?fiscal.glReportPage:0,Math.max(0,Math.ceil(r.rows.length/50)-1)));
+ html+='<div style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Documento / lançamento</th><th>Filial</th><th>Conta</th><th>Débito</th><th>Crédito</th>'+(ledger?'<th>Saldo</th>':'')+'</tr></thead><tbody>'+r.rows.slice(page*50,page*50+50).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.reference||x.entry_id)+'<br><small>'+esc(x.description)+'</small></td><td>'+esc(x.branch)+'</td><td>'+esc(x.code)+' — '+esc(x.name)+'</td><td>'+esc(glExactMoney(x.debit_cents))+'</td><td>'+esc(glExactMoney(x.credit_cents))+'</td>'+(ledger?'<td>'+esc(glBalance(x.balance_cents))+'</td>':'')+'</tr>').join('')+'</tbody></table></div><p>Página '+esc(page+1)+' de '+esc(Math.max(1,Math.ceil(r.rows.length/50)))+'</p><form id="shop-gl-report-page" class="shop-form"><label>Página<input name="page" type="number" min="1" max="'+Math.max(1,Math.ceil(r.rows.length/50))+'" value="'+(page+1)+'" required></label><button type="submit">Ir para página</button></form>';
+ return html+'</section>';
+}
+
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
@@ -213,7 +263,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];
