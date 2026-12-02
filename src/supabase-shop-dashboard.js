@@ -392,7 +392,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     typeof client.inventorySnapshot==='function'&&['owner','manager','stock','finance'].includes(grant.role)?client.inventorySnapshot(grant.id,branchId,grant.businessType):null,
     grant.businessType==='pharmacy'&&view==='pharmacy'&&typeof client.pharmacySnapshot==='function'?client.pharmacySnapshot(grant.id,branchId):null,
     grant.businessType==='pharmacy'&&view==='trace'&&authorizedView('trace')&&typeof client.pharmacyTraceSnapshot==='function'?client.pharmacyTraceSnapshot(grant.id,branchId,traceFrom,traceTo):null,
-     typeof client.fiscalSnapshot==='function'?client.fiscalSnapshot(grant.id):null
+     typeof client.fiscalSnapshot==='function'?client.fiscalSnapshot(grant.id).then(async snapshot=>{
+      if(grant.role!=='owner'||typeof client.fiscalSeriesSnapshot!=='function')return snapshot;
+      try{return {...snapshot,series:await client.fiscalSeriesSnapshot(grant.id)};}
+      catch{return {...snapshot,seriesError:true};}
+     }):null
    ]);
   applyPreferences(nextPreferences);
   if(nextCatalogPreferences!==undefined)catalogPreferences=nextCatalogPreferences;
@@ -1985,12 +1989,27 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
+   if(form.id==='shop-fiscal-series-create'||form.classList.contains('shop-fiscal-series-close')){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    if(disconnected())return showMessage('Ligue-se à Internet para gerir as séries fiscais.',true);
+    const fields=new FormData(form);
+    const closing=form.classList.contains('shop-fiscal-series-close');
+    const payload=closing?{action:'close',series_id:String(fields.get('series_id')||'')}:
+     {action:'create',document_type:String(fields.get('document_type')||''),series_code:String(fields.get('series_code')||'').trim().toUpperCase(),fiscal_year:Number(fields.get('fiscal_year')),branch_id:null};
+    if(closing&&!globalThis.confirm('Encerrar esta série definitivamente? Não poderá ser reaberta.'))return;
+    if(!closing&&(!['FT','FR','RC','NC','ND'].includes(payload.document_type)||!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(payload.series_code)||!Number.isInteger(payload.fiscal_year)))return showMessage('Dados da série inválidos.',true);
+    busy=true;showMessage('A guardar a série fiscal…');
+    try{await client.manageFiscalSeries(grant.id,payload);fiscal={...fiscal,series:await client.fiscalSeriesSnapshot(grant.id),seriesError:false};render();showMessage(closing?'Série encerrada.':'Série criada em preparação.');}
+    catch(error){showMessage('Não foi possível concluir a operação da série: '+String(error.message||error),true);}
+    finally{finishBusy();}
+    return;
+   }
    if(form.id==='shop-fiscal-settings-form'){
    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal')return;
    if(disconnected())return showMessage('Ligue-se à Internet para guardar a configuração fiscal.',true);
    let payload;try{payload=parseFiscalSettingsForm(form);}catch(error){return showMessage(error.message,true);}
    busy=true;showMessage('A guardar a configuração fiscal…');
-   try{await client.saveFiscalSettings(grant.id,payload);fiscal=await client.fiscalSnapshot(grant.id);render();showMessage('Configuração fiscal guardada. As novas vendas utilizarão estas regras.');}
+   try{await client.saveFiscalSettings(grant.id,payload);fiscal={...fiscal,...await client.fiscalSnapshot(grant.id)};render();showMessage('Configuração fiscal guardada. As novas vendas utilizarão estas regras.');}
    catch(error){showMessage('Não foi possível guardar a configuração fiscal: '+String(error.message||error),true);}
    finally{finishBusy();}
    return;
