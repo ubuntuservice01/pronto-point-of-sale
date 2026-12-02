@@ -21,6 +21,8 @@ export function renderFiscalSeries(fiscal,role='owner'){
 
 const fiscalLabel=type=>Object.fromEntries(seriesTypes)[type]||'Documento fiscal';
 const fiscalMoney=cents=>new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(cents||0)/100)+' MT';
+const fiscalUnitNet=cents=>Number.isFinite(Number(cents))&&cents!=null?new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:6}).format(Number(cents)/100)+' MT':'—';
+const fiscalMethod=method=>({cash:'Numerário',credit:'Crédito',mpesa:'M-Pesa',emola:'e-Mola',card:'Cartão',transfer:'Transferência',mixed:'Pagamento misto'})[method]||method||'—';
 const hidden=(name,value)=>'<input type="hidden" name="'+esc(name)+'" value="'+esc(value)+'">';
 export function fiscalDocumentBody(d){
  if(!d||!Array.isArray(d.lines_snapshot))throw Error('fiscal_document_unavailable');
@@ -29,18 +31,22 @@ export function fiscalDocumentBody(d){
  return '<article class="fiscal-document">'+
  '<h2>'+esc(fiscalLabel(d.document_type))+'</h2>'+
  '<p><strong>'+esc(preview?'PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL':d.document_number)+'</strong></p>'+
- '<p>Data: '+esc(d.document_date||'')+'</p>'+(note?'<p>Factura original: '+esc(d.original_document_number||pay.original_document_number||d.original_document_id||'—')+'<br>Motivo: '+esc(d.correction_reason||'')+'</p>':'')+
- '<h3>Emitente</h3><p>'+esc(seller.name)+'<br>NUIT: '+esc(seller.nuit||'—')+'<br>'+esc(seller.address||'')+'<br>'+esc(seller.branch||'')+'</p>'+
- '<h3>Cliente</h3><p>'+esc(customer.name||'Consumidor final')+(customer.nuit?'<br>NUIT: '+esc(customer.nuit):'')+'</p>'+
- '<table><thead><tr><th>Descrição</th><th>Qtd.</th><th>Preço unit.</th><th>IVA</th><th>Total</th></tr></thead><tbody>'+
- d.lines_snapshot.map(l=>'<tr><td>'+esc(l.description||'')+(l.exemption_reason?'<br><small>'+esc(l.exemption_reason)+'</small>':'')+'</td><td>'+esc(l.qty)+'</td><td>'+esc(l.unit_price_cents==null?'—':fiscalMoney(l.unit_price_cents))+'</td><td>'+esc(receipt?'—':(Number(l.rate_bps||0)/100)+'% / '+fiscalMoney(l.vat_cents))+'</td><td>'+esc(fiscalMoney(l.total_cents))+'</td></tr>').join('')+
+ '<p>Data de emissão: '+esc(d.document_date||'')+' · Moeda: '+esc(d.currency||'MZN')+'</p>'+
+ (!preview?'<p>Série: '+esc(d.series_code||'—')+' · Número: '+esc(d.sequence_number||'—')+'</p>':'')+
+ (pay.sale_date?'<p>Data da operação: '+esc(String(pay.sale_date).slice(0,10))+'</p>':'')+
+ (pay.paid_at?'<p>Data do pagamento: '+esc(String(pay.paid_at).slice(0,10))+'</p>':'')+
+ (note||receipt?'<p>Factura original: '+esc(d.original_document_number||pay.original_document_number||d.original_document_id||'—')+(note?'<br>Motivo: '+esc(d.correction_reason||''):'')+'</p>':'')+
+ '<h3>Emitente</h3><p>'+esc(seller.name)+(seller.trade_name&&seller.trade_name!==seller.name?'<br>Nome comercial: '+esc(seller.trade_name):'')+'<br>NUIT: '+esc(seller.nuit||'—')+'<br>Endereço: '+esc(seller.address||'—')+'<br>Filial: '+esc(seller.branch||'—')+(seller.nib?'<br>NIB: '+esc(seller.nib):'')+'</p>'+
+ '<h3>Adquirente</h3><p>'+esc(customer.name||'—')+'<br>NUIT: '+esc(customer.nuit||'—')+'<br>Endereço: '+esc(customer.address||'—')+(customer.state_purchase?'<br>Aquisição do Estado':'')+'</p>'+
+ '<table><thead><tr><th>Descrição</th><th>Qtd.</th><th>Unit. s/ IVA</th><th>Desconto</th><th>Base s/ IVA</th><th>Taxa / IVA</th><th>Total</th></tr></thead><tbody>'+
+ d.lines_snapshot.map(l=>'<tr><td>'+esc(l.description||'')+(l.exemption_reason?'<br><small>Motivo: '+esc(l.exemption_reason)+'</small>':'')+'</td><td>'+esc(l.qty)+'</td><td>'+esc(receipt?'—':fiscalUnitNet(l.unit_net_price_cents??(Number(l.qty)>0?Number(l.net_cents)/Number(l.qty):null)))+'</td><td>'+esc(l.discount_cents==null?'—':fiscalMoney(l.discount_cents))+'</td><td>'+esc(receipt?'—':fiscalMoney(l.net_cents))+'</td><td>'+esc(receipt?'—':(Number(l.rate_bps||0)/100)+'% / '+fiscalMoney(l.vat_cents))+'</td><td>'+esc(fiscalMoney(l.total_cents))+'</td></tr>').join('')+
  '</tbody></table>'+
- (receipt?'<p>Liquidação de factura. Não representa uma nova venda nem novo IVA.</p>':'<p>Base tributável: '+esc(fiscalMoney(d.net_cents))+'<br>IVA: '+esc(fiscalMoney(d.vat_cents))+'</p>')+
- '<h3>'+(note?'Total a rectificar':'Total')+': '+esc(fiscalMoney(d.total_cents))+'</h3>'+(note?'<p>Rectificação fiscal; não constitui por si só um pagamento ou reembolso.</p>':'<p>Pagamento: '+esc(pay.method||'—')+' | '+esc(fiscalMoney(pay.amount_cents))+'</p>')+
+ (receipt?'<p>Liquidação de factura. Não representa uma nova venda nem novo IVA.</p>':'<p>Total sem IVA: '+esc(fiscalMoney(d.net_cents))+'<br>IVA: '+esc(fiscalMoney(d.vat_cents))+(pay.discount_cents!=null?'<br>Desconto total: '+esc(fiscalMoney(pay.discount_cents)):'')+(pay.tax_regime?'<br>Regime fiscal: '+esc(Object.fromEntries(regimes)[pay.tax_regime]||pay.tax_regime):'')+'</p>')+
+ '<h3>'+(note?'Total a rectificar':'Total')+': '+esc(fiscalMoney(d.total_cents))+'</h3>'+(note?'<p>Rectificação fiscal; não constitui por si só um pagamento ou reembolso.</p>':'<p>Pagamento: '+esc(fiscalMethod(pay.method))+' | '+esc(fiscalMoney(pay.amount_cents))+'</p>')+
  (preview?'<p>Documento de preparação. Não constitui factura ou recibo emitido.</p>':'')+'</article>';
 }
 export function fiscalDocumentPrintHTML(d){
- return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(fiscalLabel(d.document_type))+'</title><style>@page{size:A4;margin:16mm}body{font:14px Arial,sans-serif;color:#18232d;margin:24px}h2,h3{margin:16px 0 8px}p{line-height:1.5}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:8px;text-align:left}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Imprimir / Guardar PDF</button>'+fiscalDocumentBody(d)+'</body></html>';
+ return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(fiscalLabel(d.document_type))+'</title><style>@page{size:A4;margin:16mm}body{font:12px Arial,sans-serif;color:#18232d;margin:24px}h2,h3{margin:16px 0 8px}p{line-height:1.5}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:5px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Imprimir / Guardar PDF</button>'+fiscalDocumentBody(d)+'</body></html>';
 }
 
 export function parseFiscalNoteAdjustments(entries){
@@ -79,6 +85,37 @@ export function renderFiscalNoteForm(fiscal){
  return '';
 }
 
+
+export function parseFiscalSaleIdentity(entries){
+ const f=new Map(entries),name=String(f.get('customer_name')||'').trim(),nuit=String(f.get('customer_nuit')||'').trim(),address=String(f.get('customer_address')||'').trim(),statePurchase=f.get('state_purchase')==='on',nib=String(f.get('state_payment_nib')||'').trim(),zeroTaxReason=String(f.get('zero_tax_reason')||'').trim();
+ if(name.length<2||name.length>200||address.length<2||address.length>500)throw Error('Preencha o nome legal e o endereço do adquirente.');
+ if(!/^[0-9]{9}$/.test(nuit)||nuit==='000000000')throw Error('Indique um NUIT real de nove dígitos.');
+ if(statePurchase&&!/^[0-9]{21}$/.test(nib))throw Error('Nas aquisições do Estado, indique o NIB de 21 dígitos para pagamento.');
+ if(zeroTaxReason&&(zeroTaxReason.length<5||zeroTaxReason.length>500))throw Error('Indique um fundamento fiscal de 5 a 500 caracteres.');
+ return {name,nuit,address,statePurchase,nib:statePurchase?nib:null,zeroTaxReason:zeroTaxReason||null};
+}
+export function renderFiscalIdentityForm(fiscal){
+ const draft=fiscal?.identityDraft;
+ if(!draft)return '';
+ const r=draft.identity||{};
+ return '<section class="shop-box"><h4>Identificação fiscal — '+esc(fiscalLabel(draft.type))+'</h4><p class="shop-help">Preencha os dados reais do adquirente. Não use NUIT fictício. Os dados tornam-se imutáveis após a emissão. O NIB refere-se à conta do emitente nas aquisições do Estado.</p><form id="shop-fiscal-sale-identity" class="shop-form">'+
+ '<label>Nome legal do adquirente<input name="customer_name" required minlength="2" maxlength="200" value="'+esc(r.customer_name||draft.customer||'')+'"></label>'+
+ '<label>NUIT do adquirente<input name="customer_nuit" required inputmode="numeric" pattern="[0-9]{9}" maxlength="9" value="'+esc(r.customer_nuit||'')+'"></label>'+
+ '<label>Endereço do adquirente<textarea name="customer_address" required minlength="2" maxlength="500" rows="2">'+esc(r.customer_address||'')+'</textarea></label>'+
+ '<label class="shop-check-label"><input type="checkbox" name="state_purchase"'+(r.state_purchase?' checked':'')+'> Aquisição do Estado</label>'+
+ '<label>NIB do emitente (quando aplicável)<input name="state_payment_nib" inputmode="numeric" pattern="[0-9]{21}" maxlength="21" value="'+esc(r.state_payment_nib||'')+'"></label>'+
+ '<label>Fundamento fiscal para taxa zero, quando ainda não definido nos produtos<textarea name="zero_tax_reason" maxlength="500" rows="2">'+esc(r.zero_tax_reason||'')+'</textarea></label>'+
+ '<button type="submit" class="shop-submit">Guardar dados e pré-visualizar</button></form><form id="shop-fiscal-identity-cancel"><button type="submit">Cancelar</button></form></section>';
+}
+
+export function renderFiscalInvoiceConfirmation(fiscal){
+ const d=fiscal?.preview;
+ if(!d||d.preview!==true||!['FT','FR'].includes(d.document_type)||!d.sale_id)return '';
+ const year=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Africa/Maputo'}).format(new Date()));
+ const series=(fiscal.series||[]).filter(s=>s.status==='active'&&s.document_type===d.document_type&&Number(s.fiscal_year)===year&&(!s.branch_id||s.branch_id===d.branch_id));
+ if(fiscal.workbench?.issuance_enabled!==true||!series.length)return '<p>Emissão indisponível: requer autorização e série activa.</p>';
+ return '<form class="shop-fiscal-issue shop-form">'+hidden('source_id',d.sale_id)+hidden('document_type',d.document_type)+'<label>Série<select name="series_id">'+series.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.series_code)+'</option>').join('')+'</select></label><button type="submit" class="shop-submit">Emitir documento definitivo</button></form>';
+}
 export function renderFiscalWorkbench(fiscal,role='owner'){
  if(role!=='owner')return '';
  const w=fiscal?.workbench;
@@ -91,14 +128,15 @@ export function renderFiscalWorkbench(fiscal,role='owner'){
   return rows.length?rows.map(r=>{
    const series=active.filter(s=>s.status==='active'&&s.document_type===r.document_type&&Number(s.fiscal_year)===year&&(!s.branch_id||s.branch_id===r.branch_id));
    return '<div class="shop-box"><strong>'+esc(fiscalLabel(r.document_type))+' · '+esc(r.customer||'Consumidor final')+'</strong><p>'+esc(String(r.created_at||'').slice(0,10))+' | '+esc(fiscalMoney(r.total_cents))+'</p>'+
-   '<form class="shop-fiscal-preview">'+hidden('source_id',r.id)+hidden('document_type',r.document_type)+'<button type="submit">Pré-visualizar</button></form>'+
-   (w.issuance_enabled===true&&series.length?'<form class="shop-fiscal-issue shop-form">'+hidden('source_id',r.id)+hidden('document_type',r.document_type)+'<label>Série<select name="series_id">'+series.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.series_code)+'</option>').join('')+'</select></label><button class="shop-submit" type="submit">Emitir documento</button></form>':'')+'</div>';
+   '<form class="'+(r.document_type==='RC'?'shop-fiscal-preview':'shop-fiscal-identity-open')+'">'+hidden('source_id',r.id)+hidden('document_type',r.document_type)+'<button type="submit">'+(r.document_type==='RC'?'Pré-visualizar':'Dados fiscais / pré-visualizar')+'</button></form>'+
+   (r.document_type==='RC'&&w.issuance_enabled===true&&series.length?'<form class="shop-fiscal-issue shop-form">'+hidden('source_id',r.id)+hidden('document_type',r.document_type)+'<label>Série<select name="series_id">'+series.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.series_code)+'</option>').join('')+'</select></label><button class="shop-submit" type="submit">Emitir documento</button></form>':'')+'</div>';
   }).join(''):'<p>Nenhum registo elegível.</p>';
  }
  html+='<h4>Vendas por facturar (até 100 recentes)</h4>'+sources(Array.isArray(w.sales)?w.sales:[]);
  html+='<h4>Pagamentos por emitir recibo (até 100 recentes)</h4>'+sources(Array.isArray(w.payments)?w.payments:[]);
  html+='<h4>Histórico fiscal (até 100 recentes)</h4>'+((w.documents||[]).length?w.documents.map(d=>'<div class="shop-box"><strong>'+esc(d.document_number)+'</strong><p>'+esc(d.customer||'')+' | '+esc(fiscalMoney(d.total_cents))+'</p><form class="shop-fiscal-history">'+hidden('document_id',d.id)+'<button type="submit">'+(['FT','FR'].includes(d.document_type)?'Consultar / rectificar':'Consultar / imprimir')+'</button></form></div>').join(''):'<p>Nenhum documento emitido.</p>');
- if(fiscal.preview)html+='<section class="shop-box">'+fiscalDocumentBody(fiscal.preview)+'<form id="shop-fiscal-print"><button class="shop-submit" type="submit">Imprimir / Guardar PDF</button></form>'+renderFiscalNoteForm(fiscal)+'</section>';
+ html+=renderFiscalIdentityForm(fiscal);
+ if(fiscal.preview)html+='<section class="shop-box">'+fiscalDocumentBody(fiscal.preview)+'<form id="shop-fiscal-print"><button class="shop-submit" type="submit">Imprimir / Guardar PDF</button></form>'+renderFiscalNoteForm(fiscal)+renderFiscalInvoiceConfirmation(fiscal)+'</section>';
  return html+'</section>';
 }
 

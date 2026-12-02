@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1989,6 +1989,40 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
+   if(form.classList.contains('shop-fiscal-identity-open')||form.id==='shop-fiscal-sale-identity'||form.id==='shop-fiscal-identity-cancel'){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    if(form.id==='shop-fiscal-identity-cancel'){fiscal={...fiscal,identityDraft:null};render();return;}
+    if(disconnected())return showMessage('Ligue-se à Internet para preparar os dados fiscais.',true);
+    const b=grant.id,f=new FormData(form),opening=form.classList.contains('shop-fiscal-identity-open');
+    let draft;
+    try{
+     if(opening){
+      const saleId=String(f.get('source_id')||''),type=String(f.get('document_type')||'');
+      const sale=(fiscal?.workbench?.sales||[]).find(s=>s.id===saleId&&s.document_type===type);
+      if(!sale||!['FT','FR'].includes(type))throw Error('Venda fiscal indisponível.');
+      draft={saleId,type,customer:sale.customer==='Consumidor final'?'':sale.customer};
+     }else{
+      draft=fiscal?.identityDraft;
+      if(!draft)throw Error('Seleccione a venda.');
+      draft={...draft,data:parseFiscalSaleIdentity(f.entries())};
+     }
+    }catch(error){return showMessage(String(error.message||error),true);}
+    busy=true;showMessage('A preparar identificação fiscal…');
+    try{
+     if(opening){
+      draft.identity=await client.fiscalSaleIdentity(b,draft.saleId);
+      if(grant.id!==b)return;
+      fiscal={...fiscal,preview:null,noteDraft:null,identityDraft:draft};render();
+     }else{
+      await client.saveFiscalSaleIdentity(b,draft.saleId,draft.data);
+      const doc=await client.fiscalDocumentPreview(b,draft.type,draft.saleId);
+      if(grant.id!==b)return;
+      fiscal={...fiscal,identityDraft:null,preview:doc,noteDraft:null};render();showMessage('Dados fiscais guardados. Confira o documento.');
+     }
+    }catch(error){showMessage('Dados fiscais não concluídos: '+String(error.message||error),true);}
+    finally{finishBusy();}
+    return;
+   }
    if(form.id==='shop-fiscal-note-preview'||form.id==='shop-fiscal-note-issue'){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(disconnected())return showMessage('Ligue-se à Internet para rectificar documentos.',true);
@@ -2043,7 +2077,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(issuing&&(!fiscal?.workbench?.issuance_enabled||!globalThis.confirm('Emitir documento fiscal definitivo? A emissão não pode ser anulada por eliminação.')))return;
     busy=true;showMessage('A consultar documentos fiscais…');
     try{
-     let next={...fiscal,noteDraft:null};
+     let next={...fiscal,noteDraft:null,identityDraft:null};
      if(form.id==='shop-fiscal-refresh'){
       next.preview=null;
       next.series=await client.fiscalSeriesSnapshot(b);next.seriesError=false;next.workbench=await client.fiscalWorkbench(b);
