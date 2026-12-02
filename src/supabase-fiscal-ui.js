@@ -149,7 +149,7 @@ export function filterPGCAccounts(accounts,query='',accountClass='all'){
 export function renderPGC(fiscal,role='owner'){
  if(role!=='owner')return '';
  const pgc=fiscal?.pgc;
- let html='<section class="shop-box"><h3>Contabilidade — Plano Geral de Contas (PGC)</h3><p class="shop-help">PGC-PE, Decreto n.º 70/2009. Catálogo de preparação: 433 contas oficiais transcritas e 4 agrupamentos técnicos. Confirme o regime e a classificação com o contabilista. O PGC-NIRF ainda não está disponível. Não são criados lançamentos contabilísticos nesta etapa.</p><form id="shop-pgc-refresh"><button type="submit">Actualizar plano de contas</button></form>';
+ let html='<section class="shop-box"><h3>Contabilidade — Plano Geral de Contas (PGC)</h3><p class="shop-help">PGC-PE, Decreto n.º 70/2009. Catálogo de preparação: 433 contas oficiais transcritas e 4 agrupamentos técnicos. Confirme o regime e a classificação com o contabilista. O PGC-NIRF ainda não está disponível. Configure os lançamentos na secção seguinte.</p><form id="shop-pgc-refresh"><button type="submit">Actualizar plano de contas</button></form>';
  if(!pgc)return html+'<p>Carregue o plano com ligação à Internet.</p></section>';
  if(!pgc.plan)return html+'<p>Nenhum plano inicializado para esta empresa.</p><form id="shop-pgc-init" class="shop-form"><label>Regime contabilístico<select name="regime"><option value="PGC-PE">PGC-PE — Pequenas empresas</option></select></label><label><input type="checkbox" name="confirmed" required> Confirmo a escolha do regime com o responsável contabilístico.</label><button class="shop-submit" type="submit">Inicializar plano de contas</button></form></section>';
  const accounts=Array.isArray(pgc.accounts)?pgc.accounts:[];
@@ -169,6 +169,33 @@ export function renderPGC(fiscal,role='owner'){
  return html+'</section>';
 }
 
+
+export function renderGLConfig(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const pgc=fiscal?.pgc,gl=fiscal?.gl,cfg=gl?.config||{};
+ let html='<section class="shop-box"><h3>Lançamentos contabilísticos — Débito e crédito</h3><p class="shop-help">A emissão de documentos fiscais gera partidas dobradas quando a configuração da empresa está activa. Compras, despesas e outros movimentos exigem revisão documental. A configuração não autoriza emissão fiscal oficial.</p><form id="shop-gl-refresh"><button type="submit">Actualizar contabilidade</button></form>';
+ if(!pgc?.plan)return html+'<p>Inicialize o PGC da empresa antes de configurar os lançamentos.</p></section>';
+ if(!gl||gl.businessId!==pgc.businessId)return html+'<p>Carregue a configuração contabilística.</p></section>';
+ const accounts=(pgc.accounts||[]).filter(a=>a.active&&a.postable);
+ const options=(pattern,value)=>'<option value="">Seleccione a conta</option>'+accounts.filter(a=>pattern.test(a.code)).map(a=>'<option value="'+esc(a.code)+'"'+(a.code===value?' selected':'')+'>'+esc(a.code+' — '+a.name)+'</option>').join('');
+ html+='<p><strong>'+esc(cfg.enabled?'Motor activo para esta empresa':'Motor desactivado')+'</strong></p><form id="shop-gl-config" class="shop-form">'+
+ '<label>Receita<select name="revenue" required>'+options(/^(7\.1\.[12]|7\.2)(\.\d+)*$/,cfg.revenue_code)+'</select></label>'+
+ '<label>Caixa<select name="cash" required>'+options(/^1\.1(\.\d+)*$/,cfg.cash_code||'1.1')+'</select></label>'+
+ '<label>Banco<select name="bank" required>'+options(/^1\.2\.1(\.\d+)*$/,cfg.bank_code||'1.2.1')+'</select></label>'+
+ '<label>M-Pesa<select name="mpesa" required>'+options(/^1\.\d+(\.\d+)*$/,cfg.mpesa_code)+'</select></label>'+
+ '<label>e-Mola<select name="emola" required>'+options(/^1\.\d+(\.\d+)*$/,cfg.emola_code)+'</select></label>'+
+ '<label><input type="checkbox" name="enabled"'+(cfg.enabled?' checked':'')+'> Activar lançamentos contabilísticos</label><button class="shop-submit" type="submit">Guardar configuração</button></form>';
+ if(cfg.enabled)html+='<h4>Contabilizar documento revisto</h4><p class="shop-help">Introduza o identificador UUID do documento ou movimento. Confirme os dados com o contabilista. Não repita a receita de uma factura já emitida. Para custo de inventário, indique o valor comprovado em MT e a referência documental.</p><form id="shop-gl-post" class="shop-form"><label>Origem<select name="kind">'+[['fiscal','Documento fiscal'],['purchase','Compra'],['purchase_payment','Pagamento a fornecedor'],['expense','Despesa'],['expense_reversal','Anulação de despesa'],['inventory_cost','Custo de inventário'],['customer_refund','Reembolso']].map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label><label>Identificador do registo<input name="source" required maxlength="36"></label><label>Conta aplicável<select name="account">'+options(/^[26]\./,'')+'</select></label><label>Custo comprovado em MT (se aplicável)<input type="number" name="cost" min="0.01" step="0.01" max="9999999999.99"></label><label>Referência documental / UUID da nota de crédito no reembolso<textarea name="evidence" maxlength="500"></textarea></label><label><input type="checkbox" name="confirmed" required> Confirmei os dados de origem.</label><button class="shop-submit" type="submit">Contabilizar</button></form>';
+ html+='<h4>Últimos 50 lançamentos</h4>'+(gl.entries||[]).map(e=>'<div class="shop-box"><strong>'+esc(e.description)+'</strong><p>'+esc(e.entry_date)+' · Débito '+esc(fiscalMoney(e.debit_cents))+' · Crédito '+esc(fiscalMoney(e.credit_cents))+'</p></div>').join('');
+ return html+'</section>';
+}
+export function parseGLConfig(entries){
+ const f=new Map(entries),data={};
+ for(const k of ['revenue','cash','bank','mpesa','emola']){data[k]=String(f.get(k)||'');if(!/^[1-8](\.\d+){1,6}$/.test(data[k]))throw Error('Seleccione todas as contas contabilísticas.');}
+ if(new Set([data.cash,data.bank,data.mpesa,data.emola]).size!==4)throw Error('Seleccione contas distintas para os meios financeiros.');
+ data.enabled=f.get('enabled')==='on';return data;
+}
+
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
@@ -186,7 +213,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];

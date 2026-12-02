@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1987,6 +1987,31 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     counterSummaryFilters={from:String(filters.get('from')||''),to:String(filters.get('to')||''),
      branchId:String(filters.get('branch_id')||'')||null};
     void loadCounterSummary();
+    return;
+   }
+   if(['shop-gl-refresh','shop-gl-config','shop-gl-post'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    if(disconnected())return showMessage('Ligue-se à Internet para gerir a contabilidade.',true);
+    const b=grant.id,f=new FormData(form);
+    busy=true;showMessage('A consultar contabilidade…');
+    try{
+     if(form.id==='shop-gl-config'){
+      if(fiscal?.pgc?.businessId!==b||!fiscal.pgc.plan)throw Error('Inicialize o PGC primeiro.');
+      const config=parseGLConfig(f.entries());
+      if(config.enabled&&!globalThis.confirm('Activar o motor contabilístico desta empresa? Confirme a classificação com o contabilista.'))return;
+      await client.saveGLConfig(b,config);
+     }else if(form.id==='shop-gl-post'){
+      if(fiscal?.gl?.businessId!==b||!fiscal.gl.config?.enabled||f.get('confirmed')!=='on')throw Error('Confirme o documento e a configuração.');
+      const raw=String(f.get('cost')||''),kind=String(f.get('kind')||'');
+      let cost=null;
+      if(raw){if(!/^\d{1,10}(\.\d{1,2})?$/.test(raw))throw Error('Custo inválido.');const [w,d='']=raw.split('.');cost=Number(w)*100+Number(d.padEnd(2,'0'));}
+      await client.postGLSource(b,kind,String(f.get('source')||'').trim(),String(f.get('account')||''),cost,String(f.get('evidence')||'').trim());
+     }
+     const [pgc,gl]=await Promise.all([client.pgcSnapshot(b),client.glSnapshot(b)]);
+     if(grant.id!==b)return;
+     fiscal={...fiscal,pgc,gl};render();showMessage('Contabilidade actualizada.');
+    }catch(error){showMessage('Operação contabilística não concluída: '+String(error.message||error),true);}
+    finally{finishBusy();}
     return;
    }
    if(['shop-pgc-refresh','shop-pgc-init','shop-pgc-subaccount','shop-pgc-filter','shop-pgc-page'].includes(form.id)){
