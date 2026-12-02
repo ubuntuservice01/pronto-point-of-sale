@@ -518,6 +518,26 @@ export function renderFiscalRuleHistory(fiscal,role='owner'){
  return html+'</section>';
 }
 
+
+export function validateFiscalInterchangeSource(r){
+ if(r?.kind!=='internal_fiscal_source'||r.official_saft!==false||r.submission_allowed!==false||typeof r.payload_text!=='string'||!r.counts||!r.quality)throw Error('Extracção inválida.');
+ const p=JSON.parse(r.payload_text);
+ if(p?.format!=='pronto-internal-fiscal-source'||p.version!==1||p.official_saft!==false||p.submission_allowed!==false||p.schema_status!=='AT_XSD_NOT_VERIFIED'||p.identity?.business_id!==r.business_id||p.from!==r.from||p.to!==r.to)throw Error('Origem fiscal inconsistente.');
+ for(const k of ['documents','purchases','expenses'])if(!Array.isArray(p[k])||p[k].length!==r.counts[k]||p.counts?.[k]!==r.counts[k])throw Error('Contagem inconsistente: '+k);
+ if(!Array.isArray(p.journal)||p.journal.length!==r.counts.entries||p.counts?.entries!==r.counts.entries||p.journal.some(e=>!Array.isArray(e.lines))||p.journal.reduce((n,e)=>n+e.lines.length,0)!==r.counts.entry_lines||p.counts?.entry_lines!==r.counts.entry_lines)throw Error('Diário incompleto.');
+ return r.payload_text;
+}
+export function renderFiscalInterchange(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const r=fiscal?.interchangeSource,parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit'}).formatToParts(new Date()),month=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value;
+ let html='<section class="shop-box"><h3>Preparação do SAF-T (Moz)</h3><p role="alert">Esquema XSD oficial da AT por confirmar. A exportação oficial está indisponível. Não submeta o ficheiro interno à AT.</p><p class="shop-help">Extracção interna de dados originais para futura conversão ao formato oficial. Inclui documentos, compras, despesas, contas, diário e apuramento disponível.</p><form id="shop-fiscal-interchange" class="shop-form"><label>Mês<input name="month" type="month" required value="'+esc(r?.from?.slice(0,7)||month)+'"></label><button type="submit" class="shop-submit">Preparar dados de origem</button></form>';
+ if(!r)return html+'</section>';
+ try{validateFiscalInterchangeSource(r);}catch(e){return html+'<p role="alert">'+esc(e.message)+'</p></section>';}
+ const c=r.counts,q=r.quality;
+ html+='<p>Período: '+esc(r.from+' a '+r.to)+'</p>'+[['Documentos emitidos',c.documents],['Compras',c.purchases],['Despesas',c.expenses],['Lançamentos',c.entries],['Linhas do diário',c.entry_lines],['Documentos inválidos',q.invalid_documents],['Vendas sem factura',q.missing_sales],['Entradas pendentes',q.pending_inputs],['NUIT configurado',q.nuit_present?'Sim':'Não']].map(([k,v])=>'<p>'+esc(k)+': '+esc(v)+'</p>').join('');
+ return html+'<p>Limitações: data da factura do fornecedor, autofacturação e esquema oficial ainda não suportados. Dados para análise técnica, não para submissão.</p><form id="shop-fiscal-interchange-download"><button type="submit">Descarregar dados internos JSON</button></form></section>';
+}
+
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
@@ -535,7 +555,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];

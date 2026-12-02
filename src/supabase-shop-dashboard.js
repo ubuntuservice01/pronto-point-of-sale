@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData,parseInvoiceRegister,invoiceRegisterDocumentData,invoiceRegisterCSV,monthlyFiscalMapData,monthlyFiscalMapCSV} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData,parseInvoiceRegister,invoiceRegisterDocumentData,invoiceRegisterCSV,monthlyFiscalMapData,monthlyFiscalMapCSV,validateFiscalInterchangeSource} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1988,6 +1988,21 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      branchId:String(filters.get('branch_id')||'')||null};
     void loadCounterSummary();
     return;
+   }
+   if(['shop-fiscal-interchange','shop-fiscal-interchange-download'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id;
+    if(form.id==='shop-fiscal-interchange-download'){
+     const r=fiscal?.interchangeSource;if(r?.business_id!==b)return;
+     try{const raw=validateFiscalInterchangeSource(r),url=URL.createObjectURL(new Blob([raw],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-dados-internos-nao-saft-'+r.from.slice(0,7)+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}catch(e){showMessage(String(e.message||e),true);}return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para preparar a extracção.',true);
+    const month=String(new FormData(form).get('month')||'');
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return showMessage('Seleccione um mês válido.',true);
+    busy=true;showMessage('A preparar dados de origem…');
+    try{const r=await client.fiscalInterchangeSource(b,month+'-01');validateFiscalInterchangeSource(r);if(grant.id!==b)return;fiscal={...fiscal,interchangeSource:r};render();showMessage('Dados internos preparados. Não são SAF-T oficial.');}
+    catch(e){if(grant.id===b){fiscal={...fiscal,interchangeSource:null};render();}showMessage(String(e.message||e),true);}
+    finally{finishBusy();}return;
    }
    if(['shop-fiscal-maps','shop-fiscal-maps-pdf','shop-fiscal-maps-xlsx','shop-fiscal-maps-csv'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
