@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1989,6 +1989,39 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
+   if(['shop-vat-assessment','shop-vat-pdf','shop-vat-xlsx'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id;
+    if(form.id==='shop-vat-pdf'){
+     const r=fiscal?.vatAssessment;
+     if(r?.business_id!==b)return showMessage('Calcule primeiro o IVA.',true);
+     const win=window.open('','_blank');
+     if(!win)return showMessage('Autorize a janela de impressão.',true);
+     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}
+     catch(e){win.close();showMessage(String(e.message||e),true);}
+     return;
+    }
+    if(form.id==='shop-vat-xlsx'){
+     const r=fiscal?.vatAssessment;
+     if(r?.business_id!==b)return showMessage('Calcule primeiro o IVA.',true);
+     busy=true;showMessage('A preparar Excel do IVA…');
+     try{await downloadBrandedExcel({...vatDocumentData(r),filename:'pronto-iva-'+r.from.slice(0,7)+'.xlsx'});showMessage('Excel preparado.');}
+     catch(e){showMessage(String(e.message||e),true);}
+     finally{finishBusy();}
+     return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para calcular o IVA.',true);
+    busy=true;showMessage('A calcular IVA…');
+    try{
+     const filter=parseVATAssessment(new FormData(form).entries());
+     const result=await client.vatAssessment(b,filter);
+     vatDocumentData(result);
+     if(grant.id!==b)return;
+     fiscal={...fiscal,vatAssessment:result,vatFilter:filter};render();showMessage('Apuramento preliminar actualizado.');
+    }catch(e){if(grant.id===b){fiscal={...fiscal,vatAssessment:null};render();}showMessage('Não foi possível apurar o IVA: '+String(e.message||e),true);}
+    finally{finishBusy();}
+    return;
+   }
    if(['shop-gl-report','shop-gl-report-page','shop-gl-report-pdf','shop-gl-report-xlsx'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     const b=grant.id,f=new FormData(form);
@@ -2045,7 +2078,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      }
      const [pgc,gl,reportBranches]=await Promise.all([client.pgcSnapshot(b),client.glSnapshot(b),client.merchantBranches(b)]);gl.branches=reportBranches;
      if(grant.id!==b)return;
-     fiscal={...fiscal,pgc,gl,glReport:null,glReportFilter:null,glReportPage:0};render();showMessage('Contabilidade actualizada.');
+     fiscal={...fiscal,pgc,gl,glReport:null,glReportFilter:null,glReportPage:0,vatAssessment:null,vatFilter:null};render();showMessage('Contabilidade actualizada.');
     }catch(error){showMessage('Operação contabilística não concluída: '+String(error.message||error),true);}
     finally{finishBusy();}
     return;

@@ -249,7 +249,71 @@ function renderTrialBalance(r,pageIndex){
  '<div style="overflow-x:auto"><table><thead><tr><th>Conta</th><th>Designação</th>'+TRIAL_LABELS.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+r.rows.slice(page*50,page*50+50).map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td>'+cells(x)+'</tr>').join('')+'</tbody><tfoot><tr><th colspan="2">TOTAL GERAL</th>'+cells(r.totals)+'</tr></tfoot></table></div><p>D = débito · C = crédito. Contas directas, sem duplicar agrupamentos.</p><p>Página '+(page+1)+' de '+pageCount+'</p><form id="shop-gl-report-page" class="shop-form"><label>Página<input name="page" type="number" min="1" max="'+pageCount+'" value="'+(page+1)+'" required></label><button type="submit">Ir para página</button></form>';
 }
 
+
+const VAT_NOTICE='APURAMENTO PRELIMINAR — não constitui declaração fiscal, crédito reconhecido ou autorização da AT. Não efectua lançamentos nem submissões.';
+const VAT_FIELDS=[['sales_vat','IVA das vendas'],['debit_note_vat','IVA das notas de débito (+)'],['credit_note_vat','IVA das notas de crédito (−)'],['output_vat','IVA liquidado líquido'],['purchase_vat','IVA dedutível contabilizado — compras'],['expense_vat','IVA dedutível contabilizado — despesas'],['expense_reversal_vat','Anulações de despesas (−)'],['input_vat','IVA dedutível líquido'],['period_net','Diferença do período'],['period_payable','A pagar antes de ajustamentos'],['period_credit','Crédito do período antes de ajustamentos']];
+const VAT_ADJUSTMENTS=[['prior_credit_cents','Crédito anterior (−)'],['import_deduction_cents','Importações dedutíveis (−)'],['increase_cents','Regularizações a favor do Estado (+)'],['decrease_cents','Regularizações a favor do contribuinte (−)'],['adjusted_net','Diferença simulada'],['adjusted_payable','A pagar — simulação'],['adjusted_credit','A recuperar — simulação']];
+const VAT_COUNTS=[['document_count','Documentos fiscais (sem recibos)'],['receipt_count','Recibos excluídos do IVA'],['input_count','Movimentos de compras/despesas contabilizados'],['unposted_fiscal_count','Documentos fiscais sem lançamento'],['unposted_input_count','Compras/despesas/anulações por contabilizar'],['unissued_sale_count','Vendas sem factura emitida'],['duplicate_supplier_reference_groups','Grupos de referências de fornecedores duplicadas']];
+export function parseVATAssessment(entries){
+ const f=new Map(entries),m=String(f.get('month')||'');
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||m.slice(0,4)==='0000')throw Error('Seleccione o mês fiscal.');
+ const result={month:m+'-01',adjustment:null};
+ if(f.get('simulate')==='on'){
+  const a={};
+  for(const k of ['prior','imports','increase','decrease']){
+   const raw=String(f.get(k)||'0').trim().replace(',','.');
+   if(!/^\d{1,13}(\.\d{1,2})?$/.test(raw))throw Error('Montante inválido: '+k);
+   const [w,d='']=raw.split('.');a[k]=Number(w)*100+Number(d.padEnd(2,'0'));
+   if(!Number.isSafeInteger(a[k])||a[k]>999999999999999)throw Error('Montante fora do limite.');
+  }
+  a.reference=String(f.get('reference')||'').trim();
+  if(a.reference.length<5||a.reference.length>500||f.get('review')!=='on')throw Error('Indique a referência documental e confirme a natureza de simulação.');
+  result.adjustment=a;
+ }
+ return result;
+}
+export function validateVATAssessment(r){
+ if(r?.kind!=='vat_assessment'||r.complete!==true||r.currency!=='MZN'||r.official_submission!==false||r.preparation_only!==true||!Array.isArray(r.documents)||!Array.isArray(r.rates)||!Array.isArray(r.deductions))throw Error('Apuramento inválido.');
+ const val=k=>{if(typeof r[k]!=='string'||! /^-?\d+$/.test(r[k]))throw Error('Valor IVA inválido: '+k);return BigInt(r[k]);};
+ const eq=(a,b)=>{if(a!==b)throw Error('Inconsistência no apuramento IVA.');};
+ const out=val('sales_vat')+val('debit_note_vat')-val('credit_note_vat'),input=val('purchase_vat')+val('expense_vat')-val('expense_reversal_vat'),net=out-input;
+ eq(val('output_vat'),out);eq(val('input_vat'),input);eq(val('period_net'),net);eq(val('period_payable'),net>0n?net:0n);eq(val('period_credit'),net<0n?-net:0n);
+ for(const [k] of VAT_COUNTS)if(!Number.isSafeInteger(r[k])||r[k]<0)throw Error('Contagem fiscal inválida.');
+ if(r.adjustment_preview){
+  for(const k of ['prior_credit_cents','import_deduction_cents','increase_cents','decrease_cents'])if(val(k)<0n)throw Error('Ajustamento inválido.');
+  const adjusted=net-val('prior_credit_cents')-val('import_deduction_cents')+val('increase_cents')-val('decrease_cents');
+  eq(val('adjusted_net'),adjusted);eq(val('adjusted_payable'),adjusted>0n?adjusted:0n);eq(val('adjusted_credit'),adjusted<0n?-adjusted:0n);
+  if(typeof r.adjustment_reference!=='string'||r.adjustment_reference.length<5)throw Error('Referência em falta.');
+ }
+ return true;
+}
+export function vatDocumentData(r){
+ validateVATAssessment(r);
+ const money=v=>glExactMoney(v);
+ const warnings=[['Estado',VAT_NOTICE],['Regime','Normal de IVA'],['Reconciliação',r.ledger_reconciled?'IVA liquidado coincide com o diário':'Pendente / divergente'],['Motor contabilístico',r.posting_enabled?'Activo':'Não activo'],...VAT_COUNTS.map(([k,l])=>[l,r[k]]),['IVA liquidado no diário',money(r.ledger_output_vat)]];
+ if(r.adjustment_preview)warnings.push(['Referência declarada, não verificada',r.adjustment_reference],['Ajustamentos','Simulação sem reconhecimento fiscal']);
+ const sections=[{title:'Apuramento mensal',columns:['Rubrica','Valor em MT'],rows:VAT_FIELDS.map(([k,l])=>[l,money(r[k])])},{title:'Documentos emitidos (NC apresentada em valor absoluto)',columns:['Tipo','Quantidade','Base','IVA','Total'],rows:r.documents.map(x=>[x.type,x.count,money(x.base_cents),money(x.vat_cents),money(x.gross_cents)])},{title:'Taxas e tratamentos fiscais',columns:['Tipo','Taxa (pontos base)','Tratamento','Base','IVA'],rows:r.rates.map(x=>[x.type,x.rate_bps,x.treatment,money(x.base_cents),money(x.vat_cents)])},{title:'Deduções contabilizadas',columns:['Origem','Conta','Débito','Crédito'],rows:r.deductions.map(x=>[x.source_kind,x.account,money(x.debit_cents),money(x.credit_cents)])}];
+ if(r.adjustment_preview)sections.push({title:'Ajustamentos simulados — não reconhecidos',columns:['Rubrica','Valor em MT'],rows:VAT_ADJUSTMENTS.map(([k,l])=>[l,money(r[k])])});
+ return {title:'Apuramento mensal de IVA — preparação',period:r.from+' a '+r.to,summary:warnings,sections};
+}
+export function renderVATAssessment(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const f=fiscal?.vatFilter||{},a=f.adjustment||{},today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit'}).formatToParts(new Date()),month=today.find(p=>p.type==='year').value+'-'+today.find(p=>p.type==='month').value;
+ const amt=k=>a[k]==null?'':(a[k]/100).toFixed(2);
+ let html='<section class="shop-box"><h3>Apuramento mensal do IVA</h3><p class="shop-help">'+esc(VAT_NOTICE)+'</p><form id="shop-vat-assessment" class="shop-form"><label>Mês fiscal<input type="month" name="month" required value="'+esc(f.month?.slice(0,7)||month)+'"></label><label><input type="checkbox" name="simulate"'+(f.adjustment?' checked':'')+'> Simular ajustamentos documentais</label>'+
+ [['prior','Crédito anterior'],['imports','IVA dedutível de importações'],['increase','Regularizações a favor do Estado'],['decrease','Regularizações a favor do contribuinte']].map(([k,l])=>'<label>'+esc(l)+' (MT)<input name="'+k+'" type="number" min="0" max="9999999999999.99" step="0.01" value="'+esc(amt(k))+'"></label>').join('')+
+ '<label>Referência documental<textarea name="reference" maxlength="500">'+esc(a.reference||'')+'</textarea></label><label><input type="checkbox" name="review"'+(f.adjustment?' checked':'')+'> Confirmo que os ajustamentos são apenas simulações, por validar.</label><button class="shop-submit" type="submit">Calcular IVA</button></form>';
+ const r=fiscal?.vatAssessment;
+ if(!r)return html+'</section>';
+ let p;try{p=vatDocumentData(r);}catch(e){return html+'<p role="alert">'+esc(e.message)+'</p></section>';}
+ html+='<h4>'+esc(p.period)+'</h4><p><strong>'+esc(r.adjustment_preview?'Resultado simulado':'Resultado preliminar')+'</strong></p><p>A pagar: '+esc(glExactMoney(r.adjustment_preview?r.adjusted_payable:r.period_payable))+' · Crédito: '+esc(glExactMoney(r.adjustment_preview?r.adjusted_credit:r.period_credit))+'</p>';
+ if(!r.posting_enabled||!r.ledger_reconciled||r.unposted_fiscal_count||r.unposted_input_count||r.unissued_sale_count||r.duplicate_supplier_reference_groups)html+='<p role="alert">Existem dados por confirmar ou contabilidade não activa. Não utilize este valor como declaração.</p>';
+ html+=p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+p.sections.map(s=>'<h4>'+esc(s.title)+'</h4><div style="overflow-x:auto"><table><thead><tr>'+s.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>').join('');
+ return html+'<form id="shop-vat-pdf"><button type="submit">Imprimir / Guardar PDF</button></form><form id="shop-vat-xlsx"><button type="submit">Exportar Excel</button></form></section>';
+}
+
 export function glReportDocumentData(r){
+ if(r?.kind==='vat_assessment')return vatDocumentData(r);
  if(r?.kind==='trial_balance')return trialBalanceDocumentData(r);
  if(!r||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Relatório incompleto. Reduza o período ou seleccione uma filial/conta.');
  const ledger=r.kind==='ledger',title=ledger?'Razão Geral — preparação':'Diário Contabilístico — preparação';
@@ -302,7 +366,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];
