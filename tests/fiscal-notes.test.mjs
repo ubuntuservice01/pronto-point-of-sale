@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseFiscalNoteAdjustments,renderFiscalNoteForm,fiscalDocumentBody} from '../src/supabase-fiscal-ui.js';
+test('amounts are converted exactly to cents',()=>assert.deepEqual(parseFiscalNoteAdjustments([['adjustment_0','58.01'],['adjustment_2','0'],['adjustment_3','0,05']]),[{line_index:0,amount_cents:5801},{line_index:3,amount_cents:5}]));
+test('invalid amounts rejected',()=>{for(const value of ['-1','1.001','1e4','NaN'])assert.throws(()=>parseFiscalNoteAdjustments([['adjustment_0',value]]));});
+test('NC and ND form only on final invoice',()=>{const invoice={document_type:'FT',document_number:'FT A/1',id:'x',lines_snapshot:[{description:'Produto',total_cents:11600}]};assert.match(renderFiscalNoteForm({preview:invoice}),/shop-fiscal-note-preview/);assert.match(renderFiscalNoteForm({preview:invoice}),/Nota de débito/);assert.equal(renderFiscalNoteForm({preview:{...invoice,document_type:'RC'}}),'');});
+test('note preview displays original and reason safely',()=>{const doc={document_type:'NC',preview:true,original_document_number:'FT A/1',correction_reason:'<script>bad</script>',lines_snapshot:[],total_cents:5800};const html=fiscalDocumentBody(doc);assert.match(html,/FT A\/1/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);assert.match(html,/SEM VALOR FISCAL/);});
+test('closed release gate hides note issue',()=>{const doc={document_type:'NC',preview:true,original_document_id:'x',lines_snapshot:[]};const html=renderFiscalNoteForm({preview:doc,noteDraft:{originalId:'x',type:'NC'},workbench:{issuance_enabled:false},series:[]});assert.match(html,/Emissão indisponível/);assert.doesNotMatch(html,/shop-fiscal-note-issue/);});

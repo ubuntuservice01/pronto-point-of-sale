@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1989,6 +1989,44 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     void loadCounterSummary();
     return;
    }
+   if(form.id==='shop-fiscal-note-preview'||form.id==='shop-fiscal-note-issue'){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    if(disconnected())return showMessage('Ligue-se à Internet para rectificar documentos.',true);
+    const b=grant.id,f=new FormData(form),issuing=form.id==='shop-fiscal-note-issue';
+    let draft;
+    try{
+     if(issuing){
+      draft=fiscal?.noteDraft;
+      if(!draft||fiscal?.preview?.business_id!==b||!fiscal?.workbench?.issuance_enabled)return;
+      if(!globalThis.confirm('Emitir nota rectificativa definitiva? Esta operação não pode ser eliminada.'))return;
+     }else{
+      const originalId=String(f.get('original_id')||''),type=String(f.get('document_type')||''),reason=String(f.get('reason')||'').trim();
+      if(fiscal?.preview?.id!==originalId||fiscal?.preview?.business_id!==b||!['NC','ND'].includes(type)||reason.length<5||reason.length>500)throw Error('Indique o documento original e o motivo.');
+      const adjustments=parseFiscalNoteAdjustments(f.entries());
+      draft={originalId,type,reason,adjustments,key:globalThis.crypto.randomUUID()};
+     }
+    }catch(error){return showMessage(String(error.message||error),true);}
+    busy=true;showMessage(issuing?'A emitir nota rectificativa…':'A preparar nota rectificativa…');
+    try{
+     let next={...fiscal};
+     if(issuing){
+      const seriesId=String(f.get('series_id')||'');
+      if(draft.seriesId&&draft.seriesId!==seriesId)throw Error('Repita a tentativa com a mesma série.');
+      draft.seriesId=seriesId;
+      const docId=await client.fiscalNoteIssue(b,draft.type,draft.originalId,draft.reason,draft.adjustments,seriesId,draft.key);
+      next.preview=await client.fiscalIssuedDocument(b,docId);
+      next.noteDraft=null;
+      next.series=await client.fiscalSeriesSnapshot(b);next.workbench=await client.fiscalWorkbench(b);
+     }else{
+      next.preview=await client.fiscalNotePreview(b,draft.type,draft.originalId,draft.reason,draft.adjustments);
+      next.noteDraft=draft;
+     }
+     if(grant.id!==b)return;
+     fiscal=next;render();showMessage(issuing?'Nota rectificativa emitida.':'Nota preparada. Confirme os valores.');
+    }catch(error){showMessage('Não foi possível concluir a nota: '+String(error.message||error),true);}
+    finally{finishBusy();}
+    return;
+   }
    if(form.id==='shop-fiscal-refresh'||form.id==='shop-fiscal-print'||['shop-fiscal-preview','shop-fiscal-issue','shop-fiscal-history'].some(c=>form.classList.contains(c))){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(form.id==='shop-fiscal-print'){
@@ -2005,8 +2043,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(issuing&&(!fiscal?.workbench?.issuance_enabled||!globalThis.confirm('Emitir documento fiscal definitivo? A emissão não pode ser anulada por eliminação.')))return;
     busy=true;showMessage('A consultar documentos fiscais…');
     try{
-     let next={...fiscal};
+     let next={...fiscal,noteDraft:null};
      if(form.id==='shop-fiscal-refresh'){
+      next.preview=null;
       next.series=await client.fiscalSeriesSnapshot(b);next.seriesError=false;next.workbench=await client.fiscalWorkbench(b);
      }else if(form.classList.contains('shop-fiscal-history')){
       next.preview=await client.fiscalIssuedDocument(b,String(f.get('document_id')||''));
