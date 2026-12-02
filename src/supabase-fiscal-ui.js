@@ -319,7 +319,54 @@ export function renderVATAssessment(fiscal,role='owner'){
  return html+'<form id="shop-vat-pdf"><button type="submit">Imprimir / Guardar PDF</button></form><form id="shop-vat-xlsx"><button type="submit">Exportar Excel</button></form></section>';
 }
 
+
+const INVOICE_NOTICE='Registo de facturas emitidas (FT/FR). Exclui recibos, notas de crédito e débito, vendas sem factura e documentos provisórios. Não constitui ficheiro SAF-T nem declaração fiscal.';
+export function parseInvoiceRegister(entries){
+ const f=new Map(entries),from=String(f.get('from')||''),to=String(f.get('to')||''),type=String(f.get('type')||'all'),branch=String(f.get('branch')||'')||null,series=String(f.get('series')||'')||null;
+ const date=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+ if(!date(from)||!date(to)||from>to||(Date.parse(to)-Date.parse(from))/86400000>366||!['all','FT','FR'].includes(type))throw Error('Seleccione um período válido de até 367 dias.');
+ return {from,to,type,branch,series};
+}
+export function validateInvoiceRegister(r){
+ if(r?.kind!=='invoice_register'||r.complete!==true||r.currency!=='MZN'||r.invalid_count!==0||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Registo incompleto ou inconsistente. Reduza o período ou consulte o administrador.');
+ const cents=v=>{if(typeof v!=='string'||!/^\d+$/.test(v))throw Error('Montante fiscal inválido.');return BigInt(v);};
+ let n=0n,v=0n,t=0n;const seen=new Set(),numbers=new Set();
+ for(const x of r.rows){
+  const key=x.type+'|'+x.number;
+  if(!x.id||seen.has(x.id)||!x.number||numbers.has(key)||!['FT','FR'].includes(x.type)||x.currency!=='MZN'||x.date<r.from||x.date>r.to||(r.type!=='all'&&x.type!==r.type)||(r.series_id&&x.series_id!==r.series_id))throw Error('Documento fiscal inválido ou duplicado.');
+  seen.add(x.id);numbers.add(key);const a=cents(x.net_cents),b=cents(x.vat_cents),c=cents(x.total_cents);if(a+b!==c)throw Error('Total inconsistente: '+x.number);n+=a;v+=b;t+=c;
+ }
+ if(n!==cents(r.net_cents)||v!==cents(r.vat_cents)||t!==cents(r.total_cents)||n+v!==t)throw Error('Totais fiscais inconsistentes.');
+ return true;
+}
+const INVOICE_COLUMNS=['Tipo','Número','Data','Série','Sequência','Filial','Emitente','NUIT emitente','Cliente','NUIT cliente','Base (MT)','IVA (MT)','Total (MT)','ID documento','ID venda','Emitido em','ID operador'];
+const invoiceMoney=v=>BigInt(v)<=999999999999999n?Number(v)/100:glExactMoney(v);
+const invoiceRow=(x,money)=>[x.type,x.number,x.date,x.series,x.sequence,x.branch,x.seller_name,x.seller_nuit,x.customer_name,x.customer_nuit,money(x.net_cents),money(x.vat_cents),money(x.total_cents),x.id,x.sale_id,x.issued_at,x.issued_by];
+export function invoiceRegisterDocumentData(r){
+ validateInvoiceRegister(r);
+ return {title:'Registo de facturas emitidas — preparação',period:r.from+' a '+r.to,summary:[['Âmbito',INVOICE_NOTICE],['Filial',r.branch_name],['Série',r.series_name],['Tipo',r.type],['Documentos',r.row_count],['Base tributável / líquida',glExactMoney(r.net_cents)],['IVA',glExactMoney(r.vat_cents)],['Total',glExactMoney(r.total_cents)],['Consulta gerada em',r.generated_at]],sections:[{title:'Facturas emitidas',columns:INVOICE_COLUMNS,rows:r.rows.map(x=>invoiceRow(x,invoiceMoney))}]};
+}
+export function invoiceRegisterCSV(r){
+ validateInvoiceRegister(r);
+ const exact=v=>{const n=BigInt(v);return (n/100n).toString()+'.'+(n%100n).toString().padStart(2,'0');};
+ const safe=v=>{let s=String(v??'');if(/^[\s]*[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ return '\uFEFF'+[INVOICE_COLUMNS,...r.rows.map(x=>invoiceRow(x,exact))].map(row=>row.map(safe).join(';')).join('\r\n');
+}
+export function renderInvoiceRegister(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const f=fiscal?.invoiceFilter||{},r=fiscal?.invoiceRegister,options=fiscal?.invoiceOptions||{},month=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()),today=['year','month','day'].map(k=>month.find(x=>x.type===k).value).join('-');
+ let html='<section class="shop-box"><h3>Exportação do registo de facturas</h3><p class="shop-help">'+esc(INVOICE_NOTICE)+'</p><form id="shop-invoice-options"><button type="submit">Actualizar filiais e séries</button></form><form id="shop-invoice-register" class="shop-form"><label>De<input type="date" name="from" required value="'+esc(f.from||today.slice(0,7)+'-01')+'"></label><label>Até<input type="date" name="to" required value="'+esc(f.to||today)+'"></label><label>Tipo<select name="type">'+[['all','FT e FR'],['FT','Facturas'],['FR','Facturas-recibo']].map(([k,l])=>'<option value="'+k+'"'+(f.type===k?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label><label>Filial<select name="branch"><option value="">Todas</option>'+((options.branches||[]).map(b=>'<option value="'+esc(b.id)+'"'+(f.branch===b.id?' selected':'')+'>'+esc(b.name)+'</option>').join(''))+'</select></label><label>Série<select name="series"><option value="">Todas</option>'+((options.series||[]).filter(s=>['FT','FR'].includes(s.document_type)).map(s=>'<option value="'+esc(s.id)+'"'+(f.series===s.id?' selected':'')+'>'+esc(s.document_type+' '+s.series_code+' / '+s.fiscal_year)+'</option>').join(''))+'</select></label><button type="submit" class="shop-submit">Gerar registo de facturas</button></form>';
+ if(!r)return html+'</section>';
+ html+='<p>'+esc(r.from+' a '+r.to)+' · '+esc(r.branch_name)+' · '+esc(r.series_name)+'</p><p>Documentos: '+esc(r.row_count)+' · Base: '+esc(glExactMoney(r.net_cents))+' · IVA: '+esc(glExactMoney(r.vat_cents))+' · Total: '+esc(glExactMoney(r.total_cents))+'</p>';
+ let valid=false;try{valid=validateInvoiceRegister(r);}catch(e){html+='<p role="alert">'+esc(e.message)+'</p>';}
+ if(valid)html+='<form id="shop-invoice-pdf"><button type="submit">Imprimir / Guardar PDF</button></form><form id="shop-invoice-xlsx"><button type="submit">Exportar Excel</button></form><form id="shop-invoice-csv"><button type="submit">Exportar CSV</button></form>';
+ const pages=Math.max(1,Math.ceil(r.rows.length/50)),page=Math.max(0,Math.min(fiscal.invoicePage||0,pages-1));
+ html+='<div style="overflow-x:auto"><table><thead><tr><th>Número</th><th>Data</th><th>Cliente</th><th>NUIT</th><th>Base</th><th>IVA</th><th>Total</th></tr></thead><tbody>'+r.rows.slice(page*50,page*50+50).map(x=>'<tr>'+[x.number,x.date,x.customer_name,x.customer_nuit,glExactMoney(x.net_cents),glExactMoney(x.vat_cents),glExactMoney(x.total_cents)].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>Página '+(page+1)+' de '+pages+'</p><form id="shop-invoice-page"><label>Página<input type="number" name="page" required min="1" max="'+pages+'" value="'+(page+1)+'"></label><button type="submit">Consultar página</button></form>';
+ return html+'</section>';
+}
+
 export function glReportDocumentData(r){
+ if(r?.kind==='invoice_register')return invoiceRegisterDocumentData(r);
  if(r?.kind==='vat_assessment')return vatDocumentData(r);
  if(r?.kind==='trial_balance')return trialBalanceDocumentData(r);
  if(!r||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Relatório incompleto. Reduza o período ou seleccione uma filial/conta.');
@@ -387,7 +434,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];

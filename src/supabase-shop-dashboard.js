@@ -40,7 +40,7 @@ import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './su
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
-import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData} from './supabase-fiscal-ui.js';
+import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData,parseInvoiceRegister,invoiceRegisterDocumentData,invoiceRegisterCSV} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
 import {buildBrandedXLSX} from './supabase-document-xlsx.js';
 import {auditCSV} from './supabase-audit-ui.js';
@@ -1988,6 +1988,39 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      branchId:String(filters.get('branch_id')||'')||null};
     void loadCounterSummary();
     return;
+   }
+   if(['shop-invoice-options','shop-invoice-register','shop-invoice-page','shop-invoice-pdf','shop-invoice-xlsx','shop-invoice-csv'].includes(form.id)){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id,r=fiscal?.invoiceRegister;
+    if(form.id==='shop-invoice-page'){
+     if(r?.business_id!==b)return;
+     fiscal={...fiscal,invoicePage:Math.max(0,Math.floor(Number(new FormData(form).get('page'))||1)-1)};render();return;
+    }
+    if(form.id==='shop-invoice-pdf'){
+     if(r?.business_id!==b)return;
+     const win=window.open('','_blank');if(!win)return showMessage('Autorize a janela de impressão.',true);
+     try{win.opener=null;win.document.write(glReportPrintHTML(r,branding));win.document.close();}catch(e){win.close();showMessage(String(e.message||e),true);}return;
+    }
+    if(form.id==='shop-invoice-csv'){
+     if(r?.business_id!==b)return;
+     try{const url=URL.createObjectURL(new Blob([invoiceRegisterCSV(r)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='pronto-facturas-'+r.from+'-'+r.to+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+     catch(e){showMessage(String(e.message||e),true);}return;
+    }
+    if(form.id==='shop-invoice-xlsx'){
+     if(r?.business_id!==b)return;
+     busy=true;showMessage('A preparar Excel de facturas…');
+     try{await downloadBrandedExcel({...invoiceRegisterDocumentData(r),filename:'pronto-facturas-'+r.from+'-'+r.to+'.xlsx'});showMessage('Excel preparado.');}
+     catch(e){showMessage(String(e.message||e),true);}finally{finishBusy();}return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para consultar as facturas.',true);
+    busy=true;showMessage('A consultar registo fiscal…');
+    try{
+     const filter=form.id==='shop-invoice-register'?parseInvoiceRegister(new FormData(form).entries()):null;
+     const [branches,series,result]=await Promise.all([client.merchantBranches(b),client.fiscalSeriesSnapshot(b),filter?client.fiscalInvoiceRegister(b,filter):Promise.resolve(null)]);
+     if(grant.id!==b)return;
+     fiscal={...fiscal,invoiceOptions:{branches,series},...(filter?{invoiceRegister:result,invoiceFilter:filter,invoicePage:0}:{})};render();showMessage('Registo fiscal actualizado.');
+    }catch(e){if(grant.id===b&&form.id==='shop-invoice-register'){fiscal={...fiscal,invoiceRegister:null};render();}showMessage(String(e.message||e),true);}
+    finally{finishBusy();}return;
    }
    if(['shop-vat-assessment','shop-vat-pdf','shop-vat-xlsx','shop-vat-close'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
