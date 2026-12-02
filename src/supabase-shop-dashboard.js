@@ -129,17 +129,25 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const fiscalDownloadBlob=async(blob,filename,r)=>{
   const b=grant.id;
   if(r?.business_id!==b||grant.role!=='owner'||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Exportação fiscal sem autorização.');
+  if(disconnected())throw Error('Ligue-se à Internet para registar a exportação fiscal.');
   const manifest=await fiscalIntegrityManifest(blob,{filename,businessId:b,kind:r.kind,from:r.from,to:r.to});
   if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Sessão alterada durante a exportação.');
+  const registered=await client.recordFiscalExport(b,{...manifest,request_id:crypto.randomUUID(),hash_scope:'file_bytes'});
+  manifest.export_id=registered.id;manifest.recorded_at=registered.recorded_at;
+  if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Sessão alterada durante a exportação.');
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  fiscal={...fiscal,integrityManifest:manifest,integrityResult:''};render();
+  fiscal={...fiscal,integrityManifest:manifest,integrityResult:'',exportHistory:null};render();
  };
  const printFiscalReport=async(win,r,b)=>{
   // Print-to-PDF is browser controlled: identify the validated source, not inaccessible PDF bytes.
   glReportDocumentData(r);
+  if(disconnected())throw Error('Ligue-se à Internet para registar a preparação do PDF.');
   const hash=await fiscalSHA256(JSON.stringify(r));
   if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Sessão alterada durante a exportação.');
+  const recorded=await client.recordFiscalExport(b,{business_id:b,kind:r.kind,from:r.from,to:r.to,filename:'pronto-'+r.kind+'-'+r.from+'-'+r.to+'.pdf',request_id:crypto.randomUUID(),hash_scope:'report_source',sha256:hash,byte_length:null});
+  if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())throw Error('Sessão alterada durante a exportação.');
   win.opener=null;win.document.write(glReportPrintHTML(r,branding,hash));win.document.close();
+  fiscal={...fiscal,exportHistory:null};render();
  };
  const downloadBrandedExcel=async({title,period,summary=[],sections=[],filename,fiscalSource=null})=>{
   let logoPng=null;
@@ -2005,6 +2013,20 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      branchId:String(filters.get('branch_id')||'')||null};
     void loadCounterSummary();
     return;
+   }
+   if(form.id==='shop-fiscal-export-history'||form.id.startsWith('shop-fiscal-export-history-page-')||form.id.startsWith('shop-fiscal-export-proof-')){
+    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
+    const b=grant.id;
+    if(form.id.startsWith('shop-fiscal-export-proof-')){
+     const row=fiscal?.exportHistory?.rows?.find(x=>x.id===form.dataset.exportId&&x.business_id===b&&x.hash_scope==='file_bytes');
+     if(!row)return;
+     const m={format:'pronto-fiscal-integrity',version:1,algorithm:'SHA-256',business_id:b,kind:row.report_kind,from:row.period_from,to:row.period_to,filename:row.filename,byte_length:Number(row.byte_length),sha256:row.sha256,created_at:row.recorded_at,official_signature:false,export_id:row.id,recorded_at:row.recorded_at};
+     const url=URL.createObjectURL(new Blob([JSON.stringify(m,null,2)],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=row.filename+'.integridade.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+    }
+    if(disconnected())return showMessage('Ligue-se à Internet para consultar o histórico.',true);
+    busy=true;showMessage('A consultar exportações fiscais…');
+    try{const h=await client.fiscalExportHistory(b,Number(new FormData(form).get('page')||0));if(grant.id!==b||signal.aborted||accessBlocked||client.isScreenLocked?.())return;fiscal={...fiscal,exportHistory:h};render();showMessage('Histórico actualizado.');}
+    catch(e){showMessage(String(e.message||e),true);}finally{finishBusy();}return;
    }
    if(['shop-fiscal-integrity-manifest','shop-fiscal-integrity-verify'].includes(form.id)){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;

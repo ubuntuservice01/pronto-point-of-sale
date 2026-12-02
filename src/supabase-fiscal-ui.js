@@ -545,11 +545,23 @@ export function renderFiscalInterchange(fiscal,role='owner'){
 export function renderFiscalIntegrity(fiscal,role='owner'){
  if(role!=='owner')return '';
  const m=fiscal?.integrityManifest;
- let html='<section class="shop-box"><h3>Validação de integridade dos ficheiros</h3><p class="shop-help">Os ficheiros XML, JSON, CSV e Excel fiscais são acompanhados de um comprovativo SHA-256 dos bytes descarregados. Guarde o comprovativo separadamente. Este controlo não é assinatura digital ou validação oficial da AT. Para PDF de impressão, o hash identifica os dados de origem, não os bytes do PDF final.</p>';
+ let html='<section class="shop-box"><h3>Validação de integridade dos ficheiros</h3><p class="shop-help">Os ficheiros XML, JSON, CSV e Excel fiscais têm um comprovativo SHA-256 disponível nesta secção e no histórico de exportações. Guarde o comprovativo separadamente. Este controlo não é assinatura digital ou validação oficial da AT. Para PDF de impressão, o hash identifica os dados de origem, não os bytes do PDF final.</p>';
  if(m)html+='<p>Último ficheiro: '+esc(m.filename)+'</p><p>SHA-256: <code style="overflow-wrap:anywhere">'+esc(m.sha256)+'</code></p><form id="shop-fiscal-integrity-manifest"><button type="submit">Descarregar comprovativo de integridade</button></form>';
  return html+'<form id="shop-fiscal-integrity-verify" class="shop-form"><label>Ficheiro fiscal<input type="file" name="file" required></label><label>Comprovativo JSON original<input type="file" name="manifest" accept=".json,application/json" required></label><button type="submit">Verificar integridade</button></form>'+(fiscal?.integrityResult?'<p role="status">'+esc(fiscal.integrityResult)+'</p>':'')+'</section>';
 }
 
+export function renderFiscalExportHistory(fiscal,role='owner'){
+ if(role!=='owner')return '';
+ const h=fiscal?.exportHistory;
+ let html='<section class="shop-box"><h3>Histórico de exportações fiscais</h3><p class="shop-help">Registo protegido das preparações de exportação, com data e utilizador registados pelo servidor. O hash dos ficheiros é calculado no navegador. Não comprova a conclusão da descarga, autenticidade fiscal ou entrega à AT. Para PDF, identifica os dados de origem.</p><form id="shop-fiscal-export-history"><input type="hidden" name="page" value="0"><button type="submit">Consultar histórico</button></form>';
+ if(!h)return html+'</section>';
+ html+='<p>Página '+(h.page+1)+'</p><div style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Utilizador (ID)</th><th>Relatório / período</th><th>Ficheiro</th><th>SHA-256</th><th>Tamanho</th><th>Referência</th></tr></thead><tbody>';
+ for(const x of h.rows)html+='<tr><td>'+esc(x.recorded_at)+'</td><td>'+esc(x.actor_id)+'</td><td>'+esc(x.report_kind+' / '+x.period_from+' a '+x.period_to)+'</td><td>'+esc(x.filename)+'</td><td><code style="overflow-wrap:anywhere">'+esc(x.sha256)+'</code><p>'+esc(x.hash_scope==='file_bytes'?'Bytes do ficheiro':'Dados de origem')+'</p></td><td>'+esc(x.byte_length==null?'Não aplicável':x.byte_length+' bytes')+'</td><td>'+esc(x.id)+(x.hash_scope==='file_bytes'?'<form id="shop-fiscal-export-proof-'+esc(x.id)+'" data-export-id="'+esc(x.id)+'"><button type="submit">Comprovativo</button></form>':'')+'</td></tr>';
+ html+='</tbody></table></div>';
+ if(!h.rows.length)html+='<p>Sem exportações registadas.</p>';
+ for(const [show,p,label] of [[h.page>0,h.page-1,'Anterior'],[h.more,h.page+1,'Seguinte']])if(show)html+='<form id="shop-fiscal-export-history-page-'+p+'"><input type="hidden" name="page" value="'+p+'"><button type="submit">'+label+'</button></form>';
+ return html+'</section>';
+}
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
@@ -567,7 +579,7 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role)+renderFiscalIntegrity(fiscal,role);
+  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role)+renderFiscalIntegrity(fiscal,role)+renderFiscalExportHistory(fiscal,role);
 }
 export function parseFiscalSettingsForm(form){
  const f=new FormData(form),rules=[];
