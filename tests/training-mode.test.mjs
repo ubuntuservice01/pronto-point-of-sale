@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createTrainingEngine} from '../src/training-engine.js';
+import {TRAINING_SANDBOX,trainingDocument} from '../src/training-dialog.js';
+test('two simulators never share stock or cart',()=>{const a=createTrainingEngine(),b=createTrainingEngine();a.add('demo-rice',1);a.checkout('Numerário',10000);assert.equal(a.snapshot().stock['demo-rice'],11);assert.equal(b.snapshot().stock['demo-rice'],12);assert.equal(b.snapshot().sales.length,0);});
+test('cash change, discounts and simulated refund',()=>{const a=createTrainingEngine();a.add('demo-rice',1);a.setDiscount(10);assert.throws(()=>a.checkout('Numerário',100));const s=a.checkout('Numerário',10000);assert.equal(s.total,7650);assert.equal(s.change,2350);a.refund(s.id);assert.equal(a.snapshot().stock['demo-rice'],12);assert.throws(()=>a.refund(s.id));});
+test('invalid product and excess stock rejected, void resets cart',()=>{const a=createTrainingEngine();assert.throws(()=>a.add('real-id',1));for(let i=0;i<12;i++)a.add('demo-rice',1);assert.throws(()=>a.add('demo-rice',1));a.voidItem('demo-rice');assert.equal(a.snapshot().total,0);});
+test('snapshot is detached and reset discards all exercise data',()=>{const a=createTrainingEngine();a.add('demo-water',1);a.checkout('M-Pesa (simulado)',null);a.snapshot().stock['demo-water']=999;a.reset();assert.equal(a.snapshot().stock['demo-water'],20);assert.equal(a.snapshot().sales.length,0);});
+test('sandbox excludes origin and network, all receipts visibly training',()=>{const html=trainingDocument();assert.equal(TRAINING_SANDBOX,'allow-scripts');assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);assert.match(html,/TREINO — SEM VALIDADE FISCAL/);assert.doesNotMatch(html,/fetch\(|XMLHttpRequest|localStorage|sessionStorage|indexedDB|postMessage|https?:\/\//);});

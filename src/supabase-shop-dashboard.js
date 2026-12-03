@@ -1,3 +1,6 @@
+import {normalizeXZ,xzText,xzCSV} from './cash-xz-reports.js';
+import {openTrainingDialog} from './training-dialog.js';
+import {prepareProforma,proformaHTML} from './proforma-preparation.js';
 import {renderHeaderAnnouncements} from './header-announcements.js';
 import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
 import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
@@ -1369,6 +1372,47 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    }catch{showMessage('Não foi possível consultar o comunicado.',true);}finally{finishBusy();}
    return;
   }
+  if(el.hasAttribute('data-shop-training')){
+   if(accessBlocked||client.isScreenLocked?.()||!['owner','manager','cashier'].includes(grant.role)||!authorizedView('sell')||!showBusinessMenuItem('sell',enabledModules))return;
+   if(pending||pendingRestaurant||pendingFinance||pendingCashOffline||pendingReturn||pendingCashMove||pendingTransfer)return showMessage('Conclua ou regularize as operações reais pendentes antes do treino.',true);
+   const identity=grant.id,branch=branchId;
+   if(el.closest('details'))el.closest('details').open=false;
+   closeScanner?.();
+   try{openTrainingDialog({root,signal,allowed:()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===identity&&branchId===branch&&['owner','manager','cashier'].includes(grant.role)});}
+   catch{showMessage('Não foi possível iniciar o ambiente de treino.',true);}
+   return;
+  }
+  if(el.hasAttribute('data-shop-proforma')){
+   if(view!=='sell'||!authorizedView('sell')||accessBlocked||client.isScreenLocked?.()||pending||!cart.length||!data)return;
+   try{
+    const draft=prepareProforma({cart,products:data.products,discount,business:grant.name,branch:branches.find(x=>x.id===branchId)?.name||'',date:new Date()});
+    const win=window.open('','_blank');if(!win)return showMessage('Autorize a janela da pró-forma.',true);
+    try{win.opener=null;win.document.write(proformaHTML(draft));win.document.close();}
+    catch(e){win.close();throw e;}
+    showMessage('Pró-forma de preparação aberta. Nenhuma venda ou pagamento foi registado.');
+   }catch(e){showMessage('Não foi possível preparar a pró-forma. Confira o carrinho.',true);}
+   return;
+  }
+  if(el.hasAttribute('data-cash-xz')){
+   if(grant.role!=='owner'||!cashState||accessBlocked||client.isScreenLocked?.())return;
+   const sid=el.dataset.sessionId,kind=el.dataset.cashXz,b=grant.id,branch=branchId;
+   const row=cashState.sessions.find(s=>s.id===sid&&s.branchId===branch);
+   if(!row||kind!==(row.status==='closed'?'Z':'X'))return;
+   if(disconnected())return showMessage('Ligue-se à Internet para consultar o relatório.',true);
+   busy=true;
+   try{
+    const report=normalizeXZ(await client.cashXZ(b,branch,sid,kind),{business:b,branch,session:sid,kind});
+    if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==b||branchId!==branch)return;
+    if(!report.available){await showInfoModal({title:'Relatório Z indisponível',message:'Sessão encerrada antes do início do arquivo Z. Não será criado um fecho fiscal retroactivo.',confirmText:'OK'});return;}
+    const exportFile=await confirmShop(xzText(report)+'\n\nDescarregar relatório CSV?');
+    if(!exportFile||signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==b||branchId!==branch)return;
+    const blob=new Blob([xzCSV(report)],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='pronto-'+kind+'-'+sid+'.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+   }catch{showMessage('Não foi possível consultar o relatório X/Z. Actualize as sessões e tente novamente.',true);}
+   finally{finishBusy();}
+   return;
+  }
   if(el.hasAttribute('data-shop-profile')){
    if(accessBlocked||client.isScreenLocked?.()||root.querySelector('[data-personal-profile-dialog]'))return;
    if(disconnected())return showMessage('Ligue-se à Internet para consultar o seu perfil.',true);
@@ -2565,7 +2609,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(form.id==='shop-fiscal-refresh'||form.id==='shop-fiscal-print'||['shop-fiscal-preview','shop-fiscal-issue','shop-fiscal-history'].some(c=>form.classList.contains(c))){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(form.id==='shop-fiscal-print'){
-     if(!fiscal?.preview||fiscal.preview.business_id!==grant.id)return;
+     if(!fiscal?.preview||fiscal.preview.business_id!==grant.id||accessBlocked||client.isScreenLocked?.())return;
+     if(fiscal.preview.preview!==true||fiscal.preview.document_number)return showMessage('Impressão fiscal bloqueada até integração com o dispositivo autorizado.',true);
      const win=window.open('','_blank');
      if(!win)return showMessage('Autorize a janela de impressão.',true);
      try{win.opener=null;win.document.write(fiscalDocumentPrintHTML(fiscal.preview));win.document.close();}
