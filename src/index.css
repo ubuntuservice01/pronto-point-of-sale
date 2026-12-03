@@ -58,3 +58,127 @@
 .document-export-actions button{min-height:44px}
 @media(max-width:760px){.document-brand-form-grid{grid-template-columns:1fr;gap:16px}.document-brand-settings{padding:15px}.document-brand-actions button{flex:1 1 190px}}
 @media(max-width:420px){.document-brand-colors{grid-template-columns:1fr}.document-export-actions button{flex:1 1 auto}}
+
+/* Pronto UI refinement — shared visual rhythm, no business logic changes.
+   Scoped to on-screen workspaces; keep brand colors, status colors, receipt
+   layouts, the fast cashier and the approved background patterns intact. */
+@media screen {
+  .shop-layout,
+  .pronto-admin-shell {
+    --pronto-ui-outline: #096b57;
+    --pronto-ui-muted: #4c626b;
+    --pronto-ui-edge: #dce5e7;
+    --pronto-ui-shadow: 0 1px 3px rgb(23 53 74 / 0.05);
+  }
+
+  .shop-layout .shop-main > h2 {
+    font-size: clamp(1.375rem, 1.1rem + .8vw, 1.75rem);
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  .shop-layout .shop-main .shop-box h3 {
+    line-height: 1.35;
+    letter-spacing: -.012em;
+    overflow-wrap: anywhere;
+  }
+  .shop-layout .shop-main .shop-box {
+    box-shadow: var(--pronto-ui-shadow);
+  }
+  .shop-layout .shop-main .shop-help {
+    color: var(--pronto-ui-muted);
+    font-size: .8125rem;
+    line-height: 1.55;
+  }
+  .shop-layout .shop-main .shop-metric {
+    background: #fff;
+    border-color: var(--pronto-ui-edge);
+    box-shadow: var(--pronto-ui-shadow);
+  }
+  .shop-layout .shop-main .shop-metric small {
+    color: var(--pronto-ui-muted);
+    line-height: 1.45;
+  }
+  .shop-layout .shop-main .shop-metric strong,
+  .shop-layout .shop-main .shop-total strong,
+  .shop-layout .shop-main .shop-totals strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .shop-layout .shop-main .shop-table {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+  .shop-layout .shop-main .shop-table th {
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .shop-layout .shop-main .shop-table td {
+    vertical-align: middle;
+  }
+  .shop-layout .shop-sidebar .shop-nav button {
+    line-height: 1.35;
+  }
+  .shop-layout .shop-sidebar .shop-nav button[aria-current="page"] {
+    font-weight: 750;
+  }
+  .shop-layout .shop-sidebar .shop-nav-label {
+    overflow-wrap: anywhere;
+  }
+  .shop-layout .shop-main .shop-box :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea):focus-visible,
+  .shop-layout .shop-toolbar :is(select, input):focus-visible,
+  .shop-layout .shop-sidebar .shop-nav button:focus-visible,
+  .pronto-admin-shell .panel :is(input, select, textarea, button, a):focus-visible {
+    outline: 2px solid var(--pronto-ui-outline);
+    outline-offset: 2px;
+  }
+
+  .pronto-admin-shell .admin360-kpis article {
+    background: #fff;
+    border-color: var(--pronto-ui-edge);
+    box-shadow: var(--pronto-ui-shadow);
+  }
+  .pronto-admin-shell .admin360-kpis article span {
+    color: var(--pronto-ui-muted);
+    line-height: 1.45;
+  }
+  .pronto-admin-shell .admin360-kpis article strong {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    letter-spacing: -.025em;
+  }
+  .pronto-admin-shell .admin360-panel h3 {
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media screen and (min-width: 831px) {
+  .shop-layout .shop-main .shop-table :is(th, td) {
+    padding-block: 11px;
+  }
+}
+@media screen and (max-width: 830px) {
+  .shop-layout .shop-main .shop-box h3 {
+    font-size: 1rem;
+  }
+  .shop-layout .shop-main .shop-metric strong {
+    line-height: 1.2;
+  }
+}
+@media screen and (pointer: coarse) {
+  .shop-layout .shop-main .shop-search-control #shop-search {
+    font-size: 16px;
+  }
+  .shop-layout .shop-main .shop-search .shop-scan-launch {
+    min-height: 48px;
+  }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  .shop-layout .shop-sidebar .shop-nav button .shop-nav-icon {
+    transition: none;
+  }
+  .shop-layout .shop-sidebar .shop-nav button:hover .shop-nav-icon {
+    transform: none;
+  }
+}
