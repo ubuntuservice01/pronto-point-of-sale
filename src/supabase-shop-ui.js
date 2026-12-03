@@ -99,7 +99,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
   '<p class="shop-help">Os pagamentos M-Pesa, e-Mola, transferência e Banco devem ser confirmados manualmente.</p>'+
   (['owner','manager','cashier'].includes(role)?'<button type="button" class="shop-credit-toggle" data-shop-credit aria-pressed="'+(method==='credit')+'">'+(method==='credit'?'Voltar a pagamento imediato':'Vender a crédito')+'</button>':'')+
   (cart.some(i=>products.some(p=>p.id===i.productId&&p.requiresPrescription))?'<p class="shop-help">💊 Medicamentos sujeitos a receita: ao confirmar, será preparado um pedido de validação profissional. O pagamento só deve ser recebido após autorização.</p>':'')+
-  creditWarning+'<p id="shop-checkout-feedback" class="shop-error" role="alert" hidden></p>'+
+  (cart.length&&!pending&&!err?'<button type="button" class="secondary" data-shop-proforma>Preparar pró-forma</button>':'')+creditWarning+'<p id="shop-checkout-feedback" class="shop-error" role="alert" hidden></p>'+
   '<button class="shop-submit" type="submit" '+(pending||(!session&&!allowNoSession)||!cart.length||err||(method==='credit'&&!credit)?'disabled':'')+'>'+(method==='credit'?'Registar dívida':'Concluir venda')+' · '+MONEY(total)+'</button></form>'+pendingControls,
   'Só conclua após confirmar o recebimento.')+'</div>';
 }
