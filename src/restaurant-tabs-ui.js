@@ -143,7 +143,7 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
  const picker=comanda&&open.length?'<label>Seleccionar atendimento<select id="comanda-tab">'+
   '<option value="">Seleccione</option>'+open.map(t=>'<option value="'+esc(t.id)+'"'+(activeTabId===t.id?' selected':'')+'>'+
    label(t)+(t.bill_requested_at?' · Aguarda pagamento':'')+'</option>').join('')+'</select></label>':'';
- const orders='<section class="shop-box restaurant-attendance-card"><h3>'+(mapMode?'Atendimento e cobrança':'Atendimentos abertos')+'</h3>'+picker+
+ const orders='<section class="shop-box'+(mapMode?' restaurant-attendance-card':'')+'"><h3>'+(mapMode?'Atendimento e cobrança':'Atendimentos abertos')+'</h3>'+picker+
   (selected.map(t=>{
    const preparing=t.items.some(i=>['queued','preparing'].includes(i.kitchen_status));
    const counterPending=t.items.some(i=>['pending','cancel_review'].includes(i.counter_status));
