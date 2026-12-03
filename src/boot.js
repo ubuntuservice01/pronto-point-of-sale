@@ -1,3 +1,4 @@
+import {mountProntoOfflineNotice} from './ui/pronto-feedback.js';
 import {mountSoftwareVersion} from './software-version.js';
 import {mountScreenView} from './ui/pronto-screen-view.js';
 import {mountNumberPad} from './ui/pronto-number-pad.js';
@@ -25,6 +26,7 @@ const entry=selectProntoEntry({
  hostname:location.hostname,search:location.search,
  siteMode:document.querySelector('meta[name="pronto-mode"]')?.content||''
 });
+if(entry==='supabase')mountProntoOfflineNotice();
 const startupLoader=startProntoLoading();
 const loading=entry==='supabase'?
  import('./supabase-auth-check-ui.js').then(mod=>mod.startSupabaseIdentityCheck()):
