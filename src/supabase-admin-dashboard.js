@@ -379,19 +379,21 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   catch(e){if(e.detail==='memory_revision_conflict')message.textContent='A memória foi alterada noutra sessão. Copie o seu texto antes de actualizar e compare as revisões.';else await failure(e);}
   finally{if(root.querySelector('#pronto-admin-refresh')===refreshButton)toggleBusy(false);}
  });
- content.addEventListener('click',event=>{
+ content.addEventListener('click',async event=>{
   const b=event.target.closest('[data-documentation-view]');
   if(!b||busy||tab!=='documentation'||!['memory','manual','fiscal'].includes(b.dataset.documentationView)||documentationView===b.dataset.documentationView)return;
-  if(!window.confirm('Mudar de documento? Alterações não guardadas serão perdidas.'))return;
+  if(!await showConfirmModal({title:'Mudar de documento',message:'Alterações não guardadas serão perdidas.',confirmText:'Mudar',danger:true}))return;
+  if(busy||tab!=='documentation'||client.isScreenLocked?.()||!root.contains(b))return;
   documentationView=b.dataset.documentationView;manualKey='';render();
  });
- content.addEventListener('change',event=>{
+ content.addEventListener('change',async event=>{
   const select=event.target.closest('[data-manual-chapter]');
   if(!select||busy||tab!=='documentation'||!['manual','fiscal'].includes(documentationView))return;
   const collection=manualCollection(manual,documentationView==='fiscal'?'fiscal':'general');
   const next=select.value,old=collection.find(c=>c.chapter_key===manualKey)?.chapter_key||collection[0]?.chapter_key;
   if(next===old)return;
-  if(!window.confirm('Mudar de capítulo? Alterações não guardadas serão perdidas.')){select.value=old;return;}
+  if(!await showConfirmModal({title:'Mudar de capítulo',message:'Alterações não guardadas serão perdidas.',confirmText:'Mudar',danger:true})){if(select.isConnected)select.value=old;return;}
+  if(busy||tab!=='documentation'||client.isScreenLocked?.()||!root.contains(select)||select.value!==next){if(select.isConnected)select.value=old;return;}
   if(collection.some(c=>c.chapter_key===next)){manualKey=next;render();}
  });
  content.addEventListener('submit',async event=>{

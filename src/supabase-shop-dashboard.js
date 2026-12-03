@@ -51,7 +51,7 @@ import {makeShopDraft,saveShopDraft,restoreShopDraft,hasShopDraft,clearShopDraft
 import {parseProductCSV} from './product-import.js';
 
 const confirmShop=message=>{
- const danger=/suspender|bloquear|desactiv|cancelar|eliminar|apagar|descartar|retirada|encerramento excepcional|fechar sem conferência/i.test(String(message));
+ const danger=/suspender|bloquear|desactiv|cancelar|eliminar|apagar|descartar|retirada|encerrar|encerramento excepcional|fechar sem conferência|definitiv/i.test(String(message));
  return showConfirmModal({title:danger?'Confirmar intervenção':'Confirmar operação',message:String(message),
   danger,confirmText:danger?'Sim, continuar':'Confirmar',cancelText:'Voltar'});
 };
@@ -118,6 +118,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(productPhotoPreviewURL){URL.revokeObjectURL(productPhotoPreviewURL);productPhotoPreviewURL=null;}
  };
  const scope=()=>({userId:account.userId,businessId:grant.id,branchId});
+ const confirmFiscal=async(form,message,{alreadyBusy=false}={})=>{
+  const initial=scope(),before=fiscal;
+  const accepted=await showConfirmModal({title:'Confirmar operação fiscal',message,danger:true,confirmText:'Confirmar',cancelText:'Voltar'});
+  return accepted&&!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&
+   (alreadyBusy||!busy)&&grant.role==='owner'&&view==='settings'&&settingsSection==='fiscal'&&
+   initial.userId===account.userId&&initial.businessId===grant.id&&initial.branchId===branchId&&before===fiscal&&root.contains(form);
+ };
  const alertDaysKey=()=> 'pronto-alert-days:'+grant.id;
  const readAlertDays=()=>{
   try{
@@ -1113,6 +1120,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const form=event.target.closest('#pronto-ai-form');
   if(!form)return;
   event.preventDefault();
+  if(busy)return;
   if(view!=='assistant'||prontoAIBusy||!authorizedView('assistant')||accessBlocked)return;
   const question=String(new FormData(form).get('question')||'').trim();
   if(question.length<2)return;
@@ -2236,7 +2244,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(form.id==='shop-vat-close'){
      const r=fiscal?.vatAssessment,f=new FormData(form);
      if(r?.business_id!==b||r.adjustment_preview||f.get('confirm_close')!=='on')return showMessage('Confirme o apuramento e a revisão documental.',true);
-     if(!globalThis.confirm('Encerrar este mês e bloquear novos lançamentos retroactivos?'))return;
+     if(!await confirmFiscal(form,'Encerrar este mês e bloquear novos lançamentos retroactivos?'))return;
      busy=true;showMessage('A encerrar período contabilístico…');
      try{await client.closeVATPeriod(b,r.from,String(f.get('prior_reference')||'').trim());const periods=await client.vatPeriods(b);if(grant.id!==b)return;fiscal={...fiscal,vatPeriods:periods};render();showMessage('Período encerrado.');}
      catch(e){showMessage('Encerramento não efectuado: '+String(e.message||e),true);}
@@ -2299,7 +2307,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(form.id==='shop-gl-config'){
       if(fiscal?.pgc?.businessId!==b||!fiscal.pgc.plan)throw Error('Inicialize o PGC primeiro.');
       const config=parseGLConfig(f.entries());
-      if(config.enabled&&!globalThis.confirm('Activar o motor contabilístico desta empresa? Confirme a classificação com o contabilista.'))return;
+      if(config.enabled&&!await confirmFiscal(form,'Activar o motor contabilístico desta empresa? Confirme a classificação com o contabilista.',{alreadyBusy:true}))return;
       await client.saveGLConfig(b,config);
      }else if(form.id==='shop-gl-post'){
       if(fiscal?.gl?.businessId!==b||!fiscal.gl.config?.enabled||f.get('confirmed')!=='on')throw Error('Confirme o documento e a configuração.');
@@ -2385,7 +2393,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(issuing){
       draft=fiscal?.noteDraft;
       if(!draft||fiscal?.preview?.business_id!==b||!fiscal?.workbench?.issuance_enabled)return;
-      if(!globalThis.confirm('Emitir nota rectificativa definitiva? Esta operação não pode ser eliminada.'))return;
+      if(!await confirmFiscal(form,'Emitir nota rectificativa definitiva? Esta operação não pode ser eliminada.'))return;
      }else{
       const originalId=String(f.get('original_id')||''),type=String(f.get('document_type')||''),reason=String(f.get('reason')||'').trim();
       if(fiscal?.preview?.id!==originalId||fiscal?.preview?.business_id!==b||!['NC','ND'].includes(type)||reason.length<5||reason.length>500)throw Error('Indique o documento original e o motivo.');
@@ -2427,7 +2435,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(disconnected())return showMessage('Ligue-se à Internet para consultar documentos fiscais.',true);
     const f=new FormData(form),type=String(f.get('document_type')||''),sourceId=String(f.get('source_id')||'');
     const b=grant.id,issuing=form.classList.contains('shop-fiscal-issue');
-    if(issuing&&(!fiscal?.workbench?.issuance_enabled||!globalThis.confirm('Emitir documento fiscal definitivo? A emissão não pode ser anulada por eliminação.')))return;
+    if(issuing&&(!fiscal?.workbench?.issuance_enabled||!await confirmFiscal(form,'Emitir documento fiscal definitivo? A emissão não pode ser anulada por eliminação.')))return;
     busy=true;showMessage('A consultar documentos fiscais…');
     try{
      let next={...fiscal,noteDraft:null,identityDraft:null};
@@ -2447,18 +2455,17 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     finally{finishBusy();}
     return;
    }
-   if(form.id==='shop-fiscal-series-create'||form.classList.contains('shop-fiscal-series-close')||form.classList.contains('shop-fiscal-series-activate')){
+   if(form.id==='shop-fiscal-series-create'||form.classList.contains('shop-fiscal-series-close')){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(disconnected())return showMessage('Ligue-se à Internet para gerir as séries fiscais.',true);
     const fields=new FormData(form);
     const closing=form.classList.contains('shop-fiscal-series-close');
-    const activating=form.classList.contains('shop-fiscal-series-activate');
-    const payload=closing||activating?{action:closing?'close':'activate',series_id:String(fields.get('series_id')||'')}:
+    const payload=closing?{action:'close',series_id:String(fields.get('series_id')||'')}:
      {action:'create',document_type:String(fields.get('document_type')||''),series_code:String(fields.get('series_code')||'').trim().toUpperCase(),fiscal_year:Number(fields.get('fiscal_year')),branch_id:null};
-    if(closing&&!globalThis.confirm('Encerrar esta série definitivamente? Não poderá ser reaberta.'))return;
-    if(!closing&&!activating&&(!['FT','FR','RC','NC','ND'].includes(payload.document_type)||!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(payload.series_code)||!Number.isInteger(payload.fiscal_year)))return showMessage('Dados da série inválidos.',true);
+    if(closing&&!await confirmFiscal(form,'Encerrar esta série definitivamente? Não poderá ser reaberta.'))return;
+    if(!closing&&(!['FT','FR','RC','NC','ND'].includes(payload.document_type)||!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(payload.series_code)||!Number.isInteger(payload.fiscal_year)))return showMessage('Dados da série inválidos.',true);
     busy=true;showMessage('A guardar a série fiscal…');
-    try{await client.manageFiscalSeries(grant.id,payload);fiscal={...fiscal,series:await client.fiscalSeriesSnapshot(grant.id),seriesError:false};render();showMessage(closing?'Série encerrada.':activating?'Série activada.':'Série criada em preparação.');}
+    try{await client.manageFiscalSeries(grant.id,payload);fiscal={...fiscal,series:await client.fiscalSeriesSnapshot(grant.id),seriesError:false};render();showMessage(closing?'Série encerrada.':'Série criada em preparação.');}
     catch(error){showMessage('Não foi possível concluir a operação da série: '+String(error.message||error),true);}
     finally{finishBusy();}
     return;

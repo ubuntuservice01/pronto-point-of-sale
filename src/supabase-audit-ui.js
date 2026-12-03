@@ -54,7 +54,7 @@ export function normalizeAuditSnapshot(raw){
    id:String(e.id),event:String(e.event),actor:String(e.actor_name||'Operador'),
    actorId:e.actor_id?String(e.actor_id):null,
    createdAt:e.created_at,targetId:e.target_id?String(e.target_id):null,
-   changes:changesFor(e),changedFields:Array.isArray(e.changed_fields)?e.changed_fields.filter(k=>typeof k==='string'):[]
+   changes:changesFor(e),changedFields:Array.isArray(e.changed_fields)?e.changed_fields.filter(k=>typeof k==='string'&&Object.hasOwn(fieldLabels,k)):[]
   }))
  };
 }
@@ -90,7 +90,7 @@ export function filterAuditEvents(snapshot,search=''){
 
 export function renderAuditIntegrity(check=null){
  let html='<section class="shop-box"><h3>Integridade do histórico</h3><p class="shop-help">Cada evento de auditoria está ligado ao anterior por SHA-256. A verificação compara toda a cadeia desta empresa, os eventos de origem e a referência final guardada no servidor.</p><button type="button" data-audit-chain-check>Verificar integridade agora</button>';
- if(!check)return html+'<p>Execute a verificação para consultar o estado actual.</p></section>';
+ if(!check)return html+'<p>Execute a verificação do estado actual.</p></section>';
  html+='<p role="status"><strong>'+esc(check.valid?'Integridade confirmada':'Divergência detectada — solicitar análise técnica')+'</strong></p>';
  html+=[['Verificado em',fmtDate(check.checked_at)],['Eventos',check.event_count],['Selos',check.sealed_count],['Eventos anteriores selados na migração',check.legacy_count],['Eventos sem selo',check.unsealed_count],['Selos divergentes',check.invalid_count],['Primeira sequência divergente',check.first_invalid_sequence??'—'],['Referência final',check.head_matches?'Coincide':'Diverge'],['Última sequência',check.last_sequence]].map(([k,v])=>'<p>'+esc(k)+': '+esc(v)+'</p>').join('');
  html+='<p>SHA-256 final: <code style="overflow-wrap:anywhere">'+esc(check.last_hash)+'</code></p><button type="button" data-audit-chain-proof>Guardar resultado da verificação (JSON)</button><p class="shop-help">Guarde este comprovativo fora do sistema. Os eventos anteriores à instalação foram selados nessa data, não na data original. Não é assinatura digital da AT nem prova contra reescrita por administrador privilegiado de toda a base de dados.</p>';

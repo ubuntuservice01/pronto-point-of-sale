@@ -76,7 +76,7 @@ export function renderInventoryResults(inventory,query='',selectedProductId=''){
   (matching.length>300?'<p class="shop-help">Refine a pesquisa para localizar os restantes produtos.</p>':'');
 }
 export function renderInventoryView({view,inventory,role,selectedProductId='',alertDays=30,query='',businessType='general'}) {
- if(!inventory)return box('Inventário','<p class="shop-help" role="status">Inventário ainda não disponível. Sincronize os dados para consultar esta filial.</p>');
+ if(!inventory)return box('Inventário','<p class="shop-help" role="status">Inventário ainda não disponível. Actualize os dados desta filial.</p>');
  const active=inventory.products.filter(p=>p.active);
  const metrics=stockSummary('Visão do inventário',[
   ['Produtos activos',active.length],

@@ -43,11 +43,13 @@ test('Mobile drawer closes and quick actions respect merchant role',()=>{
 });
 test('Every merchant submit prevents default before inspecting busy state',()=>{
  const js=read('src/supabase-shop-dashboard.js');
- const start=js.indexOf("root.addEventListener('submit',async event=>{");
- assert.ok(start>=0);
- const part=js.slice(start,start+340);
- assert.ok(part.indexOf('event.preventDefault();')>0);
- assert.ok(part.indexOf('event.preventDefault();')<part.indexOf('if(busy)return;'));
+ const listeners=[...js.matchAll(/root\.addEventListener\('submit',async event=>\{/g)];
+ assert.ok(listeners.length>=2);
+ for(const listener of listeners){
+  const part=js.slice(listener.index,listener.index+340);
+  assert.ok(part.indexOf('event.preventDefault();')>0);
+  assert.ok(part.indexOf('if(busy)return;')>part.indexOf('event.preventDefault();'));
+ }
  assert.match(js,/if\(el\.hasAttribute\('data-shop-menu-toggle'\)\)/);
  assert.match(js,/openShopView\(el\.dataset\.shopView\)/);
  assert.match(js,/view=target;menuOpen=false;/);

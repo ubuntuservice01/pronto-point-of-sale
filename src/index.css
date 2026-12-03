@@ -358,3 +358,26 @@
  .shop-layout .finance-workspace{grid-template-columns:minmax(0,1fr)}
  .shop-layout .fiscal-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Release QA: accessibility and constrained workspaces. Screen only. */
+@media screen{
+ .shop-layout .shop-main,.pronto-admin-shell .pronto-admin-main,
+ .pronto-admin-shell .pronto-admin-workspace{min-width:0}
+ .shop-layout :is(.shop-nav-group button,.stock-product-row,.shop-cart-qty button,.fiscal-workspace-nav button):focus-visible,
+ .pronto-admin-shell :is(.pronto-admin-nav button,.admin360-btn,.admin360-state-filter button):focus-visible{
+  outline:2px solid #096b57;outline-offset:2px
+ }
+ .shop-layout .fiscal-table-wrap,.pronto-admin-shell .pronto-admin-table-wrap{max-width:100%;overscroll-behavior-inline:contain}
+ .shop-layout .shop-main [role="alert"],.pronto-admin-shell [role="alert"]{overflow-wrap:anywhere}
+ .shop-layout .shop-main :is(.executive-kpi,.finance-kpi,.stock-kpi),
+ .pronto-admin-shell .admin360-kpis article{min-width:0;overflow-wrap:anywhere}
+}
+@media screen and (max-width:360px){
+ .shop-layout :is(.finance-kpis,.stock-kpis,.fiscal-workspace-nav),
+ .pronto-admin-shell :is(.admin360-kpis,.admin360-fiscal-metrics){grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (prefers-reduced-motion:reduce){
+ .shop-layout :is(.shop-sidebar,.shop-nav-icon,.shop-product,.shop-mobile-bottom button),
+ .pronto-admin-shell :is(.admin360-btn,.admin360-fill,.pronto-admin-nav button),
+ dialog.pronto-dialog{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
