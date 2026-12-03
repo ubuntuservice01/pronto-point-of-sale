@@ -74,7 +74,7 @@ export function renderAdmin360Businesses(data,insights={}){
  const markers=insights.businesses||[];
  const branches=insights.branches||[],events=insights.events||[];
  return section('Controlo de comerciantes', '<p class="admin360-muted">Editar, suspender, reactivar, arquivar ou retirar da lista. O histórico de vendas e caixa nunca é apagado.</p>'+
- (data.businesses||[]).map(b=>{
+ ((data.businesses||[]).length===0?'<p class="admin360-muted">Nenhum comerciante corresponde à consulta.</p>':'<div class="admin360-business-list">'+(data.businesses||[]).map(b=>{
   const current=merchantState(b,markers);
   const removed=current==='removed',archived=current==='archived';
   const rows=branches.filter(x=>x.business_id===b.id);
@@ -105,7 +105,7 @@ export function renderAdmin360Businesses(data,insights={}){
      (e.reason?'<p>'+escape(e.reason)+'</p>':'')+'</li>').join('')+'</ul>':
      '<p class="admin360-muted">Sem intervenções administrativas recentes.</p>')+'</details>'+
    '<p class="admin360-muted">Retirar é reversível: mantém vendas, dívidas e caixa. Após restaurar, a loja continua suspensa até ser activada separadamente.</p></details>';
- }).join('')+'</div>');
+ }).join('')+'</div>'));
 }
 export function renderAdmin360Members(data,query=''){
  const all=(data.businesses||[]).flatMap(b=>(b.members||[]).map(m=>({...m,businessId:b.id,businessName:b.name})));
