@@ -17,12 +17,25 @@ const tabs=[
  ['licenses','Licenças','shield-check'],['plans','Planos','package'],['trials','Testes gratuitos','gift'],['finance','Financeiro','wallet'],['audit','Auditoria','clipboard-list'],['security','Segurança','lock-keyhole'],['compliance','Conformidade fiscal','shield-check'],['vat_catalog','IVA e regras fiscais','percent'],['pgc_catalog','Plano Geral de Contas','book-open'],['fiscal_control','Documentos e séries fiscais','files'],['documentation','Documentação','file-text']
 ];
 
+const adminNavGroups=[
+ ['Plataforma',['overview','businesses','members']],
+ ['Comercial',['licenses','plans','trials','finance']],
+ ['Fiscal e conformidade',['compliance','vat_catalog','pgc_catalog','fiscal_control','documentation']],
+ ['Controlo',['audit','security']]
+];
 export function renderUbuntuAdminShell(account){
+ const remaining=new Map(tabs.map(tab=>[tab[0],tab]));
+ const groups=adminNavGroups.map(([label,keys])=>[label,keys.flatMap(key=>{
+  if(!remaining.has(key))return [];
+  const tab=remaining.get(key);remaining.delete(key);return [tab];
+ })]).filter(([,items])=>items.length);
+ if(remaining.size)groups.push(['Outras funcionalidades',[...remaining.values()]]);
+ const menu=groups.map(([label,items])=>'<div class="pronto-admin-nav-group" role="group" aria-label="'+esc(label)+'"><div class="pronto-admin-nav-title" aria-hidden="true">'+esc(label)+'</div>'+items.map(([key,name])=>
+   '<button type="button" data-admin-tab="'+key+'" aria-current="'+(key==='overview'?'page':'false')+'">'+esc(name)+'</button>').join('')+'</div>').join('');
  return '<div class="pronto-admin-shell">'+
   '<aside class="pronto-admin-sidebar"><div class="pronto-admin-brand"><img src="/icon.svg" alt=""><span><strong>Pronto POS</strong><small>Ubuntu Service, Lda.</small></span></div>'+
   '<div class="pronto-admin-user"><span class="pronto-admin-avatar">U</span><div><strong>Super Administrador</strong><small>'+esc(account.email)+'</small></div></div>'+
-  '<nav class="pronto-admin-nav" aria-label="Administração Ubuntu">'+tabs.map(([key,label])=>
-   '<button type="button" data-admin-tab="'+key+'" aria-current="'+(key==='overview'?'page':'false')+'">'+esc(label)+'</button>').join('')+'</nav>'+
+  '<nav class="pronto-admin-nav" aria-label="Administração Ubuntu">'+menu+'</nav>'+
   '<div class="pronto-admin-sidebar-bottom"><span class="pronto-admin-secure">Acesso protegido</span>'+
   '<button type="button" class="secondary" id="pronto-admin-logout">Terminar sessão</button></div></aside>'+
   '<div class="pronto-admin-workspace"><header class="pronto-admin-topbar"><div><span>UBUNTU SERVICE</span><h1>Administração Pronto POS</h1></div>'+

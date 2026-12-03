@@ -7,7 +7,7 @@ import {renderSaleReceiptSettings} from './sale-receipt-settings-ui.js';
 import {renderShopBrand,shopAppearanceStyle} from './shop-appearance.js';
 import {EMPTY_SALE_CATALOG,saleCatalogProducts} from './sale-catalog-preferences.js';
 import {renderSaleCatalogFilters,renderSaleCatalogSettings} from './sale-catalog-ui.js';
-import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices} from './shop-navigation.js';
+import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices,groupShopNavigation} from './shop-navigation.js';
 import {BUSINESS_MODULES,BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
 import {renderStockUsage} from './stock-usage-ui.js';
@@ -323,7 +323,8 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  const alertLabel='Alertas'+(stockNotifications.total?' ('+stockNotifications.total+')':'');
  const badge=(count,attribute)=>'<span class="shop-alert-count" '+attribute+' aria-label="'+count+
   ' alerta(s)"'+(count?'':' hidden')+'>'+badgeText(count)+'</span>';
- const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='operations'?'reports':key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge(stockNotifications.total,'data-shop-alert-count'):key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
+ const menuButton=([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='operations'?'reports':key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge(stockNotifications.total,'data-shop-alert-count'):key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>';
+ const menu=groupShopNavigation(nav).map(([label,items])=>'<div class="shop-nav-group" role="group" aria-label="'+esc(label)+'"><div class="shop-nav-group-title" aria-hidden="true">'+esc(label)+'</div>'+items.map(menuButton).join('')+'</div>').join('');
  const quickKeys=['sell','products','cash','reports','inventory','history','alerts','customers','team','purchases'];
  // Five mobile slots: two secondary actions, central primary sale, one secondary action, More.
  // Roles without sale permission keep four authorised shortcuts; no forbidden action is introduced.
@@ -539,10 +540,11 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  '<button type="button" class="shop-sidebar-shade" data-shop-menu-toggle aria-label="Fechar menu" tabindex="-1"></button>'+
  '<aside id="shop-sidebar" class="shop-sidebar" aria-label="Menu principal">'+
  '<div class="shop-sidebar-top"><div class="shop-sidebar-title shop-nav-label">MENU DO NEGÓCIO</div>'+
- '<button type="button" class="shop-sidebar-collapse" data-shop-sidebar-collapse aria-label="Recolher ou expandir menu" title="Recolher ou expandir menu">⇤</button></div>'+
- '<nav class="shop-nav" aria-label="Áreas da loja">'+menu+'</nav>'+
+ '<button type="button" class="shop-sidebar-collapse" data-shop-sidebar-collapse aria-controls="shop-sidebar-nav" aria-expanded="'+(!sidebarCollapsed)+'" aria-label="'+(sidebarCollapsed?'Expandir menu':'Recolher menu')+'" title="'+(sidebarCollapsed?'Expandir menu':'Recolher menu')+'">'+(sidebarCollapsed?'→':'←')+'</button>'+
+ '<button type="button" class="shop-sidebar-close" data-shop-menu-toggle aria-label="Fechar menu">×</button></div>'+
+ '<nav id="shop-sidebar-nav" class="shop-nav" aria-label="Áreas da loja">'+menu+'</nav>'+
  '<div class="shop-sidebar-footer shop-nav-label">Ubuntu Service, Lda.</div></aside>'+
- '<div class="shop-workspace"><header class="shop-header"><div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="Abrir menu" aria-expanded="'+menuOpen+'">☰</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
+ '<div class="shop-workspace"><header class="shop-header"><div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="'+(menuOpen?'Fechar menu':'Abrir menu')+'" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'">☰</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
  '<div class="shop-account"><strong>'+esc(grant.name)+'</strong><small>'+esc(account.email)+' · '+esc(grant.role)+'</small></div>'+
  '<div class="shop-header-actions"><span data-shop-fullscreen></span>'+shopClockMarkup()+
  (nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
@@ -584,5 +586,5 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   '<div><small>Venda actual</small><strong>'+holdLabel+'</strong></div>'+
   '<button type="button" data-shop-hold aria-label="Colocar venda actual em espera">⏸ Pôr em espera</button></div>':'')+
  '<nav class="shop-mobile-bottom'+(customKeys.length?(canSell?' shop-custom-sales-shortcuts':' shop-custom-shortcuts'):'')+'" aria-label="Navegação rápida">'+bottomNav+
- '<button type="button" data-shop-menu-toggle aria-label="Mais funcionalidades" aria-expanded="'+menuOpen+'"><span aria-hidden="true">☰</span><small>Mais</small></button></nav></div>';
+ '<button type="button" data-shop-menu-toggle aria-label="Mais funcionalidades" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'"><span aria-hidden="true">☰</span><small>Mais</small></button></nav></div>';
 }

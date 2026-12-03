@@ -1047,7 +1047,34 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   notificationsOpen=false;root.querySelector('.shop-notification-popover')?.remove();
   root.querySelector('[data-shop-notifications]')?.setAttribute('aria-expanded','false');
  },{signal});
+ let menuReturnFocus=null;
+ const setShopMenuOpen=(open,trigger)=>{
+  const shell=root.querySelector('.shop-layout');
+  if(!shell)return;
+  if(open)menuReturnFocus=trigger?.matches('[aria-controls="shop-sidebar"]')?trigger:null;
+  menuOpen=open;
+  shell.classList.toggle('shop-menu-open',open);
+  shell.querySelectorAll('[data-shop-menu-toggle][aria-expanded]').forEach(button=>button.setAttribute('aria-expanded',String(open)));
+  const headerTrigger=shell.querySelector('.shop-mobile-menu-trigger');
+  headerTrigger?.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
+  if(open)shell.querySelector('.shop-sidebar-close')?.focus({preventScroll:true});
+  else {
+   const target=menuReturnFocus?.isConnected?menuReturnFocus:headerTrigger;
+   target?.focus({preventScroll:true});menuReturnFocus=null;
+  }
+ };
  root.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&menuOpen&&window.matchMedia('(max-width:830px)').matches){
+   event.preventDefault();setShopMenuOpen(false);return;
+  }
+  if(event.key==='Tab'&&menuOpen&&window.matchMedia('(max-width:830px)').matches){
+   const buttons=[...root.querySelectorAll('.shop-sidebar button:not([disabled])')].filter(button=>button.getClientRects().length);
+   const first=buttons[0],last=buttons.at(-1);
+   if(first&&last&&(!root.querySelector('.shop-sidebar')?.contains(document.activeElement)||
+     (event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last))){
+    event.preventDefault();(event.shiftKey?last:first).focus();
+   }
+  }
   if(event.key!=='Escape'||!notificationsOpen)return;
   notificationsOpen=false;root.querySelector('.shop-notification-popover')?.remove();
   const trigger=root.querySelector('[data-shop-notifications]');
@@ -1215,8 +1242,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!authorizedView('alerts'))return;
    notificationsOpen=false;view='alerts';menuOpen=false;render();return;
   }
-  if(el.hasAttribute('data-shop-menu-toggle')){menuOpen=!menuOpen;render();return;}
-  if(el.hasAttribute('data-shop-sidebar-collapse')){sidebarCollapsed=!sidebarCollapsed;render();return;}
+  if(el.hasAttribute('data-shop-menu-toggle')){setShopMenuOpen(!menuOpen,el);return;}
+  if(el.hasAttribute('data-shop-sidebar-collapse')){
+   sidebarCollapsed=!sidebarCollapsed;
+   root.querySelector('.shop-layout')?.classList.toggle('shop-menu-collapsed',sidebarCollapsed);
+   const label=sidebarCollapsed?'Expandir menu':'Recolher menu';
+   el.setAttribute('aria-expanded',String(!sidebarCollapsed));el.setAttribute('aria-label',label);
+   el.title=label;el.textContent=sidebarCollapsed?'→':'←';return;
+  }
   if(el.hasAttribute('data-shop-logout')){
    if(busy)return showMessage('Conclua a operação em curso antes de sair.',true);
    if(await confirmShop('Pretende terminar a sessão do Pronto POS?'))await leave();
