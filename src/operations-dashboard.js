@@ -34,7 +34,66 @@ const pendingCards=[
 const dateTime=new Intl.DateTimeFormat('pt-MZ',{dateStyle:'short',timeStyle:'medium',timeZone:'Africa/Maputo'});
 const attr=(name,value)=>' '+name+'="'+esc(value)+'"';
 
-export function renderOperationsResults({snapshot,page=0,loading=false,error='',restaurantEnabled=false,modules,filters,activeBranchId}){
+
+const paymentNames={cash:'Numerário',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência',bank:'Banco',card:'Cartão'};
+const paymentColors=['#087f68','#466b9d','#a36c35','#765da6','#537f8a','#64748b'];
+const validAmount=value=>typeof value==='number'&&Number.isFinite(value);
+const money=value=>validAmount(value)?MONEY(value):'Indisponível';
+const numeric=value=>Number.isFinite(value)?new Intl.NumberFormat('pt-MZ').format(value):'Indisponível';
+function executiveCard(label,value,detail){
+ return '<article class="executive-kpi"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><span>'+esc(detail)+'</span></article>';
+}
+export function renderExecutiveDashboard({report,financialError='',loading=false,filters}){
+ const heading='<div class="executive-heading"><div><h3>Visão executiva</h3><p class="shop-help">Resumo financeiro do período e filial seleccionados. O filtro de tipo aplica-se apenas ao histórico.</p></div></div>';
+ if(!report)return '<section class="shop-box executive-dashboard">'+heading+
+  '<p class="shop-help" role="status">'+esc(financialError||(loading?'A consultar indicadores financeiros…':'Indicadores financeiros ainda não disponíveis.'))+'</p></section>';
+ const t=report.totals;
+ const cards=[
+  ['Vendas líquidas',money(t.net),'Vendas menos devoluções'],
+  ['Recebimentos líquidos',money(t.received),'Pagamentos efectivamente registados'],
+  ['Despesas',money(t.expenses),'Despesas registadas no período'],
+  ['Lucro líquido estimado',t.unknownCosts>0?'Indisponível':money(t.netProfit),'Não equivale ao lucro contabilístico']
+ ];
+ const more=[
+  ['Vendas realizadas',numeric(t.salesCount),'Transacções registadas'],
+  ['Dívidas a receber',money(t.debts),'Saldo em aberto, não apenas do período'],
+  ['Vendas brutas',money(t.gross),'Antes de devoluções'],
+  ['Devoluções',money(t.returns),'Devoluções registadas']
+ ];
+ const products=report.products.filter(p=>validAmount(p.revenue)).sort((a,b)=>b.revenue-a.revenue).slice(0,6);
+ const max=Math.max(1,...products.map(p=>Math.abs(p.revenue)));
+ const productChart=products.length?'<ol class="executive-bars">'+products.map(p=>
+  '<li><div class="executive-bar-label"><span>'+esc(p.name)+'</span><strong>'+esc(money(p.revenue))+'</strong></div>'+
+  '<div class="executive-bar-track" aria-hidden="true"><span'+(p.revenue<0?' class="negative"':'')+' style="width:'+Math.min(100,Math.abs(p.revenue)/max*100).toFixed(2)+'%"></span></div></li>').join('')+'</ol>':
+  '<p class="shop-help">Sem vendas por produto neste período.</p>';
+ const methods=report.methods.filter(p=>validAmount(p.amount));
+ const total=methods.reduce((sum,p)=>sum+p.amount,0);
+ const pieAllowed=total>0&&methods.every(p=>p.amount>=0)&&methods.length<=paymentColors.length;
+ let stop=0;
+ const segments=pieAllowed?methods.map((p,i)=>{
+  const start=stop;stop+=p.amount/total*100;
+  return paymentColors[i]+' '+start.toFixed(4)+'% '+Math.min(100,stop).toFixed(4)+'%';
+ }).join(','):'';
+ const methodName=p=>paymentNames[p.name]||p.name||'Outro';
+ const donut=pieAllowed?'<div class="executive-donut" aria-hidden="true" style="background:conic-gradient('+segments+')"><div><small>Total por meio</small><strong>'+esc(money(total))+'</strong></div></div>':'';
+ const legend=methods.length?'<ul class="executive-legend">'+methods.map((p,i)=>
+  '<li>'+(pieAllowed?'<span class="executive-swatch" aria-hidden="true" style="background:'+paymentColors[i]+'"></span>':'')+
+  '<span>'+esc(methodName(p))+'</span><strong>'+esc(money(p.amount))+'</strong>'+
+  (pieAllowed?'<small>'+numeric(Math.round(p.amount/total*1000)/10)+'%</small>':'')+'</li>').join('')+'</ul>':'<p class="shop-help">Sem recebimentos por meio neste período.</p>';
+ const dateLabel=filters?esc(filters.from)+' a '+esc(filters.to):'';
+ return '<section class="executive-dashboard" aria-label="Visão executiva">'+heading+
+  '<p class="executive-period">'+dateLabel+(report.generatedAt?' · Dados actualizados em '+esc(dateTime.format(new Date(report.generatedAt))):'')+'</p>'+
+  (financialError?'<p class="shop-help" role="status">'+esc(financialError)+'</p>':'')+
+  '<div class="executive-kpis">'+cards.map(c=>executiveCard(...c)).join('')+'</div>'+
+  (t.unknownCosts>0?'<p class="credit-warning">Existem vendas sem custo registado. Não é possível apresentar lucro estimado com rigor.</p>':'')+
+  '<div class="executive-charts"><article class="shop-box executive-chart"><h3>Vendas por produto</h3><p class="shop-help">Até seis produtos com maior valor de vendas no relatório.</p>'+productChart+'</article>'+
+  '<article class="shop-box executive-chart"><h3>Recebimentos por meio</h3><p class="shop-help">Valores líquidos por meio de pagamento.</p>'+donut+legend+
+  (!pieAllowed&&methods.some(p=>p.amount<0)?'<p class="shop-help">Existem valores negativos; a distribuição é apresentada em lista, sem percentagens.</p>':'')+'</article></div>'+
+  '<div class="executive-kpis executive-kpis-secondary">'+more.map(c=>executiveCard(...c)).join('')+'</div>'+
+  '<p class="shop-help">Indicadores de gestão, não documentos fiscais. Os recebimentos podem incluir pagamentos de dívidas anteriores.</p></section>';
+}
+
+export function renderOperationsResults({snapshot,page=0,loading=false,error='',restaurantEnabled=false,modules,filters,activeBranchId,financialReport=null,financialError=''}){
  const pending=snapshot?.pending;
  const cards=pending?pendingCards.filter(([id,,view])=>
   (!['kitchen','bills','counter'].includes(id)||restaurantEnabled||pending[id]>0)&&
@@ -52,7 +111,8 @@ export function renderOperationsResults({snapshot,page=0,loading=false,error='',
   '<div class="operations-event-time">'+(event.amount_cents===null?'':'<strong>'+MONEY(event.amount_cents)+'</strong>')+
   '<time'+attr('datetime',event.at)+'>'+esc(dateTime.format(new Date(event.at)))+'</time></div></li>').join('')||'';
  const disabled=loading?' disabled':'';
- return (loading&&!snapshot?'<p class="shop-help" role="status">A consultar operações…</p>':'')+
+ return renderExecutiveDashboard({report:financialReport,financialError,loading,filters})+
+  (loading&&!snapshot?'<p class="shop-help" role="status">A consultar operações…</p>':'')+
   (error?'<p class="shop-help" role="status">'+esc(error)+'</p>':'')+
   (snapshot?'<section class="shop-box"><div class="operations-heading"><div><h3>Pendentes agora</h3>'+
    '<p class="shop-help">Filiais seleccionadas, independentemente do período do histórico.</p></div>'+
@@ -78,7 +138,7 @@ export function renderOperationsDashboard({state,branches,role,today,restaurantE
  const options=operationsBranchOptions(state.branches||branches,filters.branchId);
  const categories=operationsCategories.filter(([key])=>key!=='restaurant'||restaurantEnabled)
   .map(([key,label])=>'<option'+attr('value',key)+(key===filters.category?' selected':'')+'>'+esc(label)+'</option>').join('');
- return '<section class="shop-box operations-dashboard"><div class="operations-heading"><h2>Painel de operações</h2>'+
+ return '<section class="shop-box operations-dashboard executive-filter-panel"><div class="operations-heading"><div><h2>Painel de operações</h2><p class="shop-help">Acompanhe o desempenho e a actividade do seu negócio.</p></div>'+
   (role==='owner'?'<button type="button" class="operations-link" data-shop-view="audit">Abrir auditoria</button>':'')+'</div>'+
   '<form class="shop-form operations-filter" id="shop-operations-form">'+
   '<label>Filial<select name="branch_id">'+options+'</select></label>'+

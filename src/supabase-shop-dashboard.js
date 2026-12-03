@@ -107,7 +107,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const initialOperations=()=>{
   const today=maputoDate();
   return {filters:{from:today,to:today,branchId:null,category:'all'},snapshot:null,branches:null,
-   page:0,cursors:[null],loading:false,error:''};
+   page:0,cursors:[null],loading:false,error:'',financialReport:null,financialError:''};
  };
  let operations=initialOperations(),operationsSequence=0;
  let counterSummary=null;
@@ -714,7 +714,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const loadOperations=async({page=0,quiet=false}={})=>{
   if(view!=='operations'||!authorizedView('operations')||accessBlocked||client.isScreenLocked?.())return;
   if(disconnected()){
-   if(!quiet){operations.error='Ligue-se à Internet para actualizar o painel.';updateOperationsResults();}
+   if(!quiet){operations.error='Ligue-se à Internet para actualizar o painel.';operations.financialReport=null;operations.financialError='Ligue-se à Internet para consultar os indicadores.';updateOperationsResults();}
    return;
   }
   if(quiet&&operations.loading)return;
@@ -731,11 +731,34 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(snapshot.has_more&&next)operations.cursors.push({at:next.at,key:next.key});
    const select=root.querySelector('#shop-operations-form [name="branch_id"]');
    if(select){const options=operationsBranchOptions(snapshot.branches,select.value);if(select.innerHTML!==options)select.innerHTML=options;}
+   // The activity RPC confirms permitted branches before financial data is requested.
+   // Restricted managers must choose a single authorised branch, never the company aggregate.
+   if(page===0||!operations.financialReport){
+    operations.financialReport=null;operations.financialError='';
+    if(!filters.branchId&&grant.role!=='owner'&&data?.branchScopeLimited!==false){
+     operations.financialError='Seleccione uma filial autorizada para consultar os indicadores financeiros.';
+    }else if(filters.branchId&&!snapshot.branches.some(b=>b.id===filters.branchId)){
+     operations.financialError='Não tem acesso aos indicadores desta filial.';
+    }else{
+     try{
+      const financeResult=await client.reportsSnapshot(business,filters.branchId,filters.from,filters.to);
+      if(!isCurrent()||client.isScreenLocked?.())return;
+      if(financeResult.branchId!==filters.branchId||financeResult.start!==filters.from||financeResult.end!==filters.to)
+       throw Error('dashboard_financial_scope');
+      operations.financialReport=financeResult;
+     }catch{
+      if(!isCurrent()||client.isScreenLocked?.())return;
+      operations.financialError='Não foi possível consultar os indicadores financeiros para este período e filial.';
+     }
+    }
+   }
   }catch(error){
    if(!isCurrent())return;
    const denied=['operations_access_denied','operations_branch_denied'].includes(error.detail)||
     error.message==='supabase_unauthorized';
    if(denied)operations.snapshot=null;
+   operations.financialReport=null;
+   operations.financialError=denied?'Não tem acesso aos indicadores seleccionados.':'Não foi possível actualizar os indicadores financeiros.';
    operations.error=error.detail==='operations_invalid_period'?
     'Escolha um período de até 31 dias, com datas até hoje.':
     denied?'Não tem acesso aos dados seleccionados.':'Não foi possível actualizar o painel.';
@@ -2055,7 +2078,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     }
     operations.filters={from,to,branchId:String(fields.get('branch_id')||'')||null,
      category:String(fields.get('category')||'all')};
-    operations.snapshot=null;operations.page=0;operations.cursors=[null];
+    operations.snapshot=null;operations.page=0;operations.cursors=[null];operations.financialReport=null;operations.financialError='';
     void loadOperations();return;
    }
    if(form.id==='shop-counter-summary-form'){

@@ -73,3 +73,18 @@ test('reports RPC is protected, bounded and read-only SQL',()=>{
  for(const re of [/security definer/,/pronto_private.member_role/,/reports_invalid_dates/,/p_end-p_start>366/,/cogs_missing_lines/,/by_seller/,/by_branch/,/received_cents/,/revoke all on function public.pronto_reports_snapshot/])assert.match(sql,re);
  assert.doesNotMatch(sql,/insert into public\.pronto_sales|delete from public\.pronto_sales/i);
 });
+
+import {renderExecutiveDashboard} from '../src/operations-dashboard.js';
+
+test('executive dashboard uses report values, escapes product names and does not invent missing profit',()=>{
+ const report=normalizeReports({...raw,totals:{...raw.totals,cogs_missing_lines:2,net_profit_estimated_cents:null},
+  by_product:[{product_id:U,name:'<Produto>',quantity:1,revenue_cents:50000}]});
+ const html=renderExecutiveDashboard({report,filters:{from:raw.start,to:raw.end}});
+ assert.match(html,/450,00 MT/);
+ assert.match(html,/Indisponível/);
+ assert.match(html,/&lt;Produto&gt;/);
+ assert.doesNotMatch(html,/<Produto>/);
+ assert.match(html,/conic-gradient/);
+ assert.doesNotMatch(renderExecutiveDashboard({report:{...report,methods:[{name:'cash',amount:-100}]} }),/conic-gradient/);
+ assert.doesNotMatch(renderExecutiveDashboard({financialError:'Sem acesso'}),/0,00 MT/);
+});
