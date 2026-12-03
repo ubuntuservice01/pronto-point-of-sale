@@ -1,3 +1,4 @@
+import {prontoCard} from './ui/pronto-components.js';
 import {catalogControls} from './ui/pronto-catalog-controls.js';
 // Supabase customer/credit screens. All user values escaped before interpolation.
 // Data is read only through the authorised RPC; mutations are submitted separately.
@@ -12,7 +13,7 @@ const date=s=>{if(!s)return '—';const d=new Date(s);return Number.isFinite(d.v
 const prettyPayment={cash:'Dinheiro',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência',bank:'Banco'};
 const money=c=>MONEY(Number(c)||0);
 const allIds=list=>list.map(item=>({id:item.id,name:item.name}));
-const panel=(title,body,description='')=>'<section class="shop-box credit-panel"><h3>'+esc(title)+'</h3>'+(description?'<p class="shop-help">'+esc(description)+'</p>':'')+body+'</section>';
+const panel=(title,body,description='')=>prontoCard({title,description,bodyHTML:body,className:'shop-box credit-panel'});
 export function normalizeCreditSnapshot(raw){
  if(!raw||!Array.isArray(raw.customers)||!Array.isArray(raw.debts)||!Array.isArray(raw.payments)||!Array.isArray(raw.customer_sales))throw Error('credit_snapshot_invalid');
  return {

@@ -1,3 +1,4 @@
+import {prontoCard,prontoTable,prontoKPIGroup} from './ui/pronto-components.js';
 // Financial management reports for authenticated Supabase users.
 // Reports are operational and provisional, NOT fiscal certificates or invoices.
 import {esc,MONEY} from './supabase-shop-core.js';
@@ -5,7 +6,7 @@ const amount=n=>MONEY(Number(n)||0);
 const n=x=>Number(x)||0;
 const safe=s=>String(s??'');
 const cell=s=>'<td>'+esc(s)+'</td>';
-const title=(text,body)=>'<section class="shop-box"><h3>'+esc(text)+'</h3>'+body+'</section>';
+const title=(text,body)=>prontoCard({title:text,bodyHTML:body,className:'shop-box'});
 const dateLabel=s=>safe(s).slice(0,10);
 export function normalizeReports(raw){
  if(!raw||!raw.totals||!['by_method','by_seller','by_product','by_branch','expenses_by_category'].every(k=>Array.isArray(raw[k])))
@@ -29,17 +30,13 @@ export function normalizeReports(raw){
  };
 }
 function rows(items,cols){
- return '<div class="credit-list"><table class="shop-table"><thead><tr>'+
-  cols.map(c=>'<th>'+esc(c.title)+'</th>').join('')+'</tr></thead><tbody>'+
-  items.map(x=>'<tr>'+cols.map(c=>cell(c.print(x))).join('')+'</tr>').join('')+
-  '</tbody></table></div>';
+ return prontoTable({columns:cols.map(c=>c.title),rows:items.map(x=>cols.map(c=>c.print(x))),className:'shop-table',wrapperClass:'credit-list',legacy:true});
 }
 // Shared presentation only: amounts are supplied by existing reports.
 export function financeSummary(title,items,note=''){
  return '<section class="finance-summary" aria-label="'+esc(title)+'"><h4>'+esc(title)+'</h4>'+
   (note?'<p class="shop-help">'+esc(note)+'</p>':'')+
-  '<dl class="finance-kpis">'+items.map(([label,value,tone='neutral'])=>
-   '<div class="finance-kpi" data-tone="'+esc(tone)+'"><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>';
+  prontoKPIGroup({items,className:'finance-kpis',itemClass:'finance-kpi'})+'</section>';
 }
 export function renderReportsView({report,from,to,scope='branch',allAllowed=false}={}){
  const top='<form id="shop-reports-form" class="shop-form">'+

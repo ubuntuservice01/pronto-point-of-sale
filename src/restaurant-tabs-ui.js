@@ -1,3 +1,4 @@
+import {prontoForm,prontoButton,prontoField} from './ui/pronto-components.js';
 import {saleReference} from './sale-reference.js';
 import {esc,MONEY,toQuantity} from './supabase-shop-core.js';
 
@@ -11,8 +12,7 @@ const label=t=>esc(t.label)+(t.customer_label&&t.customer_label!==t.label?' · '
 
 const counterLabels={pending:'Por entregar',delivered:'Entregue',cancel_review:'Cancelamento em revisão',cancelled:'Cancelado'};
 const reviewLabels={returned:'Devolvido em condições de venda',loss:'Baixa por perda aprovada',reject:'Cancelamento recusado'};
-const actionForm=(action,tab,body,item)=>'<form class="shop-form" data-shop-form="restaurant_'+action+'">'+
- hidden('tab_id',tab.id)+(item?hidden('item_id',item.id):'')+body+'</form>';
+const actionForm=(action,tab,body,item)=>prontoForm({className:'shop-form',attributes:{'data-shop-form':'restaurant_'+action},bodyHTML:hidden('tab_id',tab.id)+(item?hidden('item_id',item.id):'')+body});
 const cancelButton=(tab,item)=>'<details><summary>'+(item.counter_status==='pending'?'Cancelar pedido':'Pedir cancelamento')+'</summary>'+
  actionForm('counter_cancel',tab,'<label>Motivo<textarea name="reason" required minlength="3" maxlength="180"></textarea></label>'+
  '<button type="submit">Confirmar pedido de cancelamento</button>',item)+'</details>';
@@ -110,15 +110,13 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
  const tables='<section class="shop-box"><h3>Mesas deste balcão</h3>'+
   (snapshot.tables.map(t=>'<p><strong>'+esc(t.name)+'</strong> · '+(t.occupied?'Ocupada':'Livre')+'</p>').join('')||
     '<p class="shop-help">Ainda não há mesas configuradas.</p>')+
-  (['cashier','comanda'].includes(role)?'':'<form data-shop-form="restaurant_table_create" class="shop-form">'+
-   '<label>Nome da mesa<input name="name" maxlength="60" required placeholder="Mesa 1"></label>'+
-   '<button type="submit">Adicionar mesa</button></form>')+'</section>';
+  (['cashier','comanda'].includes(role)?'':prontoForm({className:'shop-form',attributes:{'data-shop-form':'restaurant_table_create'},bodyHTML:prontoField({name:'name',label:'Nome da mesa',required:true,attributes:{maxlength:60,placeholder:'Mesa 1'}})+prontoButton({label:'Adicionar mesa',type:'submit',variant:'primary'})}))+'</section>';
  const start='<section class="shop-box"><h3>Abrir mesa</h3>'+
   '<form data-shop-form="restaurant_tab_open" class="shop-form">'+
   '<label>Mesa<select name="table_id"><option value="">Sem mesa</option>'+
   snapshot.tables.filter(t=>!t.occupied).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+
   '</select></label><label>Cliente ou referência<input name="customer_label" maxlength="60" '+
-  'placeholder="Obrigatório quando não há mesa"></label><button type="submit">Abrir mesa</button></form></section>';
+  'placeholder="Obrigatório quando não há mesa"></label>'+prontoButton({label:'Abrir mesa',type:'submit',variant:'primary'})+'</form></section>';
  const selected=activeTabId===null?open:open.filter(t=>t.id===activeTabId);
  const picker=comanda&&open.length?'<label>Seleccionar atendimento<select id="comanda-tab">'+
   '<option value="">Seleccione</option>'+open.map(t=>'<option value="'+esc(t.id)+'"'+(activeTabId===t.id?' selected':'')+'>'+

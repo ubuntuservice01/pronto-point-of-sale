@@ -1,3 +1,4 @@
+import {prontoCard} from './ui/pronto-components.js';
 import {catalogControls} from './ui/pronto-catalog-controls.js';
 // Protected purchase and expenditure screens for the Supabase merchant pilot.
 // Financial operations always use authenticated RPCs and audit on server.
@@ -5,7 +6,7 @@ import {esc,MONEY} from './supabase-shop-core.js';
 import {financeSummary} from './supabase-reports-ui.js';
 const fmt=c=>MONEY(Number(c)||0);
 const f=(name,label,type='text',extra='',value='')=>'<label>'+esc(label)+'<input name="'+esc(name)+'" type="'+type+'" '+extra+' value="'+esc(value)+'" required></label>';
-const section=(title,desc,body)=>'<section class="shop-box"><h3>'+esc(title)+'</h3><p class="shop-help">'+esc(desc)+'</p>'+body+'</section>';
+const section=(title,desc,body)=>prontoCard({title,description:desc,bodyHTML:body,className:'shop-box',alwaysDescription:true});
 const options=(rows,prompt='Seleccione')=>'<option value="">'+esc(prompt)+'</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
 const mzDate=date=>{
  const parsed=new Date(date);

@@ -1,3 +1,4 @@
+import {prontoCard} from './ui/pronto-components.js';
 import {renderHeaderAnnouncements} from './header-announcements.js';
 import {profileAvatar,familyContactsComplete} from './personal-profile.js';
 import {shopClockMarkup} from './ui/pronto-screen-view.js';
@@ -48,7 +49,7 @@ const safeDate=value=>{
 };
 const options=items=>items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
 const field=(name,label,value='',extra='')=>'<label>'+esc(label)+'<input name="'+esc(name)+'" value="'+esc(value)+'" '+extra+'></label>';
-const section=(title,content,sub='')=>'<section class="shop-box"><h3>'+esc(title)+'</h3>'+(sub?'<p class="shop-help">'+esc(sub)+'</p>':'')+content+'</section>';
+const section=(title,content,sub='')=>prontoCard({title,description:sub,bodyHTML:content,className:'shop-box'});
 const cartRow=(item,products,valueModeProducts=[])=>{
  const p=products.find(x=>x.id===item.productId);
  if(!p)return '<p class="shop-error">Produto indisponível. Retire-o do carrinho.</p>';
