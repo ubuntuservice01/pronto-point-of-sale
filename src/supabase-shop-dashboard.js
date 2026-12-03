@@ -1,3 +1,4 @@
+import {openHumanResources} from './human-resources.js';
 import {renderHeaderAnnouncements} from './header-announcements.js';
 import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
 import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
@@ -66,6 +67,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  let announcements=[],announcementBusiness=null,announcementSequence=0;
  const operationsCharts=createOperationsCharts(root);
  signal.addEventListener('abort',operationsCharts.clear,{once:true});
+ let hrEnabled=false,hrBusinessId=null;
  let grant=account.grants[0],branches=[],branchId='',data=null,cart=[],
   view=defaultShopView(grant.role),
   method='cash',discount='0',query='',notice='',busy=false,pending=null,pendingCSV=null,
@@ -341,7 +343,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
-  root.innerHTML=renderShopScreen({announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
+  root.innerHTML=renderShopScreen({hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
@@ -388,9 +390,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const refresh=async(selectFirst=false)=>{
   if(selectFirst){announcementSequence++;announcements=[];announcementBusiness=null;}
   void refreshHeaderAnnouncements();
+  const hrScope=grant.id;
+  if(selectFirst){hrEnabled=false;hrBusinessId=null;}
   const preferences=Promise.all([loadShopPreference('businessModules'),loadShopPreference('shopNavigationPreferences'),
-   authorizedView('sell')?loadShopPreference('saleReceiptPreferences'):undefined]);
-  const applyPreferences=([modules,navigation,receipt])=>{
+   authorizedView('sell')?loadShopPreference('saleReceiptPreferences'):undefined,loadShopPreference('hrEnabled')]);
+  const applyPreferences=([modules,navigation,receipt,hr])=>{
+   if(grant.id===hrScope){hrEnabled=hr===true;hrBusinessId=hrScope;}
    if(modules!==undefined)enabledModules=modules;
    if(navigation!==undefined)navigationPreferences=navigation;
    if(receipt!==undefined)receiptPreferences=receipt;
@@ -1367,6 +1372,24 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     });
     root.append(dialog);dialog.showModal();
    }catch{showMessage('Não foi possível consultar o comunicado.',true);}finally{finishBusy();}
+   return;
+  }
+  if(el.hasAttribute('data-shop-hr')){
+   if(accessBlocked||client.isScreenLocked?.()||disconnected()||root.querySelector('[data-personal-profile-dialog]')||(!(hrBusinessId===grant.id&&hrEnabled)&&grant.role!=='owner'))return;
+   const businessId=grant.id,owner=grant.role==='owner',userId=account.userId;
+   const allowed=()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===businessId&&account.userId===userId&&(grant.role==='owner')===owner;
+   if(el.closest('details'))el.closest('details').open=false;
+   const dialog=openHumanResources(root,{owner,businessName:grant.name,today:maputoDate(),signal,allowed,onEnabled:enabled=>{if(allowed()){hrEnabled=enabled;hrBusinessId=businessId;}},api:{
+    snapshot:async({from,to})=>{
+     const [enabled,requests,staff]=await Promise.all([client.hrEnabled(businessId),client.hrRequests(businessId,from,to),owner?client.ownerStaffSnapshot(businessId):null]);
+     let salaryBalances=[],salaryUnavailable=false;
+     if(enabled&&allowed())try{salaryBalances=await client.hrSalaryBalances(businessId,from);}catch{salaryUnavailable=true;}
+     return {enabled,...requests,salaryBalances,salaryUnavailable,names:Object.fromEntries((staff?.staff||[]).map(p=>[p.user_id||p.id,p.name]))};
+    },
+    submit:value=>client.submitHrRequest(businessId,value),
+    decide:(requestId,value)=>client.decideHrRequest(businessId,requestId,value)
+   }});
+   dialog.addEventListener('close',()=>{if(allowed())render();},{once:true});
    return;
   }
   if(el.hasAttribute('data-shop-profile')){
