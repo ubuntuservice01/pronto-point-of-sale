@@ -1,5 +1,6 @@
 // Owner-only employee management; PINs/passwords are never shown or changed here.
 import {esc} from './supabase-shop-core.js';
+import {prontoKPIGroup} from './ui/pronto-components.js';
 const titles={manager:'Gerente',cashier:'Caixa / Vendedor',stock:'Stock',finance:'Financeiro',kitchen:'Cozinha',comanda:'Atendimento de mesas'};
 const dayNames=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const validTime=s=>typeof s==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(s);
@@ -36,15 +37,31 @@ export function readStaffBranchChoices(fields){
   throw Error('Seleccione pelo menos uma filial ou escolha «Todas as filiais».');
  return ids;
 }
+export function staffOverview(staff){
+ return {total:staff.length,active:staff.filter(p=>p.active).length,suspended:staff.filter(p=>!p.active).length,
+  allowed:staff.filter(p=>p.active&&p.allowedNow).length,blocked:staff.filter(p=>p.active&&!p.allowedNow).length};
+}
+function staffHeading(person,branches){
+ const tone=!person.active?'neutral':person.allowedNow?'success':'warning';
+ const state=!person.active?'Conta suspensa':person.allowedNow?'Acesso permitido':'Acesso bloqueado';
+ const branchIds=person.branchIds??null;
+ const branchLabel=branchIds===null?'Todas as filiais':branchIds.map(id=>branches.find(b=>b.id===id)?.name||'Filial indisponível').join(', ')||'Nenhuma filial';
+ return '<div class="pronto-staff-heading"><div><h4>'+esc(person.name||'Colaborador')+'</h4><p>'+esc(person.email)+'</p></div>'+
+  '<span class="pronto-staff-state" data-tone="'+tone+'">'+state+'</span></div>'+
+  '<dl class="pronto-staff-context"><div><dt>Função actual</dt><dd>'+esc(titles[person.role]||person.role)+'</dd></div>'+
+  '<div><dt>Filiais atribuídas</dt><dd>'+esc(branchLabel)+'</dd></div>'+
+  '<div><dt>Horário de acesso</dt><dd>'+esc(person.scheduleEnabled?person.startTime+' – '+person.endTime:'Sem horário configurado')+'</dd></div></dl>';
+}
 export function renderStaffManagement(snapshot,branches=[],allowKitchen=true){
  if(!snapshot)return '<p class="shop-help"></p>';
- const staff=snapshot.staff;
- return '<div class="shop-box"><h3>Colaboradores registados</h3>'+
+ const staff=snapshot.staff,summary=staffOverview(staff);
+ return '<div class="shop-box pronto-staff-workspace"><h3>Colaboradores registados</h3>'+
+  prontoKPIGroup({items:[['Colaboradores',summary.total],['Contas activas',summary.active,'success'],['Contas suspensas',summary.suspended],['Acesso permitido agora',summary.allowed,'success'],['Activos sem acesso agora',summary.blocked,'warning']]})+
+  '<p class="shop-help">Acesso permitido indica autorização no servidor, não presença física ou início de turno.</p>'+
   '<p class="shop-help">Só o proprietário define o acesso individual. Horários seguem a hora de Moçambique. O bloqueio é aplicado no servidor, inclusive a sessões abertas. A autorização manual mantém-se até escolher «Usar horário». Suspensão da conta tem sempre prioridade.</p>'+
-  (staff.length?staff.map(person=>
-   '<article class="credit-debt-item"><strong>'+esc(person.name||'Colaborador')+'</strong>'+
-   '<small> · '+esc(person.email)+'</small>'+
-   '<span class="credit-tag">'+(person.allowedNow?'Acesso permitido':'Acesso bloqueado')+'</span>'+(person.active?'<button type="button" class="secondary" data-staff-personal-profile="'+esc(person.id)+'">Consultar perfil e contactos familiares</button>':'')+
+  (staff.length?'<div class="pronto-staff-list">'+staff.map(person=>
+   '<article class="credit-debt-item pronto-staff-card">'+staffHeading(person,branches)+(person.active?'<button type="button" class="secondary" data-staff-personal-profile="'+esc(person.id)+'">Consultar perfil e contactos familiares</button>':'')+
+   '<details class="pronto-staff-section"><summary>Função e filiais</summary>'+
    '<form class="shop-form" data-shop-form="staff_role_change">'+
    '<input type="hidden" name="user_id" value="'+esc(person.id)+'">'+
    '<label>Função<select name="role" required>'+
@@ -54,12 +71,12 @@ export function renderStaffManagement(snapshot,branches=[],allowKitchen=true){
    '<form class="shop-form" data-shop-form="staff_branches_change">'+
    '<input type="hidden" name="user_id" value="'+esc(person.id)+'">'+
    renderStaffBranchChoices(branches,person.branchIds??null)+
-   '<button type="submit">Guardar filiais</button></form>'+
+   '<button type="submit">Guardar filiais</button></form></details>'+
    '<div class="credit-debt-actions">'+
    (person.active?'<button type="button" data-staff-suspend="'+esc(person.id)+'">Suspender conta</button>':
     '<button type="button" data-staff-reactivate="'+esc(person.id)+'">Reactivar conta</button>')+
    '</div>'+
-   '<h4>Controlo remoto do acesso</h4>'+
+   '<details class="pronto-staff-section"><summary>Controlo remoto do acesso e horário</summary>'+
    '<p class="shop-help">Modo: '+esc(person.manualMode==='block'?'Bloqueado manualmente':person.manualMode==='allow'?'Autorizado manualmente':'Horário automático')+'.</p>'+
    '<div class="credit-debt-actions">'+
    '<button type="button" data-staff-access-mode="block" data-staff-user="'+esc(person.id)+'">Bloquear agora</button>'+
@@ -76,7 +93,7 @@ export function renderStaffManagement(snapshot,branches=[],allowKitchen=true){
    '</div></div>'+
    '<button type="submit">Guardar horário</button>'+
    '<small>Turnos que passam da meia-noite também são permitidos. O horário só actua no modo automático.</small></form>'+
-   '</article>').join(''):
+   '</details></article>').join('')+'</div>':
    '<p class="shop-help">Ainda não existem colaboradores associados. Utilize o formulário de criação de acesso acima.</p>')+
   '</div>';
 }
