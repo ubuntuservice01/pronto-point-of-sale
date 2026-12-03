@@ -566,3 +566,5 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
  .shop-layout .executive-primary-charts .executive-chart-mount{height:260px}
  .shop-layout .executive-kpi .executive-chart-mount.executive-spark{height:36px}
 }
+
+@media screen{.shop-layout .executive-chart:has(.executive-chart-enhance[data-operations-chart="sales-trend"].is-chart-ready) .executive-series-legend{display:none}}

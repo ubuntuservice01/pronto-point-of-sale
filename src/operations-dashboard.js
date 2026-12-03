@@ -97,7 +97,7 @@ export function renderOperationsTrend(trend=[],trendError='',loading=false){
  }).join('');
  const labels=trend.map((r,i)=>'<text x="'+x(i)+'" y="'+(height-12)+'" text-anchor="middle">'+esc(shortDay(r.from))+'</text>').join('');
  return '<div class="executive-series-legend">'+series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.label)+'</span>').join('')+'</div>'+
-  chartPanel('sales-trend',{type:'line',labels:trend.map(rangeLabel),series:series.map(s=>({name:s.label,data:trend.map(r=>r[s.key])}))},'<div class="executive-trend-scroll"><svg class="executive-trend" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolução de vendas líquidas e despesas em meticais. Valores exactos na tabela abaixo.">'+grid+lines+labels+'</svg></div>')+
+  chartPanel('sales-trend',{type:'line',labels:trend.map(rangeLabel),series:series.map(s=>({name:s.label,color:s.color,data:trend.map(r=>r[s.key])}))},'<div class="executive-trend-scroll"><svg class="executive-trend" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolução de vendas líquidas e despesas em meticais. Valores exactos na tabela abaixo.">'+grid+lines+labels+'</svg></div>')+
   (trendError?'<p class="shop-help" role="status">'+esc(trendError)+'</p>':'')+
   '<details class="executive-chart-data"><summary>Ver valores por intervalo</summary><div class="executive-chart-table"><table class="shop-table"><thead><tr><th>Período</th><th>Vendas líquidas</th><th>Despesas</th></tr></thead><tbody>'+trend.map(r=>'<tr><td>'+esc(rangeLabel(r))+'</td><td>'+esc(money(r.net))+'</td><td>'+esc(money(r.expenses))+'</td></tr>').join('')+'</tbody></table></div></details>';
 }
@@ -139,7 +139,7 @@ export function renderExecutiveDashboard({report,financialError='',loading=false
   '<span>'+esc(methodName(p))+'</span><strong>'+esc(money(p.amount))+'</strong>'+
   (pieAllowed?'<small>'+numeric(Math.round(p.amount/total*1000)/10)+'%</small>':'')+'</li>').join('')+'</ul>':'<p class="shop-help">Sem recebimentos por meio neste período.</p>';
  const dateLabel=filters?esc(filters.from)+' a '+esc(filters.to):'';
- const spark=key=>trend.length>1&&trend.some(r=>validAmount(r[key]))?{type:'spark',labels:trend.map(rangeLabel),series:[{name:key,data:trend.map(r=>r[key])}]}:null;
+ const spark=key=>trend.length>1&&trend.some(r=>validAmount(r[key]))?{type:'spark',labels:trend.map(rangeLabel),series:[{name:key,color:key==='expenses'?'#c66b35':'#087f68',data:trend.map(r=>r[key])}]}:null;
  const bestProduct=products.find(p=>p.revenue>0);
  const bestBranch=(report.branches||[]).filter(p=>validAmount(p.amount)&&p.amount>0).sort((a,b)=>b.amount-a.amount)[0];
  const bestPayment=methods.filter(p=>p.amount>0).sort((a,b)=>b.amount-a.amount)[0];
@@ -150,7 +150,7 @@ export function renderExecutiveDashboard({report,financialError='',loading=false
  ].filter(Boolean);
  const insightPanel=insights.length?'<section class="executive-insights"><h3>Leitura do negócio</h3><div>'+insights.map(([label,value])=>'<article><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></article>').join('')+'</div></section>':'';
  const productVisual=products.length?chartPanel('products',{type:'bar',items:products.map(p=>({label:p.name,value:p.revenue}))},productChart,{details:true}):productChart;
- const paymentVisual=pieAllowed?chartPanel('payments',{type:'donut',items:methods.map(p=>({label:methodName(p),value:p.amount}))},donut):donut;
+ const paymentVisual=pieAllowed?chartPanel('payments',{type:'donut',items:methods.map((p,i)=>({label:methodName(p),value:p.amount,color:paymentColors[i]}))},donut):donut;
  return '<section class="executive-dashboard" aria-label="Visão executiva">'+heading+
   '<p class="executive-period">'+dateLabel+(report.generatedAt?' · Dados actualizados em '+esc(dateTime.format(new Date(report.generatedAt))):'')+'</p>'+
   (financialError?'<p class="shop-help" role="status">'+esc(financialError)+'</p>':'')+
