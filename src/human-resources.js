@@ -27,6 +27,11 @@ export function hrCalendar(month,rows){
   return {date,number:i+1,approved:matches.filter(r=>r.status==='approved').length,pending:matches.filter(r=>r.status==='pending').length};
  })];
 }
+export function renderAdminHrActivation(businesses,settings=null){
+ const states=new Map((settings||[]).map(s=>[s.business_id,s.enabled]));
+ return '<section class="pronto-admin-panel"><h3>Activação central de Recursos Humanos</h3><p>O Super Admin controla a disponibilidade do módulo. Desactivar não elimina os registos. A folha salarial não é alterada por esta operação.</p>'+
+ (settings===null?'<p role="status">Não foi possível consultar o estado do RH. Actualize os dados antes de alterar.</p>':'<form data-admin-hr-settings class="pronto-admin-form"><label>Empresa<select name="business_id" required><option value="">Seleccione uma empresa</option>'+businesses.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+' · '+(states.get(b.id)===true?'Activo':'Desactivado')+'</option>').join('')+'</select></label><label>Operação<select name="enabled" required><option value="">Seleccione</option><option value="true">Activar RH</option><option value="false">Desactivar RH</option></select></label><button type="submit">Confirmar alteração</button></form>')+'</section>';
+}
 export function hrOverview(rows){
  return {total:rows.length,pending:rows.filter(r=>r.status==='pending').length,approved:rows.filter(r=>r.status==='approved').length,rejected:rows.filter(r=>r.status==='rejected').length};
 }
