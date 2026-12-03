@@ -74,6 +74,10 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   busy=state;refreshButton.disabled=state;
   tabs.forEach(button=>button.disabled=state);
   content.querySelectorAll('button').forEach(button=>button.disabled=state);
+  if(!state&&tab==='compliance'&&compliance)content.querySelectorAll('[data-compliance-page]').forEach(button=>{
+   const page=Number(button.dataset.compliancePage);
+   button.disabled=!Number.isSafeInteger(page)||page===compliance.page||page<0||page*50>=compliance.totals.businesses;
+  });
  };
  const render=()=>{
   if(!data)return;
@@ -399,7 +403,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  content.addEventListener('click',event=>{
   const b=event.target.closest('[data-compliance-page]');
   if(!b||busy||tab!=='compliance'||b.disabled)return;
-  const next=Number(b.dataset.compliancePage);if(Number.isSafeInteger(next)&&next>=0){compliancePage=next;void load('compliance');}
+  const next=Number(b.dataset.compliancePage);if(Number.isSafeInteger(next)&&next>=0&&next!==compliance.page&&next*50<compliance.totals.businesses){compliancePage=next;void load('compliance');}
  });
  content.addEventListener('submit',async event=>{
   const form=event.target.closest('form[data-compliance-record]');if(!form)return;
