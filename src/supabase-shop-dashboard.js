@@ -724,7 +724,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!quiet){operations.error='Ligue-se à Internet para actualizar o painel.';operations.financialReport=null;operations.financialError='Ligue-se à Internet para consultar os indicadores.';updateOperationsResults();}
    return;
   }
-  if(quiet&&operations.loading)return;
+  if(quiet&&(operations.loading||busy||document.hidden))return;
   const request=++operationsSequence,business=grant.id,filters=operations.filters;
   const isCurrent=()=>!signal.aborted&&request===operationsSequence&&business===grant.id&&view==='operations';
   operations.loading=true;
@@ -740,23 +740,26 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(select){const options=operationsBranchOptions(snapshot.branches,select.value);if(select.innerHTML!==options)select.innerHTML=options;}
    // The activity RPC confirms permitted branches before financial data is requested.
    // Restricted managers must choose a single authorised branch, never the company aggregate.
-   if(page===0||!operations.financialReport){
+   const cached=operations.financialReport;
+   const sameScope=cached&&cached.branchId===filters.branchId&&cached.start===filters.from&&cached.end===filters.to;
+   const refreshFinance=!sameScope||(page===0&&(!quiet||Date.now()-(operations.financialFetchedAt||0)>=120000));
+   if(!filters.branchId&&grant.role!=='owner'&&data?.branchScopeLimited!==false){
+    operations.financialReport=null;
+    operations.financialError='Seleccione uma filial autorizada para consultar os indicadores financeiros.';
+   }else if(filters.branchId&&!snapshot.branches.some(b=>b.id===filters.branchId)){
+    operations.financialReport=null;
+    operations.financialError='Não tem acesso aos indicadores desta filial.';
+   }else if(refreshFinance){
     operations.financialReport=null;operations.financialError='';
-    if(!filters.branchId&&grant.role!=='owner'&&data?.branchScopeLimited!==false){
-     operations.financialError='Seleccione uma filial autorizada para consultar os indicadores financeiros.';
-    }else if(filters.branchId&&!snapshot.branches.some(b=>b.id===filters.branchId)){
-     operations.financialError='Não tem acesso aos indicadores desta filial.';
-    }else{
-     try{
-      const financeResult=await client.reportsSnapshot(business,filters.branchId,filters.from,filters.to);
-      if(!isCurrent()||client.isScreenLocked?.())return;
-      if(financeResult.branchId!==filters.branchId||financeResult.start!==filters.from||financeResult.end!==filters.to)
-       throw Error('dashboard_financial_scope');
-      operations.financialReport=financeResult;
-     }catch{
-      if(!isCurrent()||client.isScreenLocked?.())return;
-      operations.financialError='Não foi possível consultar os indicadores financeiros para este período e filial.';
-     }
+    try{
+     const financeResult=await client.reportsSnapshot(business,filters.branchId,filters.from,filters.to);
+     if(!isCurrent()||client.isScreenLocked?.())return;
+     if(financeResult.branchId!==filters.branchId||financeResult.start!==filters.from||financeResult.end!==filters.to)
+      throw Error('dashboard_financial_scope');
+     operations.financialReport=financeResult;operations.financialFetchedAt=Date.now();
+    }catch{
+     if(!isCurrent()||client.isScreenLocked?.())return;
+     operations.financialError='Não foi possível consultar os indicadores financeiros para este período e filial.';
     }
    }
   }catch(error){

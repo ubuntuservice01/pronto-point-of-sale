@@ -23,6 +23,8 @@ jobs:
         run: npm test
       - name: Build static preview
         run: npm run build
+      - name: Verify build integrity
+        run: npm run verify:build
       - name: Verify bundled source modules
         run: |
           test -f dist/src/quality.js
