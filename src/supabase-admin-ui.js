@@ -14,7 +14,7 @@ const empty=(title,help)=>'<div class="pronto-admin-empty"><strong>'+esc(title)+
 const sub='Registos, associações e licenças são protegidos por permissões e histórico de alterações.';
 const tabs=[
  ['overview','Visão geral','layout-dashboard'],['businesses','Comerciantes','store'],['members','Utilizadores','users'],
- ['licenses','Licenças','shield-check'],['plans','Planos','package'],['trials','Testes gratuitos','gift'],['finance','Financeiro','wallet'],['audit','Auditoria','clipboard-list'],['security','Segurança','lock-keyhole'],['compliance','Conformidade fiscal','shield-check'],['vat_catalog','IVA e regras fiscais','percent'],['documentation','Documentação','file-text']
+ ['licenses','Licenças','shield-check'],['plans','Planos','package'],['trials','Testes gratuitos','gift'],['finance','Financeiro','wallet'],['audit','Auditoria','clipboard-list'],['security','Segurança','lock-keyhole'],['compliance','Conformidade fiscal','shield-check'],['vat_catalog','IVA e regras fiscais','percent'],['pgc_catalog','Plano Geral de Contas','book-open'],['documentation','Documentação','file-text']
 ];
 
 export function renderUbuntuAdminShell(account){

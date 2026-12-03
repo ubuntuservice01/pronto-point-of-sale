@@ -1,0 +1,9 @@
+# 7.3 — Governação central do PGC
+
+Super Admin > Plano Geral de Contas: catálogo PGC-PE de referência MZ-PE-2009-base-v1, 437 linhas (433 oficiais, 4 técnicas, 329 movimentáveis), pesquisa por código/designação, filtros de classe/origem e movimentabilidade, contagens agregadas de planos e subcontas, SHA-256 da serialização JSONB e revisão administrativa com referência legal, versão, justificação, autor, data e histórico. O checksum não é assinatura ou certificação; depende da serialização do motor. A consulta não fornece lançamentos ou saldos das empresas.
+
+A versão existente é congelada por triggers contra INSERT/UPDATE/DELETE/TRUNCATE; os planos de empresa ficam imutáveis, e a criação de contas verifica o catálogo associado ao plano, nome, classificação, movimentabilidade e estado. Subcontas próprias .90001–.99999 permanecem disponíveis sob conta oficial admissível, com FK ao pai da empresa. O proprietário continua a inicializar o plano e criar subcontas pelas RPC existentes. O Super Admin não pode alterar contas ou lançamentos de um comerciante. O controlo de autorização fiscal permanece intacto.
+
+Registar revisão normativa não publica uma nova versão. A introdução de outro catálogo exige migração controlada que preserve versões anteriores, actualize a restrição de versões e inicialização do plano, reveja mapeamentos e relatórios, valide a fonte normativa e passe testes de migração, compatibilidade e homologação. Não implementar PGC-NIRF por simples troca de nome. A versão actual não é uma certificação independente da transcrição. A tabela de eventos é privada, RLS, sem acesso directo e imutável. Nenhum movimento ou revisão administrativa fictícia foi criado.
+
+Testes de interface, inicialização e subcontas com conta de QA autorizada, compilação completa e publicação Lovable pendentes. A preparação contabilística não equivale à aprovação da AT.
