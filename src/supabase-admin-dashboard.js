@@ -1,3 +1,4 @@
+import {renderCertification,normalizeCertification,certificationPayload} from './certification-control.js';
 import {renderAdminFiscalControl,fiscalControlInput} from './central-fiscal-control.js';
 import {renderAdminPGCCatalog,filterPGC,renderPGCRows,reviewPGCInput} from './central-pgc.js';
 import {renderAdminVATCatalog,scheduleVATInput} from './central-vat.js';
@@ -66,7 +67,7 @@ const errorMessages={
 export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  if(!account?.ubuntuAdmin)throw Error('admin_required');
  root.innerHTML=renderUbuntuAdminShell(account);
- let data=null,insights=null,trials=[],tab='overview',busy=false,businessFilter='all',memory=null,manual=[],manualKey='',documentationView='memory',compliance=null,compliancePage=0,vatCatalog=null,pgcCatalog=null,fiscalControl=null,fiscalControlPage=0,fiscalControlFilter={type:'',status:''};
+ let data=null,insights=null,trials=[],tab='overview',busy=false,businessFilter='all',memory=null,manual=[],manualKey='',documentationView='memory',compliance=null,compliancePage=0,vatCatalog=null,pgcCatalog=null,certification=null,certificationPage=0,fiscalControl=null,fiscalControlPage=0,fiscalControlFilter={type:'',status:''};
  const message=root.querySelector('#pronto-admin-message');
  const content=root.querySelector('#pronto-admin-content');
  const refreshButton=root.querySelector('#pronto-admin-refresh');
@@ -77,6 +78,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   busy=state;refreshButton.disabled=state;
   tabs.forEach(button=>button.disabled=state);
   content.querySelectorAll('button').forEach(button=>button.disabled=state);
+  if(!state&&tab==='certification'&&certification)content.querySelectorAll('[data-certification-page]').forEach(b=>{const p=Number(b.dataset.certificationPage);b.disabled=p<0||p===certification.page||p*30>=certification.total;});
   if(!state&&tab==='fiscal_control'&&fiscalControl)content.querySelectorAll('[data-fiscal-control-page]').forEach(button=>{const page=Number(button.dataset.fiscalControlPage);button.disabled=!Number.isSafeInteger(page)||page===fiscalControl.page||page<0||page*50>=fiscalControl.filtered;});
   if(!state&&tab==='compliance'&&compliance)content.querySelectorAll('[data-compliance-page]').forEach(button=>{
    const page=Number(button.dataset.compliancePage);
@@ -89,7 +91,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   search.placeholder=tab==='members'?'Pesquisar nome, email ou loja':'Pesquisar comerciante ou contacto';
   search.setAttribute('aria-label',tab==='members'?'Pesquisar utilizadores':'Pesquisar comerciantes');
   const query=tab==='businesses'||tab==='members'?search.value:'';
-  content.innerHTML=tab==='fiscal_control'?renderAdminFiscalControl(fiscalControl,fiscalControlFilter):tab==='pgc_catalog'?renderAdminPGCCatalog(pgcCatalog):tab==='vat_catalog'?renderAdminVATCatalog(vatCatalog):tab==='compliance'?renderFiscalCompliance(compliance):tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button> <button type="button" data-documentation-view="fiscal" aria-pressed="'+(documentationView==='fiscal')+'">Procedimentos fiscais e contabilísticos</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey,documentationView==='fiscal'?'fiscal':'general')):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
+  content.innerHTML=tab==='certification'?renderCertification(certification):tab==='fiscal_control'?renderAdminFiscalControl(fiscalControl,fiscalControlFilter):tab==='pgc_catalog'?renderAdminPGCCatalog(pgcCatalog):tab==='vat_catalog'?renderAdminVATCatalog(vatCatalog):tab==='compliance'?renderFiscalCompliance(compliance):tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button> <button type="button" data-documentation-view="fiscal" aria-pressed="'+(documentationView==='fiscal')+'">Procedimentos fiscais e contabilísticos</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey,documentationView==='fiscal'?'fiscal':'general')):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
   tabs.forEach(button=>{
    const selected=button.dataset.adminTab===tab;
    button.setAttribute('aria-current',selected?'page':'false');
@@ -116,7 +118,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   let succeeded=false;
   toggleBusy(true);message.textContent='';
   try{
-   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='compliance')compliance=await client.adminFiscalCompliance(compliancePage);if(nextTab==='vat_catalog')vatCatalog=await client.vatCatalog(true);if(nextTab==='pgc_catalog')pgcCatalog=await client.adminPGCCatalog();if(nextTab==='fiscal_control')fiscalControl=await client.adminFiscalControl(fiscalControlPage,fiscalControlFilter);if(nextTab==='documentation')[memory,manual]=await Promise.all([client.softwareMemory(true),client.softwareManual(true)]);tab=nextTab;
+   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='compliance')compliance=await client.adminFiscalCompliance(compliancePage);if(nextTab==='vat_catalog')vatCatalog=await client.vatCatalog(true);if(nextTab==='pgc_catalog')pgcCatalog=await client.adminPGCCatalog();if(nextTab==='certification')certification=normalizeCertification(await client.adminCertification(certificationPage));if(nextTab==='fiscal_control')fiscalControl=await client.adminFiscalControl(fiscalControlPage,fiscalControlFilter);if(nextTab==='documentation')[memory,manual]=await Promise.all([client.softwareMemory(true),client.softwareManual(true)]);tab=nextTab;
    message.textContent='';render();succeeded=true;
   }catch(error){
    if(await failure(error))return;
@@ -479,6 +481,23 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
    if(fiscalControlPage>0&&!fiscalControl.series.length){fiscalControlPage=0;fiscalControl=await client.adminFiscalControl(0,fiscalControlFilter);}
    render();message.textContent='Decisão registada. Nenhuma emissão fiscal autorizada por esta operação.';
   }catch(e){if(saved)message.textContent='Decisão registada. Actualize antes de repetir.';else if(['fiscal_control_series_conflict','fiscal_control_model_conflict'].includes(e.detail))message.textContent='Estado alterado noutra sessão. Actualize antes de repetir.';else await failure(e);}
+  finally{if(root.querySelector('#pronto-admin-refresh')===refreshButton)toggleBusy(false);}
+ });
+ content.addEventListener('click',event=>{
+  const b=event.target.closest('[data-certification-page]');if(!b||b.disabled||busy||tab!=='certification'||!certification)return;
+  const p=Number(b.dataset.certificationPage);if(Number.isSafeInteger(p)&&p>=0&&p!==certification.page&&p*30<certification.total){certificationPage=p;void load('certification');}
+ });
+ content.addEventListener('submit',async event=>{
+  const form=event.target.closest('form[data-certification-item]');if(!form)return;
+  event.preventDefault();if(busy||tab!=='certification'||!certification||client.isScreenLocked?.())return;
+  const key=form.dataset.certificationItem;
+  const row=key==='new'?null:certification.items.find(x=>x.key===key);if(key!=='new'&&!row)return;
+  let payload;try{payload=certificationPayload(new FormData(form),row);}catch{message.textContent='Confirme o prazo, referência, versão e evidência real.';return;}
+  if(!await showConfirmModal({title:'Registar evidência do dossier',message:'Este registo não confirma autenticidade, não submete à AT, não certifica nem autoriza emissão. Confirma?',confirmText:'Registar'}))return;
+  if(busy||client.isScreenLocked?.()||!root.contains(form))return;
+  toggleBusy(true);let saved=false;
+  try{await client.adminCertificationRecord(payload);saved=true;certification=normalizeCertification(await client.adminCertification(certificationPage));render();message.textContent='Evidência registada.';}
+  catch(e){if(saved)message.textContent='Evidência registada. Actualize antes de repetir.';else if(e.detail==='certification_conflict')message.textContent='Outra sessão alterou este item. Actualize antes de repetir.';else await failure(e);}
   finally{if(root.querySelector('#pronto-admin-refresh')===refreshButton)toggleBusy(false);}
  });
  content.addEventListener('submit',submit);

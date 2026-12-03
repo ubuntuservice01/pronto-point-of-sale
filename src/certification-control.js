@@ -1,0 +1,37 @@
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const stages={in_progress:'Em preparação',evidence_recorded:'Evidência registada',corrections_required:'Correcções necessárias',submitted_declared:'Submissão declarada',response_recorded:'Resposta registada — por validar'};
+const platformStages={preparation:'Em preparação',submitted:'Dossier submetido (declaração)',under_review:'Em avaliação (declaração)',response_received:'Resposta recebida — por validar',corrections_required:'Correcções necessárias'};
+const baseKeys=new Set(["memory","technical_manual","fiscal_manual","document_models","pgc","reports_vat","saft","qa","security","continuity","version","at_correspondence","at_decision"]);
+const customKey=k=>typeof k==='string'&&/^at-[a-z0-9][a-z0-9-]{2,75}$/.test(k);
+const keyValid=k=>baseKeys.has(k)||customKey(k);
+const uint=n=>Number.isSafeInteger(n)&&n>=0;
+const iso=s=>typeof s==='string'&&Number.isFinite(Date.parse(s));
+const date=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>='2000-01-01'&&s<='2100-12-31'&&iso(s)&&new Date(s).toISOString().slice(0,10)===s;
+const fields=x=>['source_reference','evidence_reference','version_reference','responsible_reference','reason'].every(k=>typeof x[k]==='string')&&(x.due_date===null||date(x.due_date))&&iso(x.recorded_at);
+const validItem=x=>x&&keyValid(x.key)&&typeof x.title==='string'&&typeof x.reference_hint==='string'&&uint(x.revision)&&typeof x.overdue==='boolean'&&(x.revision===0?(x.stage===null&&!x.overdue):Object.hasOwn(stages,x.stage)&&fields(x));
+const validHistory=x=>x&&keyValid(x.item_key)&&typeof x.title==='string'&&uint(x.revision)&&x.revision>0&&Object.hasOwn(stages,x.stage)&&fields(x)&&typeof x.actor_id==='string';
+export function normalizeCertification(r){
+ if(!r||r.certification_verified!==false||typeof r.preapproval_locked!=='boolean'||!uint(r.authorized_companies)||!uint(r.page)||!uint(r.total)||r.total<baseKeys.size||!uint(r.overdue)||!uint(r.evidence_items)||r.overdue+r.evidence_items>r.total||!iso(r.checked_at)||!Array.isArray(r.items)||r.items.length>30||r.items.length>r.total||!r.items.every(validItem)||new Set(r.items.map(x=>x.key)).size!==r.items.length||!Array.isArray(r.history)||r.history.length>100||!r.history.every(validHistory)||!(r.platform===null||(r.platform&&Object.hasOwn(platformStages,r.platform.stage)&&iso(r.platform.recorded_at))))throw Error('certification_response_invalid');
+ return r;
+}
+export function certificationPayload(fd,row){
+ const get=k=>String(fd.get(k)||'').trim(),key=row?row.key:'at-'+get('key'),stage=get('stage'),title=row?null:get('title'),source=get('source'),evidence=get('evidence'),version=get('version'),responsible=get('responsible'),due=get('due')||null,reason=get('reason');
+ if(!keyValid(key)||(!row&&!customKey(key))||(row&&!uint(row.revision))||(!row&&(title.length<5||title.length>200))||!Object.hasOwn(stages,stage)||source.length<5||source.length>500||evidence.length<5||evidence.length>500||version.length<3||version.length>150||responsible.length<3||responsible.length>150||(due!==null&&!date(due))||reason.length<10||reason.length>1000)throw Error('certification_invalid');
+ return {p_key:key,p_expected:row?.revision||0,p_title:title,p_stage:stage,p_source:source,p_evidence:evidence,p_version:version,p_responsible:responsible,p_due:due,p_reason:reason};
+}
+const fmt=s=>s?new Date(s).toLocaleString('pt-PT',{timeZone:'Africa/Maputo'}):'—';
+const input=(label,name,min,max,value='')=>'<label>'+label+'<input name="'+name+'" required minlength="'+min+'" maxlength="'+max+'" value="'+esc(value)+'"></label>';
+function form(x){
+ return '<form data-certification-item="'+esc(x?.key||'new')+'">'+(!x?input('Código da exigência (sem prefixo at-, letras minúsculas, números e hífen)','key',3,76)+input('Título da exigência','title',5,200):'')+
+ '<label>Estado<select name="stage">'+Object.entries(stages).map(([k,v])=>'<option value="'+k+'" '+(x?.stage===k?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'+
+ input('Referência da origem / ofício ou plano interno','source',5,500,x?.source_reference||'')+input('Referência de evidência ou comunicação real','evidence',5,500,x?.evidence_reference||'')+input('Versão do software / documento','version',3,150,x?.version_reference||'')+input('Responsável interno (referência funcional)','responsible',3,150,x?.responsible_reference||'')+
+ '<label>Prazo (se aplicável)<input type="date" name="due" min="2000-01-01" max="2100-12-31" value="'+esc(x?.due_date||'')+'"></label><label>Motivo, exigência e resultado da revisão<textarea name="reason" required minlength="10" maxlength="1000"></textarea></label><button type="submit">Registar decisão</button></form>';
+}
+export function renderCertification(r){
+ if(!r)return '<section class="pronto-admin-panel">Dossier indisponível. Actualize.</section>';
+ return '<section class="pronto-admin-panel"><h2>Certificação e dossier AT</h2><p><strong>Homologação não verificada. Nenhuma decisão deste módulo autoriza emissão.</strong></p><p>Processo fiscal (Conformidade fiscal): '+esc(r.platform?platformStages[r.platform.stage]:'Sem decisão registada')+'</p><p>'+esc(r.preapproval_locked?'Bloqueio pré-homologação activo':'ATENÇÃO: bloqueio pré-homologação não confirmado')+' · Autorizações técnicas activas: '+r.authorized_companies+'</p><p>'+r.total+' itens de preparação e exigências · '+r.evidence_items+' com evidência/submissão/resposta declarada · '+r.overdue+' prazos vencidos em preparação ou correcção. Contagens não indicam percentagem de certificação.</p><p>Guardar documentos originais em arquivo privado e introduzir referências, não segredos, credenciais ou dados de clientes. O catálogo inicial é um plano interno, não lista legal oficial.</p><p>Consulta: '+esc(fmt(r.checked_at))+'</p></section>'+
+ '<section class="pronto-admin-panel"><h3>Registar nova exigência da AT</h3><p>Introduza a origem real da exigência, o prazo e responsável. A referência não é validada independentemente.</p>'+form(null)+'</section>'+
+ '<section class="pronto-admin-panel"><h3>Índice do dossier</h3>'+r.items.map(x=>'<details><summary><strong>'+esc(x.title)+'</strong> · '+esc(stages[x.stage]||'Sem evidência registada')+(x.overdue?' · PRAZO VENCIDO':'')+'</summary><p>Localização indicativa: '+esc(x.reference_hint)+'</p><p>Prazo: '+esc(x.due_date||'Não definido')+' · Responsável: '+esc(x.responsible_reference||'—')+'</p><p>Origem: '+esc(x.source_reference||'—')+' · Evidência: '+esc(x.evidence_reference||'—')+' · Versão: '+esc(x.version_reference||'—')+'</p><p>'+esc(x.reason||'')+'</p>'+form(x)+'</details>').join('')+
+ '<button type="button" data-certification-page="'+Math.max(0,r.page-1)+'" '+(r.page===0?'disabled':'')+'>Anterior</button> Página '+(r.page+1)+' <button type="button" data-certification-page="'+(r.page+1)+'" '+((r.page+1)*30>=r.total?'disabled':'')+'>Seguinte</button></section>'+
+ '<section class="pronto-admin-panel"><h3>Últimas 100 decisões</h3>'+r.history.map(h=>'<article><strong>'+esc(h.title)+' · '+esc(stages[h.stage])+'</strong><p>#'+esc(h.revision)+' · '+esc(fmt(h.recorded_at))+' · Autor '+esc(h.actor_id)+'</p><p>'+esc(h.source_reference)+' · '+esc(h.evidence_reference)+' · '+esc(h.version_reference)+' · '+esc(h.responsible_reference)+' · Prazo '+esc(h.due_date||'—')+'</p><p>'+esc(h.reason)+'</p></article>').join('')+'</section>';
+}
