@@ -95,3 +95,30 @@ test('financial summaries group operational values and avoid duplicated IVA metr
  assert.match(html,/Indicadores de IVA/);
  assert.equal((html.match(/<dt>Vendas sem IVA<\/dt>/g)||[]).length,1);
 });
+
+import {operationsPeriod,operationsTrendRanges,renderOperationsTrend} from '../src/operations-dashboard.js';
+test('Operations periods use calendar days and bounded complete intervals',()=>{
+ assert.deepEqual(operationsPeriod('week','2026-12-03'),{from:'2026-11-30',to:'2026-12-03'});
+ assert.deepEqual(operationsPeriod('month','2026-12-03'),{from:'2026-12-01',to:'2026-12-03'});
+ assert.deepEqual(operationsPeriod('today','2026-12-03'),{from:'2026-12-03',to:'2026-12-03'});
+ const ranges=operationsTrendRanges('2026-10-01','2026-10-31');
+ assert.equal(ranges.length,7);
+ assert.equal(ranges[0].from,'2026-10-01');
+ assert.equal(ranges.at(-1).to,'2026-10-31');
+ for(let i=1;i<ranges.length;i++)assert.equal(Date.parse(ranges[i].from)-Date.parse(ranges[i-1].to),86400000);
+ assert.deepEqual(operationsTrendRanges('2026-02-30','2026-03-02'),[]);
+ assert.deepEqual(operationsTrendRanges('2026-01-01','2026-02-01'),[]);
+});
+test('Operations trend shows genuine values and gaps, not artificial zeros',()=>{
+ const rows=[{from:'2026-10-01',to:'2026-10-01',net:45000,expenses:3000},{from:'2026-10-02',to:'2026-10-02',net:null,expenses:null},{from:'2026-10-03',to:'2026-10-03',net:-1000,expenses:500}];
+ const html=renderOperationsTrend(rows,'Intervalo indisponível');
+ assert.match(html,/450,00 MT/);
+ assert.match(html,/Indisponível/);
+ assert.match(html,/Ver valores por intervalo/);
+ assert.match(html,/polyline/);
+ assert.doesNotMatch(html,/NaN|Infinity/);
+ const dashboard=renderExecutiveDashboard({report:normalizeReports(raw),trend:rows});
+ for(const title of ['Evolução das vendas','Comparação financeira','Desempenho por filial','Despesas por categoria'])assert.ok(dashboard.includes(title));
+ assert.match(dashboard,/Central/);
+ assert.match(dashboard,/Energia/);
+});
