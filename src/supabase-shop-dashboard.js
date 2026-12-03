@@ -1383,7 +1383,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     snapshot:async({from,to})=>{
      const [enabled,requests,staff]=await Promise.all([client.hrEnabled(businessId),client.hrRequests(businessId,from,to),owner?client.ownerStaffSnapshot(businessId):null]);
      let salaryBalances=[],salaryUnavailable=false;
-     if(enabled&&allowed())try{salaryBalances=await client.hrSalaryBalances(businessId,from);}catch{salaryUnavailable=true;}
+     if(enabled&&allowed())try{salaryBalances=await client.hrSalaryBalances(businessId,from,!owner);}catch{salaryUnavailable=true;}
      return {enabled,...requests,salaryBalances,salaryUnavailable,names:Object.fromEntries((staff?.staff||[]).map(p=>[p.user_id||p.id,p.name]))};
     },
     submit:value=>client.submitHrRequest(businessId,value),

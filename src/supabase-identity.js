@@ -200,10 +200,11 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   const rows=await call('/rest/v1/pronto_hr_requests?business_id=eq.'+encodeURIComponent(businessId)+'&id=eq.'+encodeURIComponent(requestId)+'&status=eq.pending',{method:'PATCH',prefer:'return=representation',payload:hrDecisionFields(value.status,value.decision_note)});
   if(!Array.isArray(rows)||rows.length!==1)throw Error('hr_scope');return rows[0];
  }
- async function hrSalaryBalances(businessId,month){
-  if(!uuid(businessId)||!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month))throw Error('hr_scope');
-  const rows=await call('/rest/v1/pronto_hr_salary_balances?select=id,business_id,user_id,month,net_cents,paid_cents,balance_cents,payment_status&business_id=eq.'+encodeURIComponent(businessId)+'&month=eq.'+month+'&limit=500');
-  if(!Array.isArray(rows)||rows.some(r=>r.business_id!==businessId||r.month!==month||!['net_cents','paid_cents','balance_cents'].every(k=>r[k]!==null&&r[k]!==undefined&&Number.isSafeInteger(Number(r[k])))))throw Error('hr_scope');
+ async function hrSalaryBalances(businessId,month,ownOnly=true){
+  if(!session||!uuid(businessId)||!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(month))throw Error('hr_scope');
+  const rows=await call('/rest/v1/pronto_hr_salary_balances?select=id,business_id,user_id,month,net_cents,paid_cents,balance_cents,payment_status&business_id=eq.'+encodeURIComponent(businessId)+'&month=eq.'+month+(ownOnly?'&user_id=eq.'+encodeURIComponent(session.user.id):'')+'&limit=501');
+  if(!Array.isArray(rows)||rows.some(r=>r.business_id!==businessId||r.month!==month||(ownOnly&&r.user_id!==session?.user.id)||!['net_cents','paid_cents','balance_cents'].every(k=>r[k]!==null&&r[k]!==undefined&&Number.isSafeInteger(Number(r[k])))))throw Error('hr_scope');
+  if(rows.length>500)throw Error('hr_salary_limit');
   return rows;
  }
  async function account() {
