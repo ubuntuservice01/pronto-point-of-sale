@@ -28,3 +28,11 @@ test('Neutral notifications and optional offline asset cache',()=>{
  const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
  assert.match(sw,/pronto_pos_offline\.gif/);assert.match(sw,/Optional artwork/);
 });
+
+test('Expanded offline notice is centered while minimized notice stays out of the way',()=>{
+ const css=readFileSync(new URL('../src/ui/pronto-feedback.css',import.meta.url),'utf8');
+ assert.match(css,/\.pronto-offline-notice\{[^}]*top:50%;left:50%;transform:translate\(-50%,-50%\)/);
+ assert.match(css,/\.pronto-offline-notice\[data-collapsed="true"\]\{[^}]*top:auto;left:auto;[^}]*transform:none/);
+ assert.match(css,/\.pronto-offline-art\{[^}]*object-fit:contain;object-position:center/);
+ assert.match(css,/max-height:calc\(100dvh - 32px\)/);
+});
