@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reportLabels,normalizeExportControl,renderExportControl,exportReviewPayload} from '../src/export-control.js';
+const row=kind=>({kind,revision:0,stage:null,exports:0,businesses:0,formats:{}});
+const snapshot={catalog:Object.keys(reportLabels).map(row),history:[],total:0,official_saft_enabled:false,submission_enabled:false,checked_at:'2026-12-03T00:00:00Z'};
+const fields=stage=>new Map(Object.entries({stage,version:'v0.13.0',evidence:'DOC-001',reason:'Revisão documental do padrão'}));
+test('official SAF-T and submission stay unavailable',()=>{assert.match(renderExportControl(normalizeExportControl(snapshot)),/SAF-T Moz oficial indisponível/);assert.throws(()=>normalizeExportControl({...snapshot,official_saft_enabled:true}));assert.throws(()=>normalizeExportControl({...snapshot,submission_enabled:true}));});
+test('review cannot activate or certify',()=>{assert.throws(()=>exportReviewPayload(fields('approve'),row('official_saft_moz')));assert.equal(exportReviewPayload(fields('review_recorded'),row('official_saft_moz')).p_expected,0);});
+test('counts cannot imply nonexistent official exports',()=>{const catalog=snapshot.catalog.map(x=>x.kind==='official_saft_moz'?{...x,exports:1,businesses:1,formats:{xml:1}}:x);assert.throws(()=>normalizeExportControl({...snapshot,catalog,total:1}));});
+test('inconsistent totals fail closed',()=>assert.throws(()=>normalizeExportControl({...snapshot,total:1})));
