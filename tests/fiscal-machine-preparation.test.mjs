@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createFiscalMachineSimulator,fiscalMachineReadiness} from '../server/fiscal-machine-preparation.mjs';
+const scope={businessId:'11111111-1111-4111-8111-111111111111',branchId:'22222222-2222-4222-8222-222222222222',deviceId:'QA-DEVICE-01'};
+const req={...scope,environment:'qa',operationId:'33333333-3333-4333-8333-333333333333',fixtureId:'QA-RECEIPT-01',action:'receipt'};
+const next={...req,operationId:'44444444-4444-4444-8444-444444444444'};
+test('idempotent simulated operation and immutable response',()=>{const d=createFiscalMachineSimulator(scope);const r=d.submit(req);assert.equal(r.state,'simulated_acknowledged');assert.equal(r.official_fiscal,false);assert.equal(d.submit(req),r);assert.equal(d.lookup(req.operationId),r);assert.throws(()=>d.submit({...req,action:'return'}),/conflict/);});
+test('loss of response blocks repeat and new operations',()=>{const d=createFiscalMachineSimulator(scope);const r=d.submit(req,{simulateLostResponse:true});assert.equal(r.state,'uncertain');assert.equal(d.submit(req),r);assert.equal(d.status().locked,true);assert.throws(()=>d.submit(next),/reconciliation_required/);});
+test('preflight failures do not create successful records',()=>{for(const [fault,error] of [['connected','disconnected'],['paper','paper_unavailable'],['capacity','journal_full'],['clock','clock_invalid']]){const d=createFiscalMachineSimulator(scope);d.setFaults({[fault]:false});assert.throws(()=>d.submit(req),new RegExp(error));assert.equal(d.lookup(req.operationId),null);}});
+test('no actual payload, production mode, foreign tenant or generic printer',()=>{const d=createFiscalMachineSimulator(scope);assert.throws(()=>d.submit({...req,environment:'production'}),/invalid/);assert.throws(()=>d.submit({...req,customer:'real'}),/invalid/);assert.throws(()=>d.submit({...req,businessId:scope.branchId}),/invalid/);assert.throws(()=>createFiscalMachineSimulator({...scope,deviceId:'USB-THERMAL'}),/scope/);assert.equal(fiscalMachineReadiness().production_ready,false);});
+test('journal capacity limit and replay of existing record',()=>{const d=createFiscalMachineSimulator({...scope,maxOperations:1});d.submit(req);assert.throws(()=>d.submit(next),/journal_full/);assert.equal(d.submit(req).state,'simulated_acknowledged');});
