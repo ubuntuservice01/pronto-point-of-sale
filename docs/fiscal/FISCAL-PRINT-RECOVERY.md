@@ -1,0 +1,13 @@
+# 8.10 — Falhas de impressão e recuperação fiscal (preparação)
+Depende do PR 96 (8.4), ainda em aberto; esta branch está empilhada sobre a branch de originais/cópias, não sobre main. Complementa o ledger privado de saída fiscal e não altera impressoras comuns nem os talões operacionais. PR 107 fornece simulador de transporte, não comunicação real. Não instalar até integrar e validar a dependência. 
+   
+## Política
+- Verificar papel, dispositivo e diário antes de reservar; depois de reserva qualquer interrupção sem prova conclusiva é estado incerto.
+- Uma reserva por original e uma por cópia. Nunca repetir automaticamente ou gerar nova numeração. Original confirmado antes da cópia.
+- Registar confirmação reconciliada apenas com prova autêntica do dispositivo de que o mesmo talão terminou. Resposta do driver/spooler, timeout ou clique humano não é prova. Se ausência de impressão ou parcial, conservar em recovery_hold; recuperação/resume específico do protocolo homologado ainda não implementado. Não há botão de desbloqueio manual. 
+- Escopo empresa/dispositivo/documento: bloqueio transaccional consultivo por dispositivo e row lock do documento; bloqueia novas reservas nesse dispositivo enquanto outro documento está pendente. Exige identidade do dispositivo estável e validada pelo adaptador futuro. Sem garantia de exclusividade entre dispositivos partilhados por empresas (não permitir partilha no registo autorizado). 
+- Suspensão fiscal impede novas reservas, mas permite registar resultados históricos de reservas anteriores. Não é autorização de reenvio. 
+- Eventos append-only, referências internas; novo trigger acrescenta evento à auditoria existente na mesma transacção, sem publicar referência de evidência. Identidade do actor e autenticidade da evidência devem ser garantidas pelo adaptador confiável futuro; não disponibilizar API de escrita aos clientes. Fila privada de pendências sem payload de evidência. 
+   
+## Validação e limitações
+Testes JS da política preparados (espelho, não prova da execução SQL). Necessários QA SQL com fixtures isoladas, permissões, concorrência multi-dispositivo, deadlocks, rollback, perda de energia, spooler, falta de papel, talão parcial, consulta do último talão e recuperação após reinício. Confirmar com AT mecanismo de continuação de impressão previsto no Diploma 24/2016 art. 11.º e protocolo autorizado. Implementar transporte autenticado, persistência da intenção antes de envio e integração atómica/idempotente com emissão, assinatura e journaling; não tratar hold como falha definitiva autorizando reemissão. Nenhum SQL instalado, nenhuma emissão ou impressão fiscal habilitada. Fila e política não representam recuperação física implementada nem homologação.
