@@ -1,4 +1,4 @@
-import {profileAvatar} from './personal-profile.js';
+import {profileAvatar,familyContactsComplete} from './personal-profile.js';
 import {shopClockMarkup} from './ui/pronto-screen-view.js';
 import {renderCustomerDisplaySettings} from './ui/pronto-customer-display.js';
 import {saleReference} from './sale-reference.js';
@@ -589,7 +589,7 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   trialStatus.expired?'O seu teste terminou. Escolha um plano para continuar.':
   'Faltam '+Math.max(0,Math.ceil((Date.parse(trialStatus.expires_at)-Date.now())/86400000))+' dia(s) para terminar os 10 dias gratuitos.'
  )+'</span><span class="pronto-trial-contact">Contacte a Ubuntu Service para activar a assinatura.</span></div>':'')+
- '<main class="shop-main'+(view==='sell'&&holdEnabled&&!cashierMode?' shop-main-hold-active':'')+'"><div id="shop-message" role="status" aria-live="polite">'+esc(feedback||'')+'</div>'+
+ '<main class="shop-main'+(view==='sell'&&holdEnabled&&!cashierMode?' shop-main-hold-active':'')+'"><div id="shop-message" role="status" aria-live="polite">'+esc(feedback||'')+'</div>'+(account.personalProfile&&!familyContactsComplete(account.personalProfile)?'<div class="personal-profile-incomplete"><span>Complete os dois contactos familiares obrigatórios no seu perfil.</span><button type="button" data-shop-profile>Completar perfil</button></div>':'')+
  (view==='sell'?'':'<h2>'+esc(branch?.name||'Loja')+'</h2>')+body+
  (view==='sell'||view==='held'?'<section class="shop-box shop-draft-section"><h3>Recuperação de carrinhos</h3><p class="shop-help">Pode guardar o carrinho encriptado neste dispositivo. Sem Internet, pode guardar o carrinho para recuperar mais tarde. A venda só é concluída com ligação. Os carrinhos guardados só podem ser finalizados com Internet.</p>'+
  (cart.length||pending?'<form data-shop-form="draft_save" class="shop-form"><label>Frase de recuperação (mínimo 12 caracteres)<input type="password" name="passphrase" minlength="12" maxlength="128" autocomplete="off" required></label><button class="shop-submit" type="submit">Guardar rascunho encriptado</button></form>':'')+

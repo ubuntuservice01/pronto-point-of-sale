@@ -1,4 +1,4 @@
-import {openPersonalProfile} from './personal-profile.js';
+import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
 import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
 import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
@@ -1314,10 +1314,23 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    el.setAttribute('aria-expanded',String(!sidebarCollapsed));el.setAttribute('aria-label',label);
    el.title=label;el.textContent=sidebarCollapsed?'→':'←';return;
   }
+  if(el.hasAttribute('data-staff-personal-profile')){
+   if(view!=='team'||grant.role!=='owner'||accessBlocked||client.isScreenLocked?.()||disconnected()||root.querySelector('[data-personal-profile-dialog]'))return;
+   const employee=staffManagement?.staff.find(p=>p.id===el.dataset.staffPersonalProfile&&p.active);
+   if(!employee)return;
+   const businessId=grant.id;busy=true;
+   try{
+    const profile=await client.staffPersonalProfile(businessId,employee.id);
+    if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==businessId||grant.role!=='owner'||view!=='team')return;
+    openStaffPersonalProfile(root,{employee,profile,signal});
+   }catch{showMessage('Não foi possível consultar o perfil do colaborador.',true);}
+   finally{finishBusy();}
+   return;
+  }
   if(el.hasAttribute('data-shop-profile')){
    if(accessBlocked||client.isScreenLocked?.()||root.querySelector('[data-personal-profile-dialog]'))return;
    if(disconnected())return showMessage('Ligue-se à Internet para consultar o seu perfil.',true);
-   el.closest('details').open=false;
+   if(el.closest('details'))el.closest('details').open=false;
    busy=true;
    try{
     const profile=await client.personalProfile();

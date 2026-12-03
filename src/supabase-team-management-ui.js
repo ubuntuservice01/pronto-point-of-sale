@@ -44,7 +44,7 @@ export function renderStaffManagement(snapshot,branches=[],allowKitchen=true){
   (staff.length?staff.map(person=>
    '<article class="credit-debt-item"><strong>'+esc(person.name||'Colaborador')+'</strong>'+
    '<small> · '+esc(person.email)+'</small>'+
-   '<span class="credit-tag">'+(person.allowedNow?'Acesso permitido':'Acesso bloqueado')+'</span>'+
+   '<span class="credit-tag">'+(person.allowedNow?'Acesso permitido':'Acesso bloqueado')+'</span>'+(person.active?'<button type="button" class="secondary" data-staff-personal-profile="'+esc(person.id)+'">Consultar perfil e contactos familiares</button>':'')+
    '<form class="shop-form" data-shop-form="staff_role_change">'+
    '<input type="hidden" name="user_id" value="'+esc(person.id)+'">'+
    '<label>Função<select name="role" required>'+
