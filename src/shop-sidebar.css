@@ -653,3 +653,44 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
  .shop-layout .shop-header-clock{display:none}
  .shop-layout .shop-brand-name{overflow:hidden}
 }
+
+/* Tabler-inspired vertical navigation: inset active pills, compact section labels,
+   consistent icon rail and independently scrollable navigation. Reference:
+   https://github.com/tabler/tabler (MIT). Uses Pronto's existing markup and roles. */
+@media screen {
+ .shop-layout{--shop-sidebar-width:248px}
+ .shop-layout.shop-menu-collapsed{--shop-sidebar-width:72px}
+ .shop-layout .shop-sidebar{background:#fff;border-right:1px solid #e6e8ec}
+ .shop-layout .shop-sidebar-top{min-height:58px;padding:8px 12px;border-bottom:1px solid #e6e8ec}
+ .shop-layout .shop-sidebar-top .shop-sidebar-title{font-size:11px;font-weight:650;letter-spacing:.045em;color:#667382}
+ .shop-layout .shop-sidebar-collapse{background:transparent;border:1px solid #e6e8ec;color:#526170;border-radius:6px}
+ .shop-layout .shop-nav{padding:12px 10px 20px;gap:17px;scrollbar-width:thin;scrollbar-color:#c9d1d9 transparent}
+ .shop-layout .shop-nav-group{gap:2px}
+ .shop-layout .shop-nav-group-title{padding:3px 10px 5px;font-size:10px;font-weight:650;letter-spacing:.045em;text-transform:uppercase;color:#667382}
+ .shop-layout .shop-nav-group button{min-height:42px;padding:8px 10px;gap:10px;border:1px solid transparent;border-radius:6px;background:transparent;color:#354454;font-size:13px;font-weight:500}
+ .shop-layout .shop-nav-group button .shop-nav-icon{width:24px;min-width:24px;height:24px;color:#657487}
+ .shop-layout .shop-nav-group button .shop-nav-icon svg{width:20px;height:20px;stroke-width:1.75}
+ .shop-layout .shop-nav-group .shop-nav-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+ .shop-layout .shop-nav-group button:hover{background:#f1f4f7}
+ .shop-layout .shop-nav-group button[aria-current=page]{background:#eaf5ef;color:#086451;font-weight:650;border-color:transparent}
+ .shop-layout .shop-nav-group button[aria-current=page]::before{content:none}
+ .shop-layout .shop-nav-group button[aria-current=page] .shop-nav-icon{color:inherit}
+ .shop-layout[data-shop-appearance] .shop-nav-group button[aria-current=page]{background:var(--shop-brand-secondary);color:var(--shop-brand-on-secondary)}
+ .shop-layout .shop-sidebar-footer{padding:13px 20px;border-top:1px solid #e6e8ec;font-size:11px;color:#667382}
+ .shop-layout .shop-nav-group button:focus-visible,.shop-layout .shop-sidebar-collapse:focus-visible{outline:2px solid #096b57;outline-offset:-2px}
+}
+@media screen and (min-width:831px){
+ .shop-layout .shop-sidebar{position:sticky;top:var(--shop-header-height,0px);height:calc(100dvh - var(--shop-header-height,0px))}
+ .shop-layout.shop-menu-collapsed .shop-nav{padding:12px 10px 20px;gap:12px}
+ .shop-layout.shop-menu-collapsed .shop-nav-group button{justify-content:flex-start;padding:8px 10px;gap:0}
+ .shop-layout.shop-menu-collapsed .shop-nav-group+.shop-nav-group{border-top:1px solid #e6e8ec;padding-top:9px}
+ .shop-layout.shop-menu-collapsed .shop-nav-group .shop-nav-label{display:none}
+}
+@media screen and (max-width:830px){
+ .shop-layout .shop-sidebar{width:min(288px,88vw)}
+ .shop-layout .shop-nav-group button,.shop-layout.shop-menu-collapsed .shop-nav-group button{min-height:48px;padding:9px 10px}
+ .shop-layout.shop-menu-collapsed .shop-nav-group .shop-nav-label{display:block}
+}
+@media screen and (pointer:coarse){
+ .shop-layout .shop-nav-group button{min-height:48px}
+}
