@@ -1,3 +1,4 @@
+import {renderAdminAnnouncementForm} from './header-announcements.js';
 import {renderAdminFiscalControl,fiscalControlInput} from './central-fiscal-control.js';
 import {renderAdminPGCCatalog,filterPGC,renderPGCRows,reviewPGCInput} from './central-pgc.js';
 import {renderAdminVATCatalog,scheduleVATInput} from './central-vat.js';
@@ -85,6 +86,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
    button.disabled=!Number.isSafeInteger(page)||page===compliance.page||page<0||page*50>=compliance.totals.businesses;
   });
  };
+ let globalAnnouncement=null;
  const render=()=>{
   if(!data)return;
   searchWrap.hidden=tab!=='businesses'&&tab!=='members';
@@ -92,6 +94,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   search.setAttribute('aria-label',tab==='members'?'Pesquisar utilizadores':'Pesquisar comerciantes');
   const query=tab==='businesses'||tab==='members'?search.value:'';
   content.innerHTML=tab==='fiscal_control'?renderAdminFiscalControl(fiscalControl,fiscalControlFilter):tab==='pgc_catalog'?renderAdminPGCCatalog(pgcCatalog):tab==='vat_catalog'?renderAdminVATCatalog(vatCatalog):tab==='compliance'?renderFiscalCompliance(compliance):tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button> <button type="button" data-documentation-view="fiscal" aria-pressed="'+(documentationView==='fiscal')+'">Procedimentos fiscais e contabilísticos</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey,documentationView==='fiscal'?'fiscal':'general')):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
+  if(tab==='businesses')content.insertAdjacentHTML('afterbegin',renderAdminAnnouncementForm(globalAnnouncement));
   tabs.forEach(button=>{
    const selected=button.dataset.adminTab===tab;
    button.setAttribute('aria-current',selected?'page':'false');
@@ -119,6 +122,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   toggleBusy(true);message.textContent='';setConnection('waiting','A consultar dados');
   try{
    [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='compliance')compliance=await client.adminFiscalCompliance(compliancePage);if(nextTab==='vat_catalog')vatCatalog=await client.vatCatalog(true);if(nextTab==='pgc_catalog')pgcCatalog=await client.adminPGCCatalog();if(nextTab==='fiscal_control')fiscalControl=await client.adminFiscalControl(fiscalControlPage,fiscalControlFilter);if(nextTab==='documentation')[memory,manual]=await Promise.all([client.softwareMemory(true),client.softwareManual(true)]);tab=nextTab;
+   if(tab==='businesses'){try{globalAnnouncement=(await client.headerAnnouncements()).find(r=>r.scope_key==='global')||null;}catch{globalAnnouncement=null;}}
    message.textContent='';render();succeeded=true;
    setConnection('ready','Consulta actualizada às '+new Date().toLocaleTimeString('pt-PT',{timeZone:'Africa/Maputo',hour:'2-digit',minute:'2-digit'}));
   }catch(error){
@@ -486,6 +490,13 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
    render();message.textContent='Decisão registada. Nenhuma emissão fiscal autorizada por esta operação.';
   }catch(e){if(saved)message.textContent='Decisão registada. Actualize antes de repetir.';else if(['fiscal_control_series_conflict','fiscal_control_model_conflict'].includes(e.detail))message.textContent='Estado alterado noutra sessão. Actualize antes de repetir.';else await failure(e);}
   finally{if(root.querySelector('#pronto-admin-refresh')===refreshButton)toggleBusy(false);}
+ });
+ content.addEventListener('submit',async event=>{
+  const form=event.target.closest('form[data-admin-header-announcement]');if(!form)return;
+  event.preventDefault();if(busy||tab!=='businesses'||client.isScreenLocked?.())return;
+  toggleBusy(true);
+  try{globalAnnouncement=(await client.saveHeaderAnnouncement(null,new FormData(form).get('message'))).find(r=>r.scope_key==='global')||null;render();message.textContent='Comunicado geral actualizado.';}
+  catch(e){await failure(e);}finally{toggleBusy(false);}
  });
  content.addEventListener('submit',submit);
  search.addEventListener('input',()=>{if((tab==='businesses'||tab==='members')&&data&&!busy)render();});

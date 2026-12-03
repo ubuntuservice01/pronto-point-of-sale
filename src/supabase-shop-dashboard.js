@@ -1,3 +1,4 @@
+import {renderHeaderAnnouncements} from './header-announcements.js';
 import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
 import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
 import {vatCatalogRate} from './central-vat.js';
@@ -62,6 +63,7 @@ const confirmShop=message=>{
 export async function mountSupabaseMerchantPilot({root,client,account,onLogout}){
  if(!account?.grants?.length||account.ubuntuAdmin)throw Error('shop_access_required');
  const aborter=new AbortController(),signal=aborter.signal;
+ let announcements=[],announcementBusiness=null,announcementSequence=0;
  const operationsCharts=createOperationsCharts(root);
  signal.addEventListener('abort',operationsCharts.clear,{once:true});
  let grant=account.grants[0],branches=[],branchId='',data=null,cart=[],
@@ -339,7 +341,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
-  root.innerHTML=renderShopScreen({trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
+  root.innerHTML=renderShopScreen({announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
@@ -370,7 +372,22 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   try{return await client[method]?.(grant.id);}
   catch{return undefined;}
  };
+ const refreshHeaderAnnouncements=async()=>{
+  if(signal.aborted||accessBlocked||client.isScreenLocked?.()||typeof client.headerAnnouncements!=='function')return;
+  const business=grant.id,seq=++announcementSequence;
+  try{
+   const rows=await client.headerAnnouncements(business);
+   if(signal.aborted||seq!==announcementSequence||grant.id!==business||accessBlocked||client.isScreenLocked?.())return;
+   announcements=rows;announcementBusiness=business;
+   const slot=root.querySelector('[data-shop-announcements]');
+   if(slot){const html=renderHeaderAnnouncements(rows);if(slot.innerHTML!==html)slot.innerHTML=html;}
+  }catch{if(seq===announcementSequence&&grant.id===business){announcements=[];announcementBusiness=null;root.querySelector('[data-shop-announcements]')?.replaceChildren();}}
+ };
+ const announcementTimer=setInterval(()=>void refreshHeaderAnnouncements(),60000);
+ signal.addEventListener('abort',()=>clearInterval(announcementTimer),{once:true});
  const refresh=async(selectFirst=false)=>{
+  if(selectFirst){announcementSequence++;announcements=[];announcementBusiness=null;}
+  void refreshHeaderAnnouncements();
   const preferences=Promise.all([loadShopPreference('businessModules'),loadShopPreference('shopNavigationPreferences'),
    authorizedView('sell')?loadShopPreference('saleReceiptPreferences'):undefined]);
   const applyPreferences=([modules,navigation,receipt])=>{
@@ -478,6 +495,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
  };
  const lockedScreen=(reason)=>{
+  announcementSequence++;announcements=[];announcementBusiness=null;
   root.querySelector('[data-personal-profile-dialog]')?.close();
   closeScanner?.();
   const message={
@@ -1325,6 +1343,30 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     openStaffPersonalProfile(root,{employee,profile,signal});
    }catch{showMessage('Não foi possível consultar o perfil do colaborador.',true);}
    finally{finishBusy();}
+   return;
+  }
+  if(el.hasAttribute('data-shop-announcement')){
+   if(grant.role!=='owner'||accessBlocked||client.isScreenLocked?.()||disconnected()||root.querySelector('[data-personal-profile-dialog]'))return;
+   const business=grant.id;busy=true;
+   if(el.closest('details'))el.closest('details').open=false;
+   try{
+    const rows=await client.headerAnnouncements(business);
+    if(signal.aborted||grant.id!==business||accessBlocked||client.isScreenLocked?.())return;
+    const dialog=document.createElement('dialog');dialog.className='personal-profile-dialog';dialog.dataset.personalProfileDialog='';dialog.setAttribute('aria-label','Comunicado da empresa');
+    dialog.innerHTML='<form class="personal-profile-form"><header><h2>Comunicado da empresa</h2><button type="button" data-close aria-label="Fechar">×</button></header><div class="personal-profile-body"><p>Visível apenas aos colaboradores desta empresa. Deixe vazio para retirar o comunicado.</p><label>Mensagem (até 240 caracteres)<textarea name="message" rows="4" maxlength="240"></textarea></label><p role="status"></p></div><footer><button type="button" data-close>Cancelar</button><button type="submit">Guardar</button></footer></form>';
+    const form=dialog.querySelector('form'),button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
+    form.elements.message.value=rows.find(r=>r.scope_key===business)?.message||'';
+    const close=()=>{if(dialog.open)dialog.close();dialog.remove();signal.removeEventListener('abort',close);};
+    dialog.addEventListener('close',close,{once:true});signal.addEventListener('abort',close,{once:true});dialog.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+    form.addEventListener('submit',async event=>{
+     event.preventDefault();event.stopPropagation();
+     if(button.disabled||signal.aborted||grant.id!==business||accessBlocked||client.isScreenLocked?.())return;
+     button.disabled=true;status.textContent='A guardar…';
+     try{await client.saveHeaderAnnouncement(business,form.elements.message.value);if(dialog.isConnected){close();void refreshHeaderAnnouncements();showMessage('Comunicado actualizado.');}}
+     catch{status.textContent='Não foi possível guardar o comunicado.';}finally{button.disabled=false;}
+    });
+    root.append(dialog);dialog.showModal();
+   }catch{showMessage('Não foi possível consultar o comunicado.',true);}finally{finishBusy();}
    return;
   }
   if(el.hasAttribute('data-shop-profile')){
