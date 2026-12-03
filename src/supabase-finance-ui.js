@@ -40,11 +40,25 @@ function scheduleCard(x,today){
  ' · A cada '+esc(x.repeatMonths||'—')+' mês(es) · '+esc(x.category||'Sem categoria')+'</p></article>';
 }
 export const FINANCE_TABS=['suppliers','purchases','expenses'];
+const exactNonnegative=v=>{if(v===null||v===undefined||v===''||typeof v==='boolean')return null;const n=Number(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
+export function supplierFinancialSummary(s){
+ const fields=['purchaseCount','purchaseTotal','payableBalance','openPurchaseCount'];
+ return fields.every(k=>exactNonnegative(s[k])!==null)?Object.fromEntries(fields.map(k=>[k,Number(s[k])])):null;
+}
+function supplierFinancialProfile(chosen,finance){
+ const summary=supplierFinancialSummary(chosen);
+ const history=finance.purchases.filter(p=>p.supplierId===chosen.id);
+ return '<section class="pronto-commercial-card"><h4>Compras e saldo do fornecedor</h4>'+
+ (summary?prontoKPIGroup({items:[['Compras na filial',summary.purchaseCount],['Total de compras',fmt(summary.purchaseTotal)],['Saldo por pagar',fmt(summary.payableBalance),summary.payableBalance>0?'warning':'neutral'],['Compras por liquidar',summary.openPurchaseCount]]})+
+ '<p class="shop-help">Totais calculados no servidor sobre todas as compras associadas ao identificador deste fornecedor na filial actual.</p>':'<p role="status">Totais indisponíveis. Actualize os dados ou confirme a versão do servidor.</p>')+
+ '<h4>Histórico disponível na consulta</h4>'+prontoTable({columns:['Data','Documento','Total','Por pagar'],rows:history.map(p=>[mzDate(p.date)||'—',p.documentNumber||'—',fmt(p.total),fmt(p.balance)]),label:'Compras deste fornecedor',emptyText:'Sem compras associadas na lista carregada.'})+
+ '<p class="shop-help">O histórico mostra apenas as compras carregadas; os indicadores do servidor não têm esse limite. Compras sem identificador não são atribuídas pelo nome.</p></section>';
+}
 export function normalizeFinanceSnapshot(raw){
  if(!raw||!['suppliers','purchases','expenses','schedules'].every(key=>Array.isArray(raw[key])))throw Error('finance_snapshot_invalid');
  return {
-  suppliers:raw.suppliers.map(s=>({id:s.id,name:String(s.name||''),phone:String(s.phone||''),address:String(s.address||''),active:s.active===true})),
-  purchases:raw.purchases.map(p=>({id:p.id,supplier:String(p.supplier||''),total:Number(p.total_cents)||0,balance:Number(p.balance_cents)||0,net:Number(p.net_amount_cents)||0,vat:Number(p.vat_amount_cents)||0,deductibleVat:Number(p.deductible_vat_cents)||0,supplierNuit:p.supplier_nuit||'',documentNumber:p.document_number||'',items:Array.isArray(p.items)?p.items:[],date:p.created_at})),
+  suppliers:raw.suppliers.map(s=>({id:s.id,name:String(s.name||''),phone:String(s.phone||''),address:String(s.address||''),active:s.active===true,purchaseCount:exactNonnegative(s.purchase_count),purchaseTotal:exactNonnegative(s.purchase_total_cents),payableBalance:exactNonnegative(s.payable_balance_cents),openPurchaseCount:exactNonnegative(s.open_purchase_count)})),
+  purchases:raw.purchases.map(p=>({id:p.id,supplierId:typeof p.supplier_id==='string'?p.supplier_id:null,supplier:String(p.supplier||''),total:Number(p.total_cents)||0,balance:Number(p.balance_cents)||0,net:Number(p.net_amount_cents)||0,vat:Number(p.vat_amount_cents)||0,deductibleVat:Number(p.deductible_vat_cents)||0,supplierNuit:p.supplier_nuit||'',documentNumber:p.document_number||'',items:Array.isArray(p.items)?p.items:[],date:p.created_at})),
   expenses:raw.expenses.map(e=>({id:e.id,label:String(e.label||''),category:String(e.category||''),amount:Number(e.amount_cents)||0,net:Number(e.net_amount_cents)||0,vat:Number(e.vat_amount_cents)||0,deductibleVat:Number(e.deductible_vat_cents)||0,supplierNuit:e.supplier_nuit||'',documentNumber:e.document_number||'',method:e.method,date:e.created_at})),
   schedules:raw.schedules.map(s=>({id:s.id,label:String(s.label||''),amount:Number(s.amount_cents)||0,nextDue:s.next_due_on,category:s.category,repeatMonths:s.repeat_months,active:s.active===true})),
   generatedAt:raw.generated_at
@@ -67,7 +81,7 @@ export function renderFinanceView({view,finance,products=[],supplierId='',lines=
     'Dados acessíveis apenas aos membros autorizados da empresa.',
     (chosen?'<div class="pronto-commercial-card"><div class="pronto-commercial-heading"><h4>'+esc(chosen.name)+'</h4>'+
     '<span class="finance-state" data-tone="'+(chosen.active?'success':'neutral')+'">'+(chosen.active?'Activo':'Inactivo')+'</span></div>'+
-    '<p>Contacto: '+esc(chosen.phone||'Não indicado')+'</p><p>Localização: '+esc(chosen.address||'Não indicada')+'</p></div>':'')+
+    '<p>Contacto: '+esc(chosen.phone||'Não indicado')+'</p><p>Localização: '+esc(chosen.address||'Não indicada')+'</p></div>'+supplierFinancialProfile(chosen,finance):'')+
     '<form data-shop-form="supplier_save" class="shop-form">'+
     (chosen?'<input type="hidden" name="supplier_id" value="'+esc(chosen.id)+'">':'')+
     f('name','Nome','text','maxlength="160"',chosen?.name||'')+
