@@ -33,7 +33,7 @@ export function fiscalDocumentBody(d){
  const preview=d.preview===true||!d.document_number,receipt=d.document_type==='RC',note=['NC','ND'].includes(d.document_type);
  return '<article class="fiscal-document">'+
  '<h2>'+esc(fiscalLabel(d.document_type))+'</h2>'+
- '<p><strong>'+esc(preview?'PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL':d.document_number)+'</strong></p>'+
+ '<p><strong>'+esc(preview?'PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL':'CONSULTA DO REGISTO — NÃO É ORIGINAL NEM CÓPIA FISCAL')+'</strong></p>'+(!preview?'<p>Documento registado: '+esc(d.document_number)+'</p>':'')+''+
  '<p>Data de emissão: '+esc(d.document_date||'')+' · Moeda: '+esc(d.currency||'MZN')+'</p>'+
  (!preview?'<p>Série: '+esc(d.series_code||'—')+' · Número: '+esc(d.sequence_number||'—')+'</p>':'')+
  (pay.sale_date?'<p>Data da operação: '+esc(String(pay.sale_date).slice(0,10))+'</p>':'')+
@@ -49,6 +49,7 @@ export function fiscalDocumentBody(d){
  (preview?'<p>Documento de preparação. Não constitui factura ou recibo emitido.</p>':'')+'</article>';
 }
 export function fiscalDocumentPrintHTML(d){
+ if(d?.preview!==true&&d?.document_number)throw Error('fiscal_official_print_requires_approved_device');
  return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(fiscalLabel(d.document_type))+'</title><style>@page{size:A4;margin:16mm}body{font:12px Arial,sans-serif;color:#18232d;margin:24px}h2,h3{margin:16px 0 8px}p{line-height:1.5}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:5px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Imprimir / Guardar PDF</button>'+fiscalDocumentBody(d)+'</body></html>';
 }
 
@@ -139,7 +140,7 @@ export function renderFiscalWorkbench(fiscal,role='owner'){
  html+='<h4>Pagamentos por emitir recibo (até 100 recentes)</h4>'+sources(Array.isArray(w.payments)?w.payments:[]);
  html+='<h4>Histórico fiscal (até 100 recentes)</h4>'+((w.documents||[]).length?w.documents.map(d=>'<div class="shop-box"><strong>'+esc(d.document_number)+'</strong><p>'+esc(d.customer||'')+' | '+esc(fiscalMoney(d.total_cents))+'</p><form class="shop-fiscal-history">'+hidden('document_id',d.id)+'<button type="submit">'+(['FT','FR'].includes(d.document_type)?'Consultar / rectificar':'Consultar / imprimir')+'</button></form></div>').join(''):'<p>Nenhum documento emitido.</p>');
  html+=renderFiscalIdentityForm(fiscal);
- if(fiscal.preview)html+='<section class="shop-box">'+fiscalDocumentBody(fiscal.preview)+'<form id="shop-fiscal-print"><button class="shop-submit" type="submit">Imprimir / Guardar PDF</button></form>'+renderFiscalNoteForm(fiscal)+renderFiscalInvoiceConfirmation(fiscal)+'</section>';
+ if(fiscal.preview)html+='<section class="shop-box">'+fiscalDocumentBody(fiscal.preview)+(fiscal.preview.preview===true||!fiscal.preview.document_number?'<form id="shop-fiscal-print"><button class="shop-submit" type="submit">Imprimir pré-visualização sem valor fiscal</button></form>':'<p class="shop-help">Original e cópia fiscal: impressão bloqueada até integração com mecanismo autorizado. A consulta não constitui uma cópia fiscal.</p>')+renderFiscalNoteForm(fiscal)+renderFiscalInvoiceConfirmation(fiscal)+'</section>';
  return html+'</section>';
 }
 

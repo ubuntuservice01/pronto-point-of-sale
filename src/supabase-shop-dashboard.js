@@ -1,3 +1,4 @@
+import {prepareProforma,proformaHTML} from './proforma-preparation.js';
 import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
 import {customerBasket,customerDisplay,clearCustomerDisplay,mountCustomerDisplaySettings} from './ui/pronto-customer-display.js';
@@ -1129,6 +1130,17 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  root.addEventListener('click',async event=>{
   const el=event.target.closest('button');
   if(!el||busy||signal.aborted)return;
+  if(el.hasAttribute('data-shop-proforma')){
+   if(view!=='sell'||!authorizedView('sell')||accessBlocked||client.isScreenLocked?.()||pending||!cart.length||!data)return;
+   try{
+    const draft=prepareProforma({cart,products:data.products,discount,business:grant.name,branch:branches.find(x=>x.id===branchId)?.name||'',date:new Date()});
+    const win=window.open('','_blank');if(!win)return showMessage('Autorize a janela da pró-forma.',true);
+    try{win.opener=null;win.document.write(proformaHTML(draft));win.document.close();}
+    catch(e){win.close();throw e;}
+    showMessage('Pró-forma de preparação aberta. Nenhuma venda ou pagamento foi registado.');
+   }catch(e){showMessage('Não foi possível preparar a pró-forma. Confira o carrinho.',true);}
+   return;
+  }
   if(el.hasAttribute('data-shop-reprint-sale')){
    const saleId=el.dataset.shopReprintSale;
    if(view!=='history'||!authorizedView('history')||!authorizedView('sell')||!data?.sales.some(sale=>sale.id===saleId))return;
@@ -2358,7 +2370,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(form.id==='shop-fiscal-refresh'||form.id==='shop-fiscal-print'||['shop-fiscal-preview','shop-fiscal-issue','shop-fiscal-history'].some(c=>form.classList.contains(c))){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(form.id==='shop-fiscal-print'){
-     if(!fiscal?.preview||fiscal.preview.business_id!==grant.id)return;
+     if(!fiscal?.preview||fiscal.preview.business_id!==grant.id||accessBlocked||client.isScreenLocked?.())return;
+     if(fiscal.preview.preview!==true&&fiscal.preview.document_number)return showMessage('Impressão fiscal bloqueada até integração com o dispositivo autorizado.',true);
      const win=window.open('','_blank');
      if(!win)return showMessage('Autorize a janela de impressão.',true);
      try{win.opener=null;win.document.write(fiscalDocumentPrintHTML(fiscal.preview));win.document.close();}
