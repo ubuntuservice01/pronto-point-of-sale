@@ -185,3 +185,26 @@
  .pronto-dialog-input{border-radius:var(--pronto-control-radius);border-color:var(--pronto-input-border)}
 }
 @media screen and (max-width:680px){.pronto-field input,.pronto-form :is(select,textarea){font-size:16px}.pronto-form-actions>.pronto-button{flex:1 1 100%}}
+
+/* Fase 8 — compras, fornecedores e despesas. Escopo apenas visual. */
+@media screen {
+ .pronto-commercial-workspace>.shop-box{min-width:0}
+ .pronto-commercial-workspace .pronto-supplier-list{margin-top:var(--pronto-space-3)}
+ .pronto-supplier-list .credit-list-item{display:grid;gap:4px;text-align:left;border:1px solid var(--pronto-border);border-radius:var(--pronto-control-radius);padding:var(--pronto-space-3);background:var(--pronto-surface);color:var(--pronto-text);overflow-wrap:anywhere}
+ .pronto-supplier-list .credit-list-item[aria-pressed="true"]{border-color:var(--pronto-focus);box-shadow:inset 3px 0 var(--pronto-focus)}
+ .pronto-commercial-list{display:grid;gap:var(--pronto-space-3);min-width:0}
+ .pronto-commercial-card,.pronto-commercial-workspace .finance-purchase-line{display:grid;gap:var(--pronto-space-2);min-width:0;padding:var(--pronto-space-3);border:1px solid var(--pronto-border);border-radius:var(--pronto-card-radius);background:var(--pronto-surface);overflow-wrap:anywhere}
+ .pronto-commercial-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+ .pronto-commercial-card :is(p,h4){margin:0}
+ .pronto-commercial-card .pronto-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pronto-commercial-card .pronto-kpi{padding:var(--pronto-space-3);box-shadow:none}
+ .pronto-commercial-card .pronto-kpi dd{font-size:clamp(16px,2vw,21px)}
+ .pronto-commercial-amount{font-size:20px;font-variant-numeric:tabular-nums}
+ .pronto-commercial-workspace .pronto-expense-card{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;padding:12px 0;border-bottom:1px solid var(--pronto-border);min-width:0}
+ .pronto-expense-card>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+ .pronto-expense-card small{color:var(--pronto-text-muted)}
+ .pronto-expense-card>strong{font-variant-numeric:tabular-nums}
+ .pronto-commercial-workspace :is(button,input:not([type=checkbox]),select){min-height:var(--pronto-touch-height)}
+ .pronto-commercial-workspace :is(button,input,select,textarea):focus-visible{outline:2px solid var(--pronto-focus);outline-offset:2px}
+}
+@media screen and (max-width:360px){.pronto-commercial-card .pronto-kpis{grid-template-columns:minmax(0,1fr)}}
