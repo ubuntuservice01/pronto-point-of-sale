@@ -1,3 +1,4 @@
+import {openHumanResources} from './human-resources.js';
 import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
 import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
 import {vatCatalogRate} from './central-vat.js';
@@ -62,6 +63,7 @@ const confirmShop=message=>{
 export async function mountSupabaseMerchantPilot({root,client,account,onLogout}){
  if(!account?.grants?.length||account.ubuntuAdmin)throw Error('shop_access_required');
  const aborter=new AbortController(),signal=aborter.signal;
+ let hrEnabled=false;
  const operationsCharts=createOperationsCharts(root);
  signal.addEventListener('abort',operationsCharts.clear,{once:true});
  let grant=account.grants[0],branches=[],branchId='',data=null,cart=[],
@@ -339,7 +341,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
-  root.innerHTML=renderShopScreen({trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
+  root.innerHTML=renderShopScreen({hrEnabled,trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
@@ -372,8 +374,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const refresh=async(selectFirst=false)=>{
   const preferences=Promise.all([loadShopPreference('businessModules'),loadShopPreference('shopNavigationPreferences'),
-   authorizedView('sell')?loadShopPreference('saleReceiptPreferences'):undefined]);
-  const applyPreferences=([modules,navigation,receipt])=>{
+   authorizedView('sell')?loadShopPreference('saleReceiptPreferences'):undefined,loadShopPreference('hrEnabled')]);
+  const applyPreferences=([modules,navigation,receipt,hr])=>{
+   hrEnabled=hr===true;
    if(modules!==undefined)enabledModules=modules;
    if(navigation!==undefined)navigationPreferences=navigation;
    if(receipt!==undefined)receiptPreferences=receipt;
@@ -1325,6 +1328,23 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     openStaffPersonalProfile(root,{employee,profile,signal});
    }catch{showMessage('Não foi possível consultar o perfil do colaborador.',true);}
    finally{finishBusy();}
+   return;
+  }
+  if(el.hasAttribute('data-shop-hr')){
+   if(accessBlocked||client.isScreenLocked?.()||disconnected()||root.querySelector('[data-personal-profile-dialog]')||(!hrEnabled&&grant.role!=='owner'))return;
+   const businessId=grant.id,owner=grant.role==='owner',userId=account.userId;
+   const allowed=()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===businessId&&account.userId===userId&&(grant.role==='owner')===owner;
+   if(el.closest('details'))el.closest('details').open=false;
+   const dialog=openHumanResources(root,{owner,businessName:grant.name,today:maputoDate(),signal,allowed,onEnabled:enabled=>{if(allowed())hrEnabled=enabled;},api:{
+    snapshot:async({from,to})=>{
+     const [enabled,requests,staff]=await Promise.all([client.hrEnabled(businessId),client.hrRequests(businessId,from,to),owner?client.ownerStaffSnapshot(businessId):null]);
+     return {enabled,...requests,names:Object.fromEntries((staff?.staff||[]).map(p=>[p.id,p.name]))};
+    },
+    setEnabled:enabled=>client.setHrEnabled(businessId,enabled),
+    submit:value=>client.submitHrRequest(businessId,value),
+    decide:(requestId,value)=>client.decideHrRequest(businessId,requestId,value)
+   }});
+   dialog.addEventListener('close',()=>{if(allowed())render();},{once:true});
    return;
   }
   if(el.hasAttribute('data-shop-profile')){

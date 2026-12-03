@@ -1,3 +1,4 @@
+import {hrRequestFields,hrDecisionFields} from './human-resources.js';
 import {normalizePersonalProfile,PERSONAL_PROFILE_COLUMNS} from './personal-profile.js';
 import {normalizeFiscalControl} from './central-fiscal-control.js';
 import {normalizePGCCatalog} from './central-pgc.js';
@@ -157,6 +158,39 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   const rows=await call('/rest/v1/pronto_personal_profiles?select='+PERSONAL_PROFILE_COLUMNS+'&user_id=eq.'+encodeURIComponent(targetUserId));
   if(session?.user.id!==viewer||sessionLocked||!Array.isArray(rows)||rows.length>1)throw Error('profile_scope');
   return rows.length?normalizePersonalProfile(rows[0]):null;
+ }
+ async function hrEnabled(businessId){
+  if(!uuid(businessId))throw Error('hr_scope');
+  const rows=await call('/rest/v1/pronto_hr_settings?select=enabled&business_id=eq.'+encodeURIComponent(businessId));
+  if(!Array.isArray(rows)||rows.length>1)throw Error('hr_scope');
+  return rows[0]?.enabled===true;
+ }
+ async function setHrEnabled(businessId,enabled){
+  if(!uuid(businessId)||typeof enabled!=='boolean')throw Error('hr_scope');
+  const endpoint='/rest/v1/pronto_hr_settings?business_id=eq.'+encodeURIComponent(businessId);
+  const rows=await call(endpoint,{method:'PATCH',prefer:'return=representation',payload:{enabled}});
+  if(!Array.isArray(rows))throw Error('hr_scope');
+  if(!rows.length){
+   const created=await call('/rest/v1/pronto_hr_settings',{method:'POST',prefer:'return=representation',payload:{business_id:businessId,enabled}});
+   if(!Array.isArray(created)||created.length!==1)throw Error('hr_scope');
+  }
+  return hrEnabled(businessId);
+ }
+ async function hrRequests(businessId,from,to){
+  if(!uuid(businessId)||!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to))throw Error('hr_scope');
+  const rows=await call('/rest/v1/pronto_hr_requests?select=*&business_id=eq.'+encodeURIComponent(businessId)+'&start_date=lte.'+to+'&end_date=gte.'+from+'&order=created_at.desc,id.desc&limit=201');
+  if(!Array.isArray(rows)||rows.some(r=>r.business_id!==businessId))throw Error('hr_scope');
+  return {rows:rows.slice(0,200),truncated:rows.length>200};
+ }
+ async function submitHrRequest(businessId,value){
+  if(!uuid(businessId))throw Error('hr_scope');
+  const rows=await call('/rest/v1/pronto_hr_requests',{method:'POST',prefer:'return=representation',payload:{business_id:businessId,...hrRequestFields(value)}});
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('hr_scope');return rows[0];
+ }
+ async function decideHrRequest(businessId,requestId,value){
+  if(!uuid(businessId)||!uuid(requestId))throw Error('hr_scope');
+  const rows=await call('/rest/v1/pronto_hr_requests?business_id=eq.'+encodeURIComponent(businessId)+'&id=eq.'+encodeURIComponent(requestId)+'&status=eq.pending',{method:'PATCH',prefer:'return=representation',payload:hrDecisionFields(value.status,value.decision_note)});
+  if(!Array.isArray(rows)||rows.length!==1)throw Error('hr_scope');return rows[0];
  }
  async function account() {
   if(!session)throw Error('supabase_unauthorized');
@@ -1452,5 +1486,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,hrEnabled,setHrEnabled,hrRequests,submitHrRequest,decideHrRequest,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,restaurantSnapshot,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }
