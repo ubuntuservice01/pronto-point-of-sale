@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizeInventorySnapshot,inventoryAlerts,renderInventoryView,shoppingListCSV} from '../src/supabase-inventory-ui.js';
+import {normalizeInventorySnapshot,inventoryAlerts,renderInventoryView,shoppingListCSV,renderInventoryResults} from '../src/supabase-inventory-ui.js';
 import {createProntoIdentity} from '../src/supabase-identity.js';
 import {prontoSupabaseConfig} from '../src/pronto-supabase-config.js';
 const B='11111111-1111-4111-8111-111111111111',R='22222222-2222-4222-8222-222222222222',U='33333333-3333-4333-8333-333333333333',P='44444444-4444-4444-8444-444444444444';
@@ -63,4 +63,17 @@ test('inventory migration checks role, branch, revision, lot quantities and audi
  const fix=readFileSync(new URL('../supabase/migrations/20261015201200_pronto_inventory_lot_prefix_fix.sql',import.meta.url),'utf8');
  for(const regex of [/security definer/,/member_role/,/branch_unavailable/,/product_revision_conflict/,/for update/,/pronto_stock_movements/,/pronto_audit_events/,/suggested_qty/,/min_stock/]) assert.match(sql,regex);
  assert.match(fix,/'AJ-'\|\|left/);
+});
+
+test('Inventory search reaches products beyond the initial 300 rows, escapes data and shows selected stock state',()=>{
+ const products=Array.from({length:305},(_,i)=>({...inventory.products[0],id:'p'+i,name:'Artigo '+i,code:'SKU-'+i,category:i===304?'Especial <seguro>':'Geral'}));
+ const snapshot={...inventory,products};
+ assert.match(renderInventoryResults(snapshot),/300 de 305/);
+ const result=renderInventoryResults(snapshot,'especial','p304');
+ assert.match(result,/1 de 1/);
+ assert.match(result,/data-inventory-select="p304" aria-pressed="true"/);
+ assert.match(result,/Especial &lt;seguro&gt;/);
+ assert.match(result,/Stock baixo/);
+ assert.match(renderInventoryResults(snapshot,'não existe'),/Nenhum produto/);
+ assert.match(renderInventoryView({view:'inventory',inventory:snapshot,role:'stock'}),/Visão do inventário/);
 });

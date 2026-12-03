@@ -43,3 +43,50 @@
  .shop-layout .shop-create-photo legend{color:#344b50;font-size:13px}
  .shop-layout .shop-product-scan-button{border-radius:8px}
 }
+
+/* Phase 7: inventory and warehouse management — shared, screen-only surfaces. */
+@media screen {
+ .shop-layout .stock-summary{margin:0 0 18px;min-width:0}
+ .shop-layout .stock-summary h3{font-size:18px;line-height:1.35;margin:0 0 6px;color:#203345}
+ .shop-layout .stock-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;margin:12px 0}
+ .shop-layout .stock-kpi{display:grid;align-content:start;gap:8px;padding:15px;border:1px solid #dce5e7;border-radius:10px;background:#fff;min-width:0}
+ .shop-layout .stock-kpi dt{font-size:12px;color:#43545f;font-weight:650;line-height:1.4}
+ .shop-layout .stock-kpi dd{margin:0;color:#203345;font-size:26px;font-weight:750;font-variant-numeric:tabular-nums}
+ .shop-layout .stock-kpi[data-tone="danger"] dd{color:#b42333}
+ .shop-layout .stock-kpi[data-tone="warning"] dd{color:#89540d}
+ .shop-layout .stock-kpi[data-tone="success"] dd{color:#08705a}
+ .shop-layout .stock-workspace{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px}
+ .shop-layout .stock-workspace>.shop-box{min-width:0;background:#fff;border:1px solid #dce5e7;border-radius:12px}
+ .shop-layout .stock-result-count{font-size:12px;color:#52666c;margin:8px 0}
+ .shop-layout .stock-product-list{max-height:480px;gap:5px}
+ .shop-layout .stock-product-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr) auto;align-items:center;gap:8px;min-height:64px;padding:10px;text-align:left}
+ .shop-layout .stock-product-row[aria-pressed="true"]{border-color:#087f68;box-shadow:inset 3px 0 #087f68;background:#eff8f4}
+ .shop-layout .stock-product-row:focus-visible{outline:2px solid #096b57;outline-offset:-2px}
+ .shop-layout .stock-product-info,.shop-layout .stock-product-qty{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+ .shop-layout .stock-product-qty{font-variant-numeric:tabular-nums}
+ .shop-layout .stock-product-info small,.shop-layout .stock-product-qty small{font-size:11px;color:#52666c}
+ .shop-layout .stock-state{display:inline-flex;align-items:center;justify-content:center;max-width:100%;padding:4px 7px;border-radius:5px;background:#eef1f4;color:#43545f;font-size:11px;font-weight:650;line-height:1.35;white-space:normal}
+ .shop-layout .stock-state[data-tone="success"]{background:#e5f5ec;color:#116344}
+ .shop-layout .stock-state[data-tone="warning"]{background:#fff3d9;color:#80500c}
+ .shop-layout .stock-state[data-tone="danger"]{background:#fff0f2;color:#a42335}
+ .shop-layout .stock-movement-list{max-height:330px;overflow:auto}
+ .shop-layout .stock-movement{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #e7ecee}
+ .shop-layout .stock-movement>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+ .shop-layout .stock-movement small{color:#52666c;font-size:12px}
+ .shop-layout .stock-movement .stock-state{flex:none;font-variant-numeric:tabular-nums}
+ .shop-layout .stock-operation-card{padding:14px;border:1px solid #dce5e7;border-radius:9px;margin:8px 0;background:#fff;overflow-wrap:anywhere}
+ .shop-layout .stock-operation-card .stock-state{margin-left:6px}
+ .shop-layout .stock-operation-card :is(button,summary){min-height:44px}
+ .shop-layout .stock-operation-card summary{padding:10px 0;cursor:pointer}
+ .shop-layout .stock-branch-list{max-height:none}
+ .shop-layout .stock-branch-kind{font-weight:650;color:#43545f}
+ .shop-layout .stock-empty{padding:20px 10px;border:1px dashed #c7d4da;border-radius:8px}
+}
+@media screen and (max-width:680px){
+ .shop-layout .stock-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .shop-layout .stock-kpi{padding:12px}
+ .shop-layout .stock-kpi dd{font-size:23px}
+ .shop-layout .stock-workspace{grid-template-columns:minmax(0,1fr)}
+ .shop-layout .stock-product-row{grid-template-columns:minmax(0,1fr) auto}
+ .shop-layout .stock-product-row .stock-state{grid-column:1/-1;justify-self:start}
+}

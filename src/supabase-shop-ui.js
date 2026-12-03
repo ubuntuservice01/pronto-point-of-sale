@@ -19,7 +19,7 @@ import {esc,MONEY,UNIT_OPTIONS,PAYMENT_METHODS,cartTotal,toCents,allowsFractiona
 import {renderCreditView,creditCheckoutFields} from './supabase-credit-ui.js';
 import {renderFinanceView} from './supabase-finance-ui.js';
 import {renderReturnView} from './supabase-returns-ui.js';
-import {renderInventoryView,inventoryNotificationSummary} from './supabase-inventory-ui.js';
+import {renderInventoryView,inventoryNotificationSummary,stockSummary} from './supabase-inventory-ui.js';
 import {icon} from './icons.js';
 import {renderFiscalSettings} from './supabase-fiscal-ui.js';
 import {calculateFiscalSale} from './fiscal.js';
@@ -445,13 +445,20 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    incoming:incomingNotices?(transferNoticePage||incomingNotices):null,selected:incomingNotices?selectedTransfer:null});
  }else if(view==='branches'&&grant.role==='owner'){
   const items=branchManagement?.branches||[];
-  body=section('Gestão de filiais',
+  body=(branchManagement?stockSummary('Rede de filiais',[
+   ['Filiais activas',items.filter(b=>b.active).length,'success'],
+   ['Armazéns activos',items.filter(b=>b.active&&b.location_type==='warehouse').length],
+   ['Balcões activos',items.filter(b=>b.active&&b.location_type==='counter').length],
+   ['Filiais inactivas',items.filter(b=>!b.active).length]
+  ],'Organização da rede de locais da empresa. Cada filial mantém o seu stock.'):'')+section('Gestão de filiais',
    '<form data-shop-form="branch_create" class="shop-form">'+
    field('name','Nome da nova filial','','required minlength="2" maxlength="120"')+
    '<button class="shop-submit" type="submit">Criar filial</button></form>'+
-   '<div class="credit-list">'+items.map(b=>'<div class="credit-debt-item">'+
-    '<strong>'+esc(b.name)+'</strong><small> · '+(b.active?'Activa':'Inactiva')+
-    ' · '+esc(b.products)+' produto(s) · '+esc(b.open_cash)+' caixa(s) abertos</small>'+
+   '<div class="credit-list stock-branch-list">'+items.map(b=>'<div class="credit-debt-item stock-operation-card">'+
+    '<strong>'+esc(b.name)+'</strong> <span class="stock-state" data-tone="'+(b.active?'success':'neutral')+'">'+(b.active?'Activa':'Inactiva')+'</span>'+
+    '<p class="stock-branch-kind">'+esc(({warehouse:'Armazém',counter:'Balcão'})[b.location_type]||'Sem classificação')+'</p>'+
+    (b.location_type==='counter'?'<p class="shop-help">Armazém principal: '+esc(items.find(location=>location.id===b.primary_warehouse_id)?.name||'Não definido')+'</p>':'')+
+    '<small>'+esc(b.products)+' produto(s) · '+esc(b.open_cash)+' caixa(s) abertos</small>'+
     '<form data-shop-form="branch_rename" class="shop-form">'+
     '<input type="hidden" name="branch_id" value="'+esc(b.id)+'">'+
     field('name','Novo nome',b.name,'required minlength="2" maxlength="120"')+
@@ -472,7 +479,12 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     (b.active?'Desactivar':'Reactivar')+'</button></div>').join('')+'</div>',
    'Só o proprietário altera filiais. Não é possível desactivar a última filial, uma filial com caixa aberto, stock ou vendas em espera.');
  }else if(view==='products'){
-  body='<div class="shop-two">'+section('Gerir produtos existentes',
+  body=stockSummary('Catálogo e entradas',[
+   ['Artigos no catálogo carregado',products.length],
+   ['Categorias',new Set(products.map(p=>p.category).filter(Boolean)).size],
+   ['Artigos sem stock',products.filter(p=>p.stock<=0).length,'danger'],
+   ['Artigos abaixo do mínimo',products.filter(p=>p.stock>0&&p.minStock>0&&p.stock<p.minStock).length,'warning']
+  ],'Resumo do catálogo disponível nesta filial.')+'<div class="shop-two stock-workspace">'+section('Gerir produtos existentes',
    '<button type="button" class="shop-submit" data-shop-open-inventory>Gerir produtos cadastrados</button>',
    'Editar, desactivar, reactivar ou eliminar produtos com segurança.')+
    section(grant.businessType==='pharmacy'?'Novo medicamento':'Novo produto','<form data-shop-form="product_create" class="shop-form">'+

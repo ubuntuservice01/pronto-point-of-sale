@@ -52,9 +52,38 @@ export function inventoryNotificationSummary(inventory,days=30,businessType='gen
  return {total:items.length,items,low:alerts.low.length,expiring:items.filter(item=>item.kind==='expiring').length,expired:items.filter(item=>item.kind==='expired').length};
 }
 const options=items=>items.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.code)+'</option>').join('');
+// Presentation helpers consume only the authorised snapshot; no new data requests.
+export function stockSummary(title,items,note=''){
+ return '<section class="stock-summary" aria-label="'+esc(title)+'"><h3>'+esc(title)+'</h3>'+
+  (note?'<p class="shop-help">'+esc(note)+'</p>':'')+
+  '<dl class="stock-kpis">'+items.map(([label,value,tone='neutral'])=>
+   '<div class="stock-kpi" data-tone="'+esc(tone)+'"><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>';
+}
+export function renderInventoryResults(inventory,query='',selectedProductId=''){
+ const term=String(query).trim().toLocaleLowerCase();
+ const matching=(inventory?.products||[]).filter(p=>[p.name,p.code,p.category,p.medicine?.active_ingredient].join(' ').toLocaleLowerCase().includes(term));
+ const rows=matching.slice(0,300).map(p=>{
+  const selected=p.id===selectedProductId;
+  const status=!p.active?'Inactivo':p.stock<=0?'Esgotado':p.minStock>0&&p.stock<p.minStock?'Stock baixo':'Em stock';
+  const tone=!p.active?'neutral':p.stock<=0?'danger':p.minStock>0&&p.stock<p.minStock?'warning':'success';
+  return '<button type="button" class="credit-list-item stock-product-row" data-inventory-select="'+esc(p.id)+'" aria-pressed="'+selected+'">'+
+   '<span class="stock-product-info"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+esc(p.category)+'</small></span>'+
+   '<span class="stock-product-qty"><strong>'+qty(p.stock)+' '+esc(p.unit)+'</strong><small>Mínimo: '+qty(p.minStock)+'</small></span>'+
+   '<span class="stock-state" data-tone="'+tone+'">'+status+'</span></button>';
+ }).join('');
+ return '<p class="stock-result-count" role="status">'+Math.min(300,matching.length)+' de '+matching.length+' produtos encontrados</p>'+
+  (rows?'<div class="credit-list stock-product-list">'+rows+'</div>':'<p class="shop-help stock-empty">Nenhum produto corresponde à pesquisa.</p>')+
+  (matching.length>300?'<p class="shop-help">Refine a pesquisa para localizar os restantes produtos.</p>':'');
+}
 export function renderInventoryView({view,inventory,role,selectedProductId='',alertDays=30,query='',businessType='general'}) {
- if(!inventory)return box('Inventário','<p></p>');
- const products=inventory.products.filter(p=>(p.name+' '+p.code+' '+(p.medicine?.active_ingredient||'')).toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+ if(!inventory)return box('Inventário','<p class="shop-help" role="status">Inventário ainda não disponível. Sincronize os dados para consultar esta filial.</p>');
+ const active=inventory.products.filter(p=>p.active);
+ const metrics=stockSummary('Visão do inventário',[
+  ['Produtos activos',active.length],
+  ['Sem stock',active.filter(p=>p.stock<=0).length,'danger'],
+  ['Stock abaixo do mínimo',active.filter(p=>p.stock>0&&p.minStock>0&&p.stock<p.minStock).length,'warning'],
+  ['Produtos inactivos',inventory.products.length-active.length]
+ ],'Contagem de artigos no inventário carregado desta filial, não de unidades físicas.');
  const chosen=inventory.products.find(p=>p.id===selectedProductId);
  const alert=inventoryAlerts(inventory,alertDays);
  if(view==='alerts'||view==='shopping_list'){
@@ -73,7 +102,12 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
    return '<tr><td>'+esc(x.name)+'</td><td>'+qty(x.available)+' '+esc(p?.unit||'')+'</td>'+
     '<td>'+qty(x.sold30)+'</td><td><strong>'+qty(x.suggested)+'</strong></td></tr>';
   }).join('');
-  return '<div class="shop-two">'+pharmacyPanel+box('Alertas inteligentes',
+  return stockSummary('Alertas e reposição',[
+   ['Stock baixo',alert.low.length,'warning'],
+   ['Lotes a vencer',pharmacy?pharmacy.days30.length+pharmacy.days60.length+pharmacy.days90.length:alert.expiring.length,'warning'],
+   ['Lotes vencidos',pharmacy?pharmacy.expired.length:alert.expired.length,'danger'],
+   ['Sugestões de compra',alert.suggestions.length]
+  ],pharmacy?'Validades farmacêuticas: horizonte de 90 dias.':'Validades conforme o período seleccionado.')+'<div class="shop-two stock-workspace">'+pharmacyPanel+box('Alertas inteligentes',
    '<label>Dias de antecedência<select id="shop-alert-days">'+[7,15,30,60,90].map(v=>
     '<option value="'+v+'"'+(v===alertDays?' selected':'')+'>'+v+' dias</option>').join('')+'</select></label>'+
    '<p class="credit-warning">'+alert.low.length+' artigo(s) com stock baixo · '+alert.expiring.length+
@@ -93,16 +127,15 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
     '<div class="document-export-actions"><button type="button" data-inventory-xlsx class="shop-submit">Exportar sugestões Excel</button><button type="button" data-inventory-export class="secondary">Exportar CSV</button></div>',
     'Reveja e confirme quantidades antes de comprar. O sistema não envia encomendas automaticamente.')+'</div>';
  }
- return '<div class="shop-two">'+box('Produtos e inventário',
+ return metrics+'<div class="shop-two stock-workspace">'+box('Produtos e inventário',
   '<button type="button" data-stock-conference-open class="shop-submit">📋 Conferência física · Excel / PDF</button>'+
-  '<label>Pesquisar produto<input id="shop-inventory-search" type="search" value="'+esc(query)+'" placeholder="Nome ou código"></label>'+
-  '<div class="credit-list">'+products.slice(0,300).map(p=>
-   '<button type="button" class="credit-list-item" data-inventory-select="'+esc(p.id)+'"><strong>'+
-   esc(p.name)+'</strong><small>'+esc(p.code)+' · '+qty(p.stock)+' '+esc(p.unit)+
-   ' · '+(p.active?'Activo':'Inactivo')+'</small></button>').join('')+'</div>'+
-  '<h4>Movimentos de stock</h4>'+inventory.movements.slice(0,50).map(m=>
-   '<div class="credit-line">'+esc(inventory.products.find(p=>p.id===m.productId)?.name||'Produto')+
-   ' · '+qty(m.delta)+' · '+esc(m.kind)+' · '+esc(m.reason)+'</div>').join(''),
+  '<label>Pesquisar produto<input id="shop-inventory-search" type="search" value="'+esc(query)+'" placeholder="Nome, código, categoria ou princípio activo"></label>'+
+  '<div id="shop-inventory-results">'+renderInventoryResults(inventory,query,selectedProductId)+'</div>'+
+  '<h4>Movimentos de stock · até 50 registos</h4><div class="stock-movement-list">'+(inventory.movements.slice(0,50).map(m=>
+   '<article class="stock-movement"><div><strong>'+esc(inventory.products.find(p=>p.id===m.productId)?.name||'Produto')+'</strong>'+
+   '<small>'+esc(m.kind)+' · '+esc(m.reason)+' · '+esc(String(m.date||'').slice(0,10))+'</small></div>'+
+   '<span class="stock-state" data-tone="'+(m.delta<0?'danger':'success')+'">'+(m.delta>0?'+':'')+qty(m.delta)+'</span></article>').join('')||
+   '<p class="shop-help">Sem movimentos apresentados.</p>')+'</div>',
   'Inventário autorizado por filial. Todas as alterações ficam registadas.')+
   box(chosen?'Gerir '+chosen.name:'Seleccionar produto',chosen?
    '<form data-shop-form="photo_upload" class="shop-form">'+

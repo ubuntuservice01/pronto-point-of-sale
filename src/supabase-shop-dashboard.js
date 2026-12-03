@@ -40,7 +40,7 @@ import {checkoutCashPreview} from './supabase-checkout-change.js';
 import {getPinKPIs,setPinKPIs,clearPinKPIs} from './pin-city-ui.js';
 import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './supabase-credit-core.js';
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
-import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
+import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts,renderInventoryResults} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
 import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData,parseInvoiceRegister,invoiceRegisterDocumentData,invoiceRegisterCSV,monthlyFiscalMapData,monthlyFiscalMapCSV,validateFiscalInterchangeSource} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
@@ -1784,11 +1784,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(container)container.innerHTML=renderFavoriteCandidates(data.products,catalogDraft||saleCatalogDraft(catalogPreferences,data.products),favoriteSearch);
   }else if(el.id==='shop-inventory-search'){
    inventoryQuery=el.value;
-   const term=inventoryQuery.toLocaleLowerCase();
-   root.querySelectorAll('[data-inventory-select]').forEach(button=>{
-    const p=inventory?.products.find(x=>x.id===button.dataset.inventorySelect);
-    button.hidden=!p||(p.name+' '+p.code).toLocaleLowerCase().includes(term);
-   });
+   const results=root.querySelector('#shop-inventory-results');
+   if(results)results.innerHTML=renderInventoryResults(inventory,inventoryQuery,selectedProductId);
   }else if(el.id==='shop-customer-search'){
    customerQuery=el.value;
    const visible=searchCustomers(credit?.customers||[],customerQuery).map(c=>c.id);
