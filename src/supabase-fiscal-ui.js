@@ -14,12 +14,12 @@ export function renderFiscalSeries(fiscal,role='owner'){
  const year=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Africa/Maputo'}).format(new Date()));
  const series=Array.isArray(fiscal?.series)?fiscal.series:[];
  const unavailable=fiscal?.seriesError||!Array.isArray(fiscal?.series);
- return '<section class="shop-box"><h3>Séries e numeração fiscal</h3><p class="shop-help">Séries de âmbito geral da empresa. A numeração começa em zero e será atribuída pelo servidor na emissão. A emissão oficial permanece desactivada.</p>'+
+ return '<section class="shop-box"><h3>Séries e numeração fiscal</h3><p class="shop-help">O comerciante cria séries em preparação e pode encerrá-las. A activação técnica é exclusiva do Super Admin. A numeração é atribuída pelo servidor; a emissão oficial permanece bloqueada até autorização.</p>'+
  (unavailable?'<p class="shop-help">Séries indisponíveis. Actualize os dados com ligação à Internet.</p>':
  (series.length?series.map(s=>'<div class="shop-box"><strong>'+esc(s.document_type)+' '+esc(s.series_code)+'</strong><p>Ano: '+esc(s.fiscal_year)+' | Último número: '+esc(s.last_number)+' | '+esc(({draft:'Em preparação',active:'Activa',closed:'Encerrada'})[s.status]||s.status)+'</p>'+
- (role==='owner'&&s.status==='draft'?'<form class="shop-fiscal-series-activate shop-form"><input type="hidden" name="series_id" value="'+esc(s.id)+'"><button type="submit">Activar série</button></form>':'')+
+ (s.status==='draft'?'<p class="shop-help">Aguarda activação técnica pelo Super Admin.</p>':'')+
  (role==='owner'&&s.status!=='closed'?'<form class="shop-fiscal-series-close shop-form"><input type="hidden" name="series_id" value="'+esc(s.id)+'"><button type="submit">Encerrar série</button></form>':'')+'</div>').join(''):'<p>Ainda não existem séries.</p>')+
- (role==='owner'?'<form id="shop-fiscal-series-create" class="shop-form"><label>Documento<select name="document_type">'+seriesTypes.map(([code,label])=>'<option value="'+code+'">'+label+'</option>').join('')+'</select></label><label>Código da série<input name="series_code" required maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]{0,19}" placeholder="'+year+'A"></label><label>Ano fiscal<input type="number" name="fiscal_year" required min="'+year+'" max="'+(year+1)+'" value="'+year+'"></label><button type="submit" class="shop-submit">Criar série</button></form>':''))+'</section>';
+ (role==='owner'?'<form id="shop-fiscal-series-create" class="shop-form"><label>Documento<select name="document_type">'+seriesTypes.map(([code,label])=>'<option value="'+code+'">'+label+'</option>').join('')+'</select></label><label>Código da série<input name="series_code" required maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]{0,19}" placeholder="'+year+'A"></label><label>Ano fiscal<input type="number" name="fiscal_year" required min="'+year+'" max="'+(year+1)+'" value="'+year+'"></label><button type="submit" class="shop-submit">Criar série em preparação</button></form>':''))+'</section>';
 }
 
 const fiscalLabel=type=>Object.fromEntries(seriesTypes)[type]||'Documento fiscal';
