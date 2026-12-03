@@ -60,7 +60,7 @@ test('Compact cashier checkout keeps total, payment methods and conclusion in vi
      const grant={id:'shop',name:'Mercearia Teste',role:'owner'};
      const products=Array.from({length:12},(_,i)=>({id:'p'+i,name:'Produto '+i,code:'100'+i,category:'Geral',unit:'un',stock:30,minStock:0,priceCents:10000}));
      const root=document.createElement('div');
-     root.innerHTML=renderShopScreen({account:{userId:'user',email:'dono@exemplo.co.mz'},grants:[grant],grant,branches:[{id:'branch',name:'Filial Principal'}],branchId:'branch',data:{products,sessions:[],sales:[]},cashState:{policy:{openingRequired:false}},cart:products.map(p=>({productId:p.id,quantity:1})),view:'sell',method:${JSON.stringify(method)},discount:'0',query:'',feedback:'',pending:null,cashierMode:true,credit:{customers:[{id:'c1',name:'Cliente',active:true,creditLimit:200000}],debts:[],today:'2026-12-03'}});
+     root.innerHTML=renderShopScreen({account:{userId:'user',email:'dono@exemplo.co.mz'},grants:[grant],grant,branches:[{id:'branch',name:'Filial Principal'}],branchId:'branch',data:{products,sessions:[],sales:[]},cashState:{policy:{openingRequired:false,blindClose:false},sessions:[]},cart:products.map(p=>({productId:p.id,quantity:1})),view:'sell',method:${JSON.stringify(method)},discount:'0',query:'',feedback:'',pending:null,cashierMode:true,credit:{customers:[{id:'c1',name:'Cliente',active:true,creditLimit:200000}],debts:[],today:'2026-12-03'}});
      document.body.replaceChildren(root);
      document.querySelector('#shop-checkout-panel').scrollIntoView({block:'start'});
      return true;
