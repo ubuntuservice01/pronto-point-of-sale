@@ -1,3 +1,4 @@
+import {normalizeXZ,xzText,xzCSV} from './cash-xz-reports.js';
 import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
 import {customerBasket,customerDisplay,clearCustomerDisplay,mountCustomerDisplaySettings} from './ui/pronto-customer-display.js';
@@ -1220,6 +1221,26 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(el.hasAttribute('data-shop-logout')){
    if(busy)return showMessage('Conclua a operação em curso antes de sair.',true);
    if(await confirmShop('Pretende terminar a sessão do Pronto POS?'))await leave();
+   return;
+  }
+  if(el.hasAttribute('data-cash-xz')){
+   if(grant.role!=='owner'||!cashState||client.isScreenLocked?.())return;
+   const sid=el.dataset.sessionId,kind=el.dataset.cashXz;
+   const session=cashState.sessions.find(s=>s.id===sid&&s.branchId===branchId);
+   if(!session||kind!==(session.status==='closed'?'Z':'X'))return;
+   if(disconnected())return showMessage('Ligue-se à internet para consultar o relatório.',true);
+   busy=true;
+   try{
+    const report=normalizeXZ(await client.cashXZ(grant.id,branchId,sid,kind),{business:grant.id,branch:branchId,session:sid,kind});
+    if(signal.aborted||client.isScreenLocked?.()||branchId!==report.branch_id)return;
+    if(!report.available){await showInfoModal({title:'Relatório Z indisponível',message:'Sessão encerrada antes do início do arquivo Z. O histórico existente permanece disponível; não será criado um fecho fiscal retroactivo.',confirmText:'OK'});return;}
+    const exportFile=await confirmShop(xzText(report)+'\n\nDescarregar relatório CSV?');
+    if(!exportFile||signal.aborted||client.isScreenLocked?.()||branchId!==report.branch_id)return;
+    const blob=new Blob([xzCSV(report)],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='pronto-'+kind+'-'+sid+'.csv';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+   }catch{showMessage('Não foi possível consultar o relatório X/Z. Actualize as sessões e tente novamente.',true);}
+   finally{finishBusy();}
    return;
   }
   if(el.hasAttribute('data-cash-export')){
