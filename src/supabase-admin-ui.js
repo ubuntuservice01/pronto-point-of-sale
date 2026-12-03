@@ -1,6 +1,8 @@
 import {merchantCounts,merchantState,merchantLabel,merchantStates} from './admin-merchant-lifecycle.js';
 import {renderAdmin360Overview,renderAdmin360Businesses,renderAdmin360Members,renderAdmin360Licenses,renderAdmin360Plans,renderAdmin360Finance,renderAdmin360Audit,renderAdmin360Security} from './supabase-admin-360.js';
 import {ADMIN_TABS,adminSummary,licenseState,matchAdminBusiness} from './supabase-admin-model.js';
+import {icon} from './icons.js';
+const adminIcons={overview:'home',businesses:'branches',members:'team',licenses:'audit',plans:'products',trials:'held',finance:'cash',audit:'history',security:'audit',compliance:'audit',vat_catalog:'reports',pgc_catalog:'inventory',fiscal_control:'suppliers',documentation:'shopping_list'};
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const date=s=>{
@@ -31,7 +33,7 @@ export function renderUbuntuAdminShell(account){
  })]).filter(([,items])=>items.length);
  if(remaining.size)groups.push(['Outras funcionalidades',[...remaining.values()]]);
  const menu=groups.map(([label,items])=>'<div class="pronto-admin-nav-group" role="group" aria-label="'+esc(label)+'"><div class="pronto-admin-nav-title" aria-hidden="true">'+esc(label)+'</div>'+items.map(([key,name])=>
-   '<button type="button" data-admin-tab="'+key+'" aria-current="'+(key==='overview'?'page':'false')+'">'+esc(name)+'</button>').join('')+'</div>').join('');
+   '<button type="button" data-admin-tab="'+key+'" aria-current="'+(key==='overview'?'page':'false')+'">'+'<span class="admin-nav-icon">'+icon(adminIcons[key])+'</span><span>'+esc(name)+'</span></button>').join('')+'</div>').join('');
  return '<div class="pronto-admin-shell">'+
   '<aside class="pronto-admin-sidebar"><div class="pronto-admin-brand"><img src="/icon.svg" alt=""><span><strong>Pronto POS</strong><small>Ubuntu Service, Lda.</small></span></div>'+
   '<div class="pronto-admin-user"><span class="pronto-admin-avatar">U</span><div><strong>Super Administrador</strong><small>'+esc(account.email)+'</small></div></div>'+
@@ -39,7 +41,7 @@ export function renderUbuntuAdminShell(account){
   '<div class="pronto-admin-sidebar-bottom"><span class="pronto-admin-secure">Acesso protegido</span>'+
   '<button type="button" class="secondary" id="pronto-admin-logout">Terminar sessão</button></div></aside>'+
   '<div class="pronto-admin-workspace"><header class="pronto-admin-topbar"><div><span>UBUNTU SERVICE</span><h1>Administração Pronto POS</h1></div>'+
-  '<div class="pronto-admin-top-actions"><label class="pronto-admin-search" id="pronto-admin-search-wrap" hidden><span class="pronto-admin-sr-only">Pesquisar comerciantes</span><input id="pronto-admin-search" autocomplete="off" placeholder="Pesquisar comerciante ou contacto"></label><span class="pronto-admin-live">Sistema ligado</span>'+
+  '<div class="pronto-admin-top-actions"><label class="pronto-admin-search" id="pronto-admin-search-wrap" hidden><span class="pronto-admin-sr-only">Pesquisar comerciantes</span><input id="pronto-admin-search" autocomplete="off" placeholder="Pesquisar comerciante ou contacto"></label><span class="pronto-admin-live" id="pronto-admin-connection" role="status" data-state="waiting">A consultar dados</span>'+
   '<button type="button" class="secondary" id="pronto-admin-refresh">Actualizar dados</button></div></header>'+
   '<main class="pronto-admin-main"><div id="pronto-admin-message" role="status" aria-live="polite"></div>'+
   '<div id="pronto-admin-content"></div></main></div></div>';
@@ -81,7 +83,7 @@ export function renderUbuntuAdminTab(key,data,{query='',now=new Date(),insights=
  }
 
  if(!ADMIN_TABS.includes(key))throw Error('admin_tab');
- if(key==='overview')return title('Painel de controlo','Gestão integral da plataforma e dos seus comerciantes.')+renderAdmin360Overview(data,insights);
+ if(key==='overview')return title('Painel de controlo','Gestão integral da plataforma e dos seus comerciantes.')+renderAdmin360Overview(data,insights,{trials,now});
  if(key==='businesses'){
   const counts=merchantCounts(data.businesses,insights.businesses);
   const selected=merchantStates.includes(businessFilter)?businessFilter:'all';

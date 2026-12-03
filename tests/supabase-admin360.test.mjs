@@ -91,3 +91,21 @@ test('Authorized client calls protected admin APIs, not anonymous direct table w
  await assert.rejects(()=>client.adminCritical('business_suspend',{business_id:B,reason:''}),/admin_invalid_action/);
  assert.ok(calls.some(x=>x.url.endsWith('/rpc/pronto_ubuntu_admin_critical')));
 });
+
+test('Executive dashboard separates SaaS receipts from merchant sales and never invents unavailable revenue',()=>{
+ const html=renderAdmin360Overview(fixtures,insights,{now:new Date('2026-10-21T10:00:00Z'),trials:[{status:'trial',license_expires_at:'2026-10-25'},{status:'converted'}]});
+ assert.match(html,/Visão executiva/);
+ assert.match(html,/Recebimentos confirmados da Ubuntu/);
+ assert.match(html,/Testes ainda válidos<\/span><strong>1/);
+ assert.match(html,/data-admin-navigate="compliance"/);
+ assert.match(html,/não telemetria em tempo real/);
+ assert.match(renderAdmin360Overview(fixtures,{}),/Recebimentos confirmados da Ubuntu<\/span><strong>Indisponível/);
+});
+test('Merchant growth excludes registrations at the next month boundary and future dates',()=>{
+ const time=new Date('2026-10-21T10:00:00Z');
+ const business=fixtures.businesses[0];
+ const data={...fixtures,businesses:[{...business,createdAt:'2026-10-01T00:00:00Z'},{...business,id:'future',createdAt:'2026-10-22T00:00:00Z'}]};
+ const m=admin360Metrics(data,insights,time);
+ assert.equal(m.byMonth.at(-2).count,0);
+ assert.equal(m.byMonth.at(-1).count,1);
+});

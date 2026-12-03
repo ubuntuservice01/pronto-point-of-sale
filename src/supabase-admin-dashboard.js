@@ -70,6 +70,8 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  const message=root.querySelector('#pronto-admin-message');
  const content=root.querySelector('#pronto-admin-content');
  const refreshButton=root.querySelector('#pronto-admin-refresh');
+ const connection=root.querySelector('#pronto-admin-connection');
+ const setConnection=(state,label)=>{if(connection){connection.dataset.state=state;connection.textContent=label;}};
  const search=root.querySelector('#pronto-admin-search');
  const searchWrap=root.querySelector('#pronto-admin-search-wrap');
  const tabs=[...root.querySelectorAll('[data-admin-tab]')];
@@ -114,11 +116,13 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   if(busy||!ADMIN_TABS.includes(nextTab))return;
   const loader=!data||nextTab===tab?startProntoLoading({title:'A preparar o seu painel',mode:'admin'}):null;
   let succeeded=false;
-  toggleBusy(true);message.textContent='';
+  toggleBusy(true);message.textContent='';setConnection('waiting','A consultar dados');
   try{
    [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='compliance')compliance=await client.adminFiscalCompliance(compliancePage);if(nextTab==='vat_catalog')vatCatalog=await client.vatCatalog(true);if(nextTab==='pgc_catalog')pgcCatalog=await client.adminPGCCatalog();if(nextTab==='fiscal_control')fiscalControl=await client.adminFiscalControl(fiscalControlPage,fiscalControlFilter);if(nextTab==='documentation')[memory,manual]=await Promise.all([client.softwareMemory(true),client.softwareManual(true)]);tab=nextTab;
    message.textContent='';render();succeeded=true;
+   setConnection('ready','Consulta actualizada às '+new Date().toLocaleTimeString('pt-PT',{timeZone:'Africa/Maputo',hour:'2-digit',minute:'2-digit'}));
   }catch(error){
+   setConnection('error','Consulta indisponível');
    if(await failure(error))return;
    content.replaceChildren();
   }finally{
