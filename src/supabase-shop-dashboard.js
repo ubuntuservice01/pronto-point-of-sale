@@ -1,3 +1,4 @@
+import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
 import {customerBasket,customerDisplay,clearCustomerDisplay,mountCustomerDisplaySettings} from './ui/pronto-customer-display.js';
 import {mountWindowsReceiptSettings,readWindowsReceiptLayout,windowsReceiptPrinter} from './ui/pronto-windows-print.js';
@@ -2416,7 +2417,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(form.id==='shop-fiscal-settings-form'){
    if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal')return;
    if(disconnected())return showMessage('Ligue-se à Internet para guardar a configuração fiscal.',true);
-   let payload;try{payload=parseFiscalSettingsForm(form);}catch(error){return showMessage(error.message,true);}
+   let payload;try{payload=parseFiscalSettingsForm(form,fiscal?.catalog);}catch(error){return showMessage(error.message,true);}
    busy=true;showMessage('A guardar a configuração fiscal…');
    try{await client.saveFiscalSettings(grant.id,payload);fiscal={...fiscal,...await client.fiscalSnapshot(grant.id)};render();showMessage('Configuração fiscal guardada. As novas vendas utilizarão estas regras.');}
    catch(error){showMessage('Não foi possível guardar a configuração fiscal: '+String(error.message||error),true);}
@@ -3005,8 +3006,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
       unit:get('unit'),price_cents:toCents(get('price')),price_excludes_vat:values.has('price_excludes_vat'),min_stock:Number(get('min_stock')),
       active:values.has('active'),
       fiscal_treatment:get('fiscal_treatment')||null,
-      fiscal_rate_bps:get('fiscal_rate')===''?null:Math.round(Number(get('fiscal_rate').replace(',','.'))*100),
-      fiscal_exemption_reason:get('fiscal_exemption_reason')||null};
+      fiscal_rate_bps:get('fiscal_treatment')?vatCatalogRate(fiscal?.catalog,get('fiscal_treatment'),fiscal?.settings?.effectiveFrom):null,
+      fiscal_exemption_reason:['exempt','out_of_scope'].includes(get('fiscal_treatment'))?get('fiscal_exemption_reason')||null:null};
     }else if(action==='inventory_count'){
      if(grant.businessType==='pharmacy')throw Error('Na farmácia utilize recepção por lote e baixa justificada.');
      const counted=Number(get('counted_qty'));

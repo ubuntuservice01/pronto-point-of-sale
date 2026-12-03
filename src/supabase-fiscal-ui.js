@@ -1,3 +1,4 @@
+import {vatCatalogSummary,vatCatalogRate} from './central-vat.js';
 import {SOFTWARE_BUILD,softwareVersionLabel} from './software-version.js';
 import {validateJournalLedger} from './fiscal-export-integrity.js';
 import {esc,MONEY} from './supabase-shop-core.js';
@@ -572,30 +573,28 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<form id="shop-fiscal-settings-form" class="shop-form">'+
   '<label>Enquadramento<select name="tax_regime">'+regimes.map(([v,l])=>'<option value="'+v+'"'+(s.taxRegime===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
   '<label>Data de início das regras<input type="date" name="effective_from" required value="'+esc(s.effectiveFrom)+'"></label>'+
-  '<label>Taxa padrão (%)<input name="default_rate" type="number" min="0" max="30" step="0.01" required value="'+(s.defaultRateBps/100).toFixed(2)+'"></label>'+
+  vatCatalogSummary(fiscal?.catalog)+
   '<label class="shop-check-label"><input type="checkbox" checked disabled> O preço final do catálogo inclui IVA. No inventário pode introduzir um preço sem IVA; o servidor calcula o preço final.</label>'+
-  '<h4>Regras fiscais por categoria</h4><p class="shop-help">Uma regra por linha: categoria | tratamento | taxa (%) | motivo da isenção (quando aplicável). Exemplo: Livros | reduced | 5 |</p>'+
-  '<textarea name="category_rules" rows="5" maxlength="12000" placeholder="Alimentação | standard | 16 |&#10;Livros | reduced | 5 |&#10;Serviços isentos | exempt | 0 | Base legal aplicável">'+
-  esc(rules.map(r=>[r.category,r.treatment,(r.rateBps/100).toFixed(2),r.exemptionReason].join(' | ')).join('\n'))+'</textarea>'+
-  '<p class="shop-help">Tratamentos: standard, reduced, exempt, out_of_scope ou custom. Para isenções, indique sempre o motivo. O tratamento individual do produto terá prioridade sobre a categoria.</p>'+
-  '<button type="submit" class="shop-submit"'+(role==='owner'?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
+  '<h4>Regras fiscais por categoria</h4><p class="shop-help">Uma regra por linha: categoria | tratamento | fundamento legal (quando aplicável). A taxa é calculada pelo catálogo central.</p>'+
+  '<textarea name="category_rules" rows="5" maxlength="12000" placeholder="Mercadorias | standard |&#10;Serviços elegíveis | reduced |&#10;Operação isenta | exempt | Artigo legal aplicável">'+
+  esc(rules.map(r=>[r.category,r.treatment,r.exemptionReason].join(' | ')).join('\n'))+'</textarea>'+
+  '<p class="shop-help">Tratamentos: standard, reduced, exempt e out_of_scope. Indique fundamento legal específico para isenção e não sujeição. Taxa personalizada não permitida. O tratamento individual do produto terá prioridade sobre a categoria.</p>'+
+  '<button type="submit" class="shop-submit"'+(role==='owner'&&fiscal?.catalog?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
   '<section class="shop-box"><h3>Identificação da versão do software</h3><p>'+esc(softwareVersionLabel())+'</p><p>Revisão Git: '+esc(SOFTWARE_BUILD.revision||'Não confirmada')+'</p><p>Compilação UTC: '+esc(SOFTWARE_BUILD.built_at||'Não identificada')+'</p><p>SHA-256 dos conteúdos antes da identificação da compilação: <code style="overflow-wrap:anywhere">'+esc(SOFTWARE_BUILD.source_sha256||'Não disponível')+'</code></p><p class="shop-help">Versão do cliente web; não comprova versão da base de dados nem homologação pela AT.</p></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
   '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role)+renderFiscalIntegrity(fiscal,role)+renderFiscalExportHistory(fiscal,role);
 }
-export function parseFiscalSettingsForm(form){
- const f=new FormData(form),rules=[];
+export function parseFiscalSettingsForm(form,catalog){
+ const f=new FormData(form),rules=[],effective=String(f.get('effective_from')||'');
  for(const line of String(f.get('category_rules')||'').split(/\r?\n/)){
   if(!line.trim())continue;
-  const [category='',treatment='standard',rate='0',reason='']=line.split('|').map(x=>x.trim());
-  const rateNumber=Number(rate.replace(',','.'));
-  if(!category||!['standard','reduced','exempt','out_of_scope','custom'].includes(treatment)||
-   !Number.isFinite(rateNumber)||rateNumber<0||rateNumber>30)throw Error('Regra fiscal inválida: '+line);
-  rules.push({category,treatment,rate_bps:Math.round(rateNumber*100),exemption_reason:reason||null});
+  const parts=line.split('|').map(x=>x.trim()),[category='',treatment='',reason='']=parts;
+  if(!category||!['standard','reduced','exempt','out_of_scope'].includes(treatment)||parts.length>3)throw Error('Regra fiscal inválida: '+line);
+  if(['exempt','out_of_scope'].includes(treatment)?reason.length<3:!!reason)throw Error('Confirme o fundamento legal da regra: '+category);
+  rules.push({category,treatment,rate_bps:vatCatalogRate(catalog,treatment,effective),exemption_reason:reason||null});
  }
  if(rules.length>200)throw Error('Máximo de 200 regras por empresa.');
- return {tax_regime:String(f.get('tax_regime')||''),effective_from:String(f.get('effective_from')||''),
-  default_rate_bps:Math.round(Number(String(f.get('default_rate')||'').replace(',','.'))*100),
-  prices_include_vat:true,category_rules:rules};
+ return {tax_regime:String(f.get('tax_regime')||''),effective_from:effective,
+  default_rate_bps:vatCatalogRate(catalog,'standard',effective),prices_include_vat:true,category_rules:rules};
 }

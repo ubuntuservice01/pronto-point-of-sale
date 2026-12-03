@@ -130,9 +130,9 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
     field('price','Preço de venda (MT)',(chosen.priceCents/100).toFixed(2),'required type="number" min="0.01" step="0.01"')+
     '<label><input type="checkbox" name="price_excludes_vat"> O valor introduzido acima é sem IVA</label><p class="shop-help">Por defeito o campo contém o preço final actual. Para introduzir um preço líquido, substitua o valor e marque esta opção. O servidor aplica a regra fiscal e guarda o preço final de venda.</p>'+
     field('min_stock','Stock mínimo',chosen.minStock,'required type="number" min="0" step="0.001"')+
-    '<label>Tratamento fiscal do artigo<select name="fiscal_treatment"><option value="">Usar regra da categoria</option>'+[['standard','Taxa normal'],['reduced','Taxa reduzida'],['exempt','Isento'],['out_of_scope','Fora do âmbito'],['custom','Taxa personalizada']].map(([v,l])=>'<option value="'+v+'"'+(chosen.fiscalTreatment===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
-    field('fiscal_rate','Taxa de IVA (%)',chosen.fiscalRateBps===null?'':(chosen.fiscalRateBps/100).toFixed(2),'type="number" min="0" max="30" step="0.01"').replace(' required>','>')+
-    field('fiscal_exemption_reason','Motivo da isenção',chosen.fiscalExemptionReason||'','maxlength="250"').replace(' required>','>')+
+    '<label>Tratamento fiscal do artigo<select name="fiscal_treatment"><option value="">Usar regra da categoria</option>'+[['standard','Taxa normal'],['reduced','Taxa reduzida'],['exempt','Isento'],['out_of_scope','Fora do âmbito']].map(([v,l])=>'<option value="'+v+'"'+(chosen.fiscalTreatment===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+    '<p class="shop-help">A taxa é determinada pelo catálogo central, conforme tratamento e vigência. Não é possível introduzir uma taxa livre.</p>'+
+    field('fiscal_exemption_reason','Fundamento legal da isenção ou não sujeição',chosen.fiscalExemptionReason||'','maxlength="250"').replace(' required>','>')+
     '<label><input type="checkbox" name="active" '+(chosen.active?'checked':'')+'> Activo para venda</label>'+
     '<button class="shop-submit" type="submit">Guardar alterações</button></form>':'')+
    (['owner','manager'].includes(role)?catalogControls({kind:'product',id:chosen.id,active:chosen.active,revision:chosen.revision}):'')+
