@@ -739,3 +739,6 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
 @media screen and (max-width:1050px){.shop-layout [data-shop-announcements]{flex:1 1 120px}.shop-layout .shop-brand{max-width:42%}}
 @media screen and (max-width:680px){.shop-layout .shop-header{border-radius:12px}.shop-layout [data-shop-announcements]{display:none}.shop-layout .shop-brand{flex:1 1 auto;max-width:none}}
 @media (prefers-reduced-motion:reduce){.shop-announcement-track{animation:none;white-space:normal}.shop-announcement-repeat{display:none}.shop-header-announcements{max-height:44px;overflow:auto;white-space:normal;mask-image:none}}
+
+/* Dedicated glyphs remain centred and visible in the collapsed rail. */
+@media screen and (min-width:831px){.shop-layout.shop-menu-collapsed .shop-nav-group button{justify-content:center}.shop-layout.shop-menu-collapsed .shop-nav-group button .shop-nav-icon{flex:0 0 24px;display:grid;place-items:center}.shop-layout.shop-menu-collapsed .shop-nav-group button .shop-nav-icon svg{display:block;flex:none}}
