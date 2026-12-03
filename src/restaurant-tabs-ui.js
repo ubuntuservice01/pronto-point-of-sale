@@ -2,7 +2,7 @@ import {prontoForm,prontoButton,prontoField} from './ui/pronto-components.js';
 import {saleReference} from './sale-reference.js';
 import {esc,MONEY,toQuantity} from './supabase-shop-core.js';
 
-import {renderKitchenStatus} from './kitchen-timing.js';
+import {renderKitchenStatus,renderOrderAge,renderOrderBoard} from './kitchen-timing.js';
 const dateTime=new Intl.DateTimeFormat('pt-MZ',{
  timeZone:'Africa/Maputo',dateStyle:'short',timeStyle:'short'
 });
@@ -57,7 +57,7 @@ export function renderCounterQueue({snapshot,role}){
  const priority={pending:0,cancel_review:1,cancelled:2,delivered:3};
  const orders=snapshot.tabs.flatMap(t=>t.items.filter(i=>i.counter_status&&!i.kitchen_status).map(i=>({t,i})))
   .sort((a,b)=>priority[a.i.counter_status]-priority[b.i.counter_status]||Date.parse(a.i.added_at)-Date.parse(b.i.added_at));
- const cards=orders.map(({t,i})=>{
+ const cards=renderOrderBoard(orders,[['pending','Por entregar'],['cancel_review','Em revisão'],['delivered','Entregues'],['cancelled','Cancelados']],entry=>entry.i.counter_status,({t,i})=>{
   const deliver=t.state==='open'&&i.counter_status==='pending'?
    actionForm('counter_deliver',t,'<button type="submit">Marcar como entregue</button>',i):'';
   const review=t.state==='open'&&i.counter_status==='cancel_review'&&['owner','manager'].includes(role)?
@@ -65,8 +65,13 @@ export function renderCounterQueue({snapshot,role}){
     '<option value="">Seleccione</option><option value="returned">Devolvido em condições de venda</option>'+
     '<option value="loss">Aprovar e dar baixa por perda</option><option value="reject">Recusar cancelamento</option>'+
     '</select></label><button type="submit">Guardar decisão</button>',i):'';
-  return '<article class="credit-debt-item"><strong>'+label(t)+' · '+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+'</strong>'+
-   '<span class="credit-tag">'+esc(counterLabels[i.counter_status])+'</span><p>Pedido em '+time(i.added_at)+'</p>'+
+  const reviewPending=i.counter_status==='cancel_review'&&t.state==='open';
+  const waiting=i.counter_status==='pending'&&t.state==='open';
+  return '<article class="credit-debt-item pronto-order-card"><strong>'+label(t)+'</strong>'+
+   '<h3>'+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+'</h3>'+
+   '<span class="credit-tag">'+esc(counterLabels[i.counter_status])+'</span>'+
+   renderOrderAge(reviewPending?i.cancel_requested_at:i.added_at,i.counter_status==='delivered'?i.delivered_at:i.cancel_reviewed_at||i.cancel_requested_at,{active:waiting||reviewPending,label:reviewPending?'Tempo em revisão':'Tempo desde o pedido'})+
+   '<p>Pedido em '+time(i.added_at)+'</p>'+
    counterHistory(i)+deliver+review+'</article>';
  });
  const bills=snapshot.tabs.filter(t=>t.state==='open'&&t.bill_requested_at);
@@ -74,7 +79,7 @@ export function renderCounterQueue({snapshot,role}){
   bills.map(t=>'<p><strong>'+label(t)+'</strong> · '+time(t.bill_requested_at)+'</p>').join('')+
   '<button type="button" data-shop-view="restaurant">Ver mesas a cobrar</button></section>':'';
  return header+billing+'<section class="shop-box"><h3>Entregas e cancelamentos</h3>'+
-  (cards.join('')||'<p class="shop-help">Ainda não há pedidos neste balcão.</p>')+'</section>';
+  (orders.length?cards:'<p class="shop-help">Ainda não há pedidos neste balcão.</p>')+'</section>';
 }
 
 export function renderRestaurantTabs({snapshot,products,role,session,openingRequired,view,activeTabId=null}){
@@ -93,8 +98,8 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
    .sort((a,b)=>Number(a.i.kitchen_status==='ready')-Number(b.i.kitchen_status==='ready')||
     Date.parse(a.i.added_at)-Date.parse(b.i.added_at));
   return header+'<section class="shop-box"><h3>Fila deste balcão</h3>'+
-   (queue.map(({t,i})=>'<article class="credit-debt-item"><strong>'+label(t)+' · '+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+'</strong>'+
-    renderKitchenStatus(i)+
+   (queue.length?renderOrderBoard(queue,[['queued','Na fila'],['preparing','Em preparação'],['ready','Prontos']],entry=>entry.i.kitchen_status,({t,i})=>'<article class="credit-debt-item pronto-order-card"><strong>'+label(t)+'</strong><h3>'+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+'</h3>'+
+    renderKitchenStatus(i)+renderOrderAge(i.added_at,i.kitchen_ready_at,{active:i.kitchen_status!=='ready'})+
     '<p>Enviado em '+time(i.added_at)+'</p>'+
     (i.kitchen_note?'<p>'+esc(i.kitchen_note)+'</p>':'')+
     (i.kitchen_status==='ready'?'':'<form class="shop-form" data-shop-form="restaurant_kitchen_update">'+
@@ -104,7 +109,7 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
      '<details><summary>Cancelar pedido da cozinha</summary>'+
      actionForm('kitchen_cancel',t,'<label>Motivo<textarea name="reason" required minlength="3" maxlength="180"></textarea></label>'+
       '<button type="submit">Confirmar cancelamento</button>',i)+'</details>':'')+
-    '</article>').join('')||'<p class="shop-help">Não há pedidos de cozinha para mostrar.</p>')+'</section>';
+    '</article>'):'<p class="shop-help">Não há pedidos de cozinha para mostrar.</p>')+'</section>';
  }
 
  const tables='<section class="shop-box"><h3>Mesas deste balcão</h3>'+
