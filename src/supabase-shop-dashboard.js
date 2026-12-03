@@ -110,7 +110,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    state.request++;
   }
  };
- let restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false;
+ let restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false,restaurantSelection='';
  const initialOperations=()=>{
   const today=maputoDate();
   return {filters:{...operationsPeriod('week',today),branchId:null,category:'all'},snapshot:null,branches:null,
@@ -342,7 +342,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
   root.innerHTML=renderShopScreen({announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
-   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,transferLineCount,pendingTransfer,
+   draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,aiHistory:prontoAIHistory,aiBusy:prontoAIBusy,aiError:prontoAIError,
@@ -398,7 +398,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(selectFirst){
    routeHistory.clear();resetCatalogScope();resetBranchNotices();receiptPreferences=undefined;
    enabledModules=undefined;navigationPreferences=undefined;navigationRole='cashier';
-   restaurant=null;pendingRestaurant=null;
+   restaurant=null;pendingRestaurant=null;restaurantSelection='';
    restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';
    operationsSequence++;operations=initialOperations();
    counterSummary=null;
@@ -509,7 +509,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   clearPinKPIs(account.userId);
   operationsSequence++;operations=initialOperations();resetBranchNotices();
   resetCustomer();
-  accessBlocked=true;notificationsOpen=false;data=null;restaurant=null;pendingRestaurant=null;shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
+  accessBlocked=true;notificationsOpen=false;data=null;restaurant=null;pendingRestaurant=null;restaurantSelection='';shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
   operationsCharts.clear();
   root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
    '<h2>Acesso ao Pronto POS encerrado</h2><p role="alert">'+esc(message)+'</p>'+
@@ -1872,6 +1872,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    quantity.focus();
    return;
   }
+  if(el.hasAttribute('data-restaurant-select')){
+   if(view!=='restaurant'||!authorizedView('restaurant')||!restaurant||accessBlocked||client.isScreenLocked?.())return;
+   const key=el.dataset.restaurantSelect;
+   if(!restaurant.tables.some(t=>'table:'+t.id===key)&&!restaurant.tabs.some(t=>t.state==='open'&&'tab:'+t.id===key))return;
+   restaurantSelection=key;render();
+   root.querySelector('[data-restaurant-select="'+CSS.escape(key)+'"]')?.focus({preventScroll:true});
+   if(window.matchMedia('(max-width:900px)').matches)root.querySelector('.restaurant-detail-panel')?.scrollIntoView({block:'start',behavior:'instant'});
+   return;
+  }
   if(el.hasAttribute('data-restaurant-refresh')){
    if(['restaurant','kitchen','counter'].includes(view))void safeLoad();
    return;
@@ -2061,7 +2070,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(busy){el.value=branchId;return;}
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
    if(!branches.some(b=>b.id===el.value))return;
-   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';restaurant=null;shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';restaurant=null;restaurantSelection='';shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}
@@ -2794,6 +2803,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      client.kitchenCancel(scope.business_id,scope.branch_id,payload.tab_id,payload.item_id,payload.reason):
      client.restaurantAction(command,{...scope,operation_id:pendingRestaurant.id}));
     pendingRestaurant=null;
+    if(command==='tab_open'&&view==='restaurant'&&typeof result?.id==='string')restaurantSelection='tab:'+result.id;
+    if(command==='tab_pay'||command==='tab_cancel')restaurantSelection='';
     if(command==='tab_pay'){
      confirmCustomer({total:payload.expected_total_cents,received:payload.method==='cash'?payload.cash_received_cents:null,
       change:payload.method==='cash'?result.change_cents:null});

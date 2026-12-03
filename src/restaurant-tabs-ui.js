@@ -1,4 +1,4 @@
-import {prontoForm,prontoButton,prontoField} from './ui/pronto-components.js';
+import {prontoCard,prontoForm,prontoButton,prontoField} from './ui/pronto-components.js';
 import {saleReference} from './sale-reference.js';
 import {esc,MONEY,toQuantity} from './supabase-shop-core.js';
 
@@ -77,7 +77,20 @@ export function renderCounterQueue({snapshot,role}){
   (cards.join('')||'<p class="shop-help">Ainda não há pedidos neste balcão.</p>')+'</section>';
 }
 
-export function renderRestaurantTabs({snapshot,products,role,session,openingRequired,view,activeTabId=null}){
+// Legacy snapshots expose the table name but not the tab's table_id.
+ // Only link an occupied table when the match is unambiguous. An ambiguous
+ // name (including a walk-in reference) must never auto-select a charge.
+export function restaurantTableMap(snapshot){
+ const open=snapshot.tabs.filter(t=>t.state==='open');
+ return snapshot.tables.map(table=>{
+  const explicit=open.filter(t=>t.table_id===table.id);
+  const legacy=open.filter(t=>!Object.hasOwn(t,'table_id')&&t.label===table.name);
+  const uniqueName=snapshot.tables.filter(t=>t.name===table.name).length===1;
+  const tab=table.occupied?(explicit.length===1?explicit[0]:explicit.length===0&&uniqueName&&legacy.length===1?legacy[0]:null):null;
+  return {table,tab,status:!table.occupied?'free':tab?.bill_requested_at?'bill':'occupied'};
+ });
+}
+export function renderRestaurantTabs({snapshot,products,role,session,openingRequired,view,activeTabId=null,tableMap=false,selection=''}){
  const kitchen=view==='kitchen';
  const comanda=role==='comanda';
  const header='<section class="shop-box"><h3>'+(kitchen?'Pedidos da cozinha':'Mesas e pedidos')+'</h3>'+
@@ -107,21 +120,30 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
     '</article>').join('')||'<p class="shop-help">Não há pedidos de cozinha para mostrar.</p>')+'</section>';
  }
 
- const tables='<section class="shop-box"><h3>Mesas deste balcão</h3>'+
+ const mapMode=tableMap&&!comanda;
+ const mapped=mapMode?restaurantTableMap(snapshot):[];
+ const currentTable=mapMode?mapped.find(m=>'table:'+m.table.id===selection):null;
+ const currentTab=mapMode?(currentTable?.tab||open.find(t=>'tab:'+t.id===selection)):null;
+ const tableCreate=['cashier','comanda'].includes(role)?'':prontoForm({className:'shop-form',attributes:{'data-shop-form':'restaurant_table_create'},bodyHTML:prontoField({name:'name',label:'Nome da mesa',required:true,attributes:{maxlength:60,placeholder:'Mesa 1'}})+prontoButton({label:'Adicionar mesa',type:'submit',variant:'primary'})});
+ const tables=mapMode?prontoCard({title:'Mesas deste balcão',className:'shop-box restaurant-map-card',bodyHTML:
+  '<div class="restaurant-map-legend">'+[['free','Livres'],['occupied','Ocupadas'],['bill','Aguardam pagamento']].map(([key,text])=>'<span data-state="'+key+'"><i aria-hidden="true"></i>'+text+' <strong>'+mapped.filter(m=>m.status===key).length+'</strong></span>').join('')+'</div>'+ 
+  (mapped.length?'<div class="restaurant-table-map">'+mapped.map(({table,tab,status})=>'<button type="button" class="restaurant-table-tile" data-restaurant-select="'+esc('table:'+table.id)+'" data-state="'+status+'" aria-pressed="'+String(currentTable?.table.id===table.id||!!(currentTab&&tab?.id===currentTab.id))+'"><span class="restaurant-tile-state"><i aria-hidden="true"></i>'+({free:'Livre',occupied:'Ocupada',bill:'Aguarda pagamento'}[status])+'</span><strong>'+esc(table.name)+'</strong><span class="restaurant-tile-meta">'+(tab?tab.items.filter(i=>i.counter_status!=='cancelled'&&i.kitchen_status!=='cancelled').length+' artigo(s)':status==='free'?'Abrir atendimento':'Consultar atendimento')+'</span>'+(tab&&Number.isSafeInteger(tab.total_cents)?'<span class="restaurant-tile-total">'+MONEY(tab.total_cents)+'</span>':'')+'</button>').join('')+'</div>':'<p class="shop-help">Ainda não há mesas configuradas.</p>')+
+  (tableCreate?'<details class="restaurant-create-table"><summary>Adicionar mesa</summary>'+tableCreate+'</details>':'')+
+  '<div class="restaurant-open-list"><h4>Atendimentos abertos</h4>'+(open.length?open.map(t=>'<button type="button" class="pronto-button restaurant-open-tab" data-restaurant-select="'+esc('tab:'+t.id)+'" aria-pressed="'+String(currentTab?.id===t.id)+'"><span>'+label(t)+'<small>'+time(t.opened_at)+(t.bill_requested_at?' · Conta pedida':'')+'</small></span><strong>'+MONEY(t.total_cents)+'</strong></button>').join(''):'<p class="shop-help">Sem atendimentos abertos.</p>')+'</div>'}):'<section class="shop-box"><h3>Mesas deste balcão</h3>'+
   (snapshot.tables.map(t=>'<p><strong>'+esc(t.name)+'</strong> · '+(t.occupied?'Ocupada':'Livre')+'</p>').join('')||
     '<p class="shop-help">Ainda não há mesas configuradas.</p>')+
   (['cashier','comanda'].includes(role)?'':prontoForm({className:'shop-form',attributes:{'data-shop-form':'restaurant_table_create'},bodyHTML:prontoField({name:'name',label:'Nome da mesa',required:true,attributes:{maxlength:60,placeholder:'Mesa 1'}})+prontoButton({label:'Adicionar mesa',type:'submit',variant:'primary'})}))+'</section>';
- const start='<section class="shop-box"><h3>Abrir mesa</h3>'+
+ const start='<section class="shop-box"><h3>'+(currentTable?.status==='free'?'Abrir '+esc(currentTable.table.name):'Abrir mesa')+'</h3>'+
   '<form data-shop-form="restaurant_tab_open" class="shop-form">'+
   '<label>Mesa<select name="table_id"><option value="">Sem mesa</option>'+
-  snapshot.tables.filter(t=>!t.occupied).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+
+  snapshot.tables.filter(t=>!t.occupied).map(t=>'<option value="'+esc(t.id)+'"'+(currentTable?.status==='free'&&currentTable.table.id===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+
   '</select></label><label>Cliente ou referência<input name="customer_label" maxlength="60" '+
   'placeholder="Obrigatório quando não há mesa"></label>'+prontoButton({label:'Abrir mesa',type:'submit',variant:'primary'})+'</form></section>';
- const selected=activeTabId===null?open:open.filter(t=>t.id===activeTabId);
+ const selected=mapMode?(currentTab?[currentTab]:[]):activeTabId===null?open:open.filter(t=>t.id===activeTabId);
  const picker=comanda&&open.length?'<label>Seleccionar atendimento<select id="comanda-tab">'+
   '<option value="">Seleccione</option>'+open.map(t=>'<option value="'+esc(t.id)+'"'+(activeTabId===t.id?' selected':'')+'>'+
    label(t)+(t.bill_requested_at?' · Aguarda pagamento':'')+'</option>').join('')+'</select></label>':'';
- const orders='<section class="shop-box"><h3>Atendimentos abertos</h3>'+picker+
+ const orders='<section class="shop-box restaurant-attendance-card"><h3>'+(mapMode?'Atendimento e cobrança':'Atendimentos abertos')+'</h3>'+picker+
   (selected.map(t=>{
    const preparing=t.items.some(i=>['queued','preparing'].includes(i.kitchen_status));
    const counterPending=t.items.some(i=>['pending','cancel_review'].includes(i.counter_status));
@@ -158,7 +180,8 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
     '<p>Aberta em '+time(t.opened_at)+'</p>'+(lines?'<ul>'+lines+'</ul>':'')+close+bill+add+'</article>';
   }).join('')||(open.length?'<p class="shop-help">Seleccione uma mesa para atender.</p>':'<p class="shop-help">Sem atendimentos abertos.</p>'))+'</section>';
  const paid=snapshot.tabs.filter(t=>t.state==='paid');
- return header+'<div class="shop-two">'+tables+start+'</div>'+orders+
+ const mapPanel=currentTab?orders:currentTable&&currentTable.status!=='free'?prontoCard({title:currentTable.table.name,className:'shop-box',description:'Não foi possível identificar esta comanda de forma inequívoca. Escolha o atendimento correcto na lista de atendimentos abertos antes de cobrar.'}):start;
+ return header+(mapMode?'<div class="restaurant-map-layout">'+tables+'<aside class="restaurant-detail-panel" aria-label="Atendimento seleccionado">'+mapPanel+'</aside></div>':'<div class="shop-two">'+tables+start+'</div>'+orders)+
   (!comanda&&paid.length?'<section class="shop-box"><h3>Mesas pagas recentemente</h3>'+
    paid.map(t=>'<p>'+label(t)+' · '+MONEY(t.total_cents)+' · '+time(t.closed_at)+
     ' · Venda '+esc(saleReference(t.sale_id,t.closed_at)||'—')+'</p>').join('')+'</section>':'');
