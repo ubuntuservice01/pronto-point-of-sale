@@ -2,6 +2,7 @@ import {esc,MONEY} from './supabase-shop-core.js';
 import {showBusinessMenuItem} from './business-modules.js';
 import {icon} from './icons.js';
 import {chartPanel} from './operations-charts.js';
+import {reportProfitAvailable} from './supabase-reports-ui.js';
 
 const operationsCategories=[
  ['all','Todos os tipos'],['sales','Vendas e devoluções'],['cash','Caixa e turnos'],
@@ -110,7 +111,7 @@ export function renderExecutiveDashboard({report,financialError='',loading=false
   ['Vendas líquidas',money(t.net),'Vendas menos devoluções'],
   ['Recebimentos líquidos',money(t.received),'Pagamentos efectivamente registados'],
   ['Despesas',money(t.expenses),'Despesas registadas no período'],
-  ['Lucro líquido estimado',t.unknownCosts>0?'Indisponível':money(t.netProfit),'Não equivale ao lucro contabilístico']
+  ['Lucro líquido estimado',!reportProfitAvailable(t,t.netProfit)?'Indisponível':money(t.netProfit),'Não equivale ao lucro contabilístico']
  ];
  const more=[
   ['Vendas realizadas',numeric(t.salesCount),'Transacções registadas'],
@@ -160,7 +161,7 @@ export function renderExecutiveDashboard({report,financialError='',loading=false
   (trendFetchedAt?'<p class="executive-chart-time">Evolução actualizada em '+esc(dateTime.format(new Date(trendFetchedAt)))+'</p>':'')+
   renderOperationsTrend(trend,trendError,loading)+'</article>'+
   '<article class="shop-box executive-chart"><h3>Comparação financeira</h3><p class="shop-help">Valores do período; lucro estimado não equivale a saldo de caixa.</p>'+
-  signedBars([{label:'Vendas líquidas',value:t.net},{label:'Recebimentos líquidos',value:t.received},{label:'Despesas',value:t.expenses,tone:'expense'},{label:'Lucro líquido estimado',value:t.unknownCosts>0?null:t.netProfit}],'financial')+'</article></div>'+
+  signedBars([{label:'Vendas líquidas',value:t.net},{label:'Recebimentos líquidos',value:t.received},{label:'Despesas',value:t.expenses,tone:'expense'},{label:'Lucro líquido estimado',value:!reportProfitAvailable(t,t.netProfit)?null:t.netProfit}],'financial')+'</article></div>'+
   '<div class="executive-charts"><article class="shop-box executive-chart"><h3>Vendas por produto</h3><p class="shop-help">Até seis produtos com maior valor de vendas no relatório.</p>'+productVisual+'</article>'+
   '<article class="shop-box executive-chart"><h3>Recebimentos por meio</h3><p class="shop-help">Valores líquidos por meio de pagamento.</p>'+paymentVisual+legend+
   (!pieAllowed&&methods.some(p=>p.amount<0)?'<p class="shop-help">Existem valores negativos; a distribuição é apresentada em lista, sem percentagens.</p>':'')+'</article></div>'+

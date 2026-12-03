@@ -1,5 +1,6 @@
 // Physical stock reconciliation report. Read-only and scoped to the authorised branch.
 import {esc} from './supabase-shop-core.js';
+import {prontoKPIGroup} from './ui/pronto-components.js';
 
 const iso=date=>/^\d{4}-\d{2}-\d{2}$/.test(String(date||''))&&!Number.isNaN(Date.parse(date+'T00:00:00Z')) &&
  new Date(Date.parse(date+'T00:00:00Z')).toISOString().slice(0,10)===date;
@@ -88,6 +89,8 @@ export function renderStockConferenceView(snapshot,{period='1',today,customFrom=
  return form+'<section class="shop-box"><h3>Resultado · '+esc(snapshot.rows.length)+' produtos</h3>'+
   '<p class="shop-help">Filial: '+esc(branchName)+' · '+esc(snapshot.from)+' a '+esc(snapshot.to)+
   '. O Excel calcula a diferença quando preencher a contagem física.</p>'+
+  prontoKPIGroup({items:[['Produtos no relatório',snapshot.rows.length],['Com vendas no período',snapshot.rows.filter(r=>r.sold>0).length],
+   ['Sem vendas no período',snapshot.rows.filter(r=>r.sold===0).length]]})+
   '<div class="document-export-actions">'+
   '<button class="shop-submit" type="button" data-stock-conference-xlsx>⬇ Descarregar Excel</button>'+
   '<button class="secondary" type="button" data-stock-conference-pdf>🖨 PDF para conferência</button></div>'+
