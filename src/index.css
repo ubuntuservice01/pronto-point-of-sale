@@ -323,3 +323,38 @@
  .pronto-admin-shell .pronto-admin-fields {grid-template-columns:minmax(0,1fr)}
  .pronto-admin-shell .pronto-admin-form>.primary {width:100%}
 }
+
+/* Phase 8: financial and accounting presentation, screen only. */
+@media screen{
+ .shop-layout .finance-summary{margin:0 0 16px;min-width:0}
+ .shop-layout .finance-summary h4{margin:0 0 6px;font-size:16px;color:#203345}
+ .shop-layout .finance-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin:10px 0}
+ .shop-layout .finance-kpi{min-width:0;background:#fff;border:1px solid #dce5e7;border-radius:10px;padding:15px;display:grid;gap:8px;align-content:start}
+ .shop-layout .finance-kpi dt{font-size:12px;color:#43545f;font-weight:650}
+ .shop-layout .finance-kpi dd{margin:0;color:#203345;font-size:clamp(17px,1.6vw,25px);font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .shop-layout .finance-kpi[data-tone="warning"] dd{color:#80500c}
+ .shop-layout .finance-workspace{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px}
+ .shop-layout .finance-state[data-tone="warning"]{background:#fff3d9;color:#80500c}
+ .shop-layout .finance-state[data-tone="success"]{background:#e5f5ec;color:#116344}
+ .shop-layout .fiscal-workspace-index,.shop-layout .fiscal-workspace-panel{min-width:0;background:#fff;border:1px solid #dce5e7;border-radius:12px;margin-bottom:16px;scroll-margin-top:16px}
+ .shop-layout .fiscal-workspace-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px}
+ .shop-layout .fiscal-workspace-nav button{min-height:44px;background:#fff;border:1px solid #c7d4da;border-radius:8px;color:#344b50;font-weight:650;text-align:left;padding:10px}
+ .shop-layout .fiscal-workspace-nav button:focus-visible,.shop-layout .fiscal-workspace-panel button:focus-visible{outline:2px solid #096b57;outline-offset:2px}
+ .shop-layout .fiscal-workspace-panel>h3{font-size:18px;line-height:1.4}
+ .shop-layout .fiscal-workspace-panel>h4{margin-top:20px;border-top:1px solid #e7ecee;padding-top:14px}
+ .shop-layout .fiscal-workspace-panel .shop-form{gap:10px}
+ .shop-layout .fiscal-table-wrap{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border:1px solid #dce5e7;border-radius:8px;margin:12px 0}
+ .shop-layout .fiscal-data-table{min-width:640px;font-variant-numeric:tabular-nums}
+ .shop-layout .fiscal-trial-table .fiscal-data-table{min-width:1100px}
+ .shop-layout .fiscal-data-table tfoot :is(td,th){background:#edf3f5;font-weight:750;border-top:2px solid #c7d4da}
+ .shop-layout .fiscal-status{padding:12px;border:1px solid #dce5e7;border-radius:8px}
+ .shop-layout .fiscal-status[data-tone="warning"]{background:#fff8e8;color:#80500c}
+ .shop-layout .fiscal-status[data-tone="success"]{background:#e5f5ec;color:#116344}
+ .shop-layout .fiscal-workspace-panel [role="alert"]{border-left:3px solid #b42333;padding:10px;background:#fff1f2;color:#8b2433}
+}
+@media screen and (max-width:680px){
+ .shop-layout .finance-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .shop-layout .finance-kpi{padding:11px}
+ .shop-layout .finance-workspace{grid-template-columns:minmax(0,1fr)}
+ .shop-layout .fiscal-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

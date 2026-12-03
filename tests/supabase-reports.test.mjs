@@ -88,3 +88,10 @@ test('executive dashboard uses report values, escapes product names and does not
  assert.doesNotMatch(renderExecutiveDashboard({report:{...report,methods:[{name:'cash',amount:-100}]} }),/conic-gradient/);
  assert.doesNotMatch(renderExecutiveDashboard({financialError:'Sem acesso'}),/0,00 MT/);
 });
+
+test('financial summaries group operational values and avoid duplicated IVA metrics',()=>{
+ const html=renderReportsView({report:normalizeReports(raw),from:'2026-10-01',to:'2026-10-15'});
+ assert.match(html,/Desempenho do período/);
+ assert.match(html,/Indicadores de IVA/);
+ assert.equal((html.match(/<dt>Vendas sem IVA<\/dt>/g)||[]).length,1);
+});

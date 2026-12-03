@@ -2,6 +2,7 @@ import {catalogControls} from './ui/pronto-catalog-controls.js';
 // Supabase customer/credit screens. All user values escaped before interpolation.
 // Data is read only through the authorised RPC; mutations are submitted separately.
 import {esc,MONEY} from './supabase-shop-core.js';
+import {financeSummary} from './supabase-reports-ui.js';
 import {DEBT_STATES,searchCustomers} from './supabase-credit-core.js';
 import {brandedDocumentHTML} from './supabase-document-branding.js';
 const input=(name,label,type='text',extra='')=>'<label>'+esc(label)+'<input name="'+esc(name)+'" type="'+type+'" '+extra+' required></label>';
@@ -63,7 +64,9 @@ export function renderCreditView({view,credit,role,query='',filter='open',sessio
   const chosen=credit.customers.find(c=>c.id===selectedCustomerId);
   const history=chosen?credit.sales.filter(s=>s.customerId===chosen.id):[];
   const debts=chosen?credit.debts.filter(d=>d.customerId===chosen.id):[];
-  return '<div class="shop-two">'+panel('Clientes',
+  return financeSummary('Carteira de clientes',[
+   ['Clientes carregados',credit.customers.length],['Clientes activos',active.length],['Crédito bloqueado',active.filter(c=>c.creditBlocked).length]
+  ],'Resumo dos clientes autorizados nesta consulta.')+'<div class="shop-two finance-workspace">'+panel('Clientes',
    '<label>Pesquisar cliente<input type="search" id="shop-customer-search" value="'+esc(query)+'" placeholder="Nome ou contacto"></label>'+
    '<div class="credit-list">'+(customers.length?customers.map(c=>
     '<button type="button" class="credit-list-item" data-credit-customer="'+esc(c.id)+'"><strong>'+esc(c.name)+'</strong><small>'+esc(c.phone||'Sem contacto')+
@@ -94,7 +97,12 @@ export function renderCreditView({view,credit,role,query='',filter='open',sessio
  }
  const debts=credit.debts.filter(d=>filter==='all'||(filter==='open'&&d.balance>0)||d.state===filter);
  const due=credit.debts.filter(d=>d.state==='vencido');
- return '<div class="shop-two">'+panel('Gestão de dívidas',
+ const outstanding=credit.debts.filter(d=>d.balance>0);
+ return financeSummary('Contas a receber',[
+  ['Saldo em aberto na lista',money(outstanding.reduce((sum,d)=>sum+d.balance,0))],
+  ['Dívidas em aberto',outstanding.length],['Saldo vencido na lista',money(due.reduce((sum,d)=>sum+d.balance,0)),due.length?'warning':'neutral'],
+  ['Dívidas vencidas',due.length,due.length?'warning':'neutral']
+ ],'Totais dos registos carregados, antes do filtro de estado; não equivalem ao saldo contabilístico global.')+'<div class="shop-two finance-workspace">'+panel('Gestão de dívidas',
   (['owner','manager','finance'].includes(role)&&due.length?
    '<p class="credit-warning">'+due.length+' dívida(s) vencida(s) exigem acompanhamento.</p>':'')+
   '<label>Filtrar dívidas<select id="shop-debt-filter">'+
@@ -103,7 +111,7 @@ export function renderCreditView({view,credit,role,query='',filter='open',sessio
   '<div class="credit-list">'+(debts.length?debts.map(d=>{
    const customer=credit.customers.find(x=>x.id===d.customerId);
    return '<article class="credit-debt-item"><strong>'+esc(customer?.name||'Cliente')+'</strong>'+
-    '<span class="credit-tag">'+esc(DEBT_STATES[d.state]||d.state)+'</span>'+
+    '<span class="credit-tag finance-state" data-tone="'+(d.state==='vencido'?'warning':d.balance<=0?'success':'neutral')+'">'+esc(DEBT_STATES[d.state]||d.state)+'</span>'+
     '<p>Saldo: <strong>'+money(d.balance)+'</strong> de '+money(d.original)+'</p>'+
     '<small>Vencimento: '+date(d.dueOn)+' · Venda '+esc(String(d.saleId||'').slice(0,8))+'</small>'+
     '<div class="credit-debt-actions"><button type="button" data-credit-receipt="'+esc(d.id)+'">Extrato / recibo</button>'+
