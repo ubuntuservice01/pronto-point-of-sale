@@ -71,3 +71,18 @@ test('PIN never locks after product saves; idle protects genuinely inactive sess
  assert.match(shop,/await execute\(action,payload,action==='product_create'\?/);
  assert.match(shop,/if\(action==='product_create'\)view='products'/);
 });
+
+test('Merchant header keeps a single brand, accessible profile and existing account actions',()=>{
+ const html=shell();
+ assert.match(html,/class="shop-header"/);
+ assert.match(html,/class="shop-profile-avatar"/);
+ assert.match(html,/class="shop-profile-caption">dono@exemplo.co.mz/);
+ assert.match(html,/data-shop-logout/);
+ assert.match(html,/data-shop-notifications/);
+ assert.match(html,/data-shop-clock/);
+ assert.equal((html.match(/class="shop-header"/g)||[]).length,1);
+ const css=read('src/shop-sidebar.css');
+ assert.match(css,/position:fixed;inset:0 0 auto;z-index:100/);
+ assert.match(css,/padding-top:var\(--shop-header-height\)/);
+ assert.match(css,/height:calc\(100dvh - var\(--shop-header-height\)\)/);
+});
