@@ -539,3 +539,30 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
  .shop-layout .executive-kpi-icon{width:28px;height:28px}
  .shop-layout .executive-kpi-icon svg{width:16px;height:16px}
 }
+
+/* Interactive executive dashboard: enhanced locally; static charts remain a resilient fallback. */
+@media screen{
+ .shop-layout .executive-chart-enhance{min-width:0;width:100%}
+ .shop-layout .executive-chart-mount{width:100%;height:265px;min-width:0}
+ .shop-layout .executive-primary-charts .executive-chart-mount{height:295px}
+ .shop-layout .executive-chart-mount[hidden]{display:none}
+ .shop-layout .executive-chart-mount.executive-spark{height:42px}
+ .shop-layout .executive-chart-enhance.is-chart-ready>div.executive-chart-fallback{display:none}
+ .shop-layout .executive-chart-enhance:not(.is-chart-ready)>details>summary{display:none}
+ .shop-layout .executive-chart-enhance.is-chart-ready>details{margin-top:4px}
+ .shop-layout .executive-chart-enhance.is-chart-ready>details>summary{display:flex}
+ .shop-layout .executive-kpi .executive-chart-enhance{margin-top:auto}
+ .shop-layout .executive-chart{padding:19px}
+ .shop-layout .executive-insights{margin:0 0 16px;padding:17px;background:#f1f7f5;border:1px solid #d7e6e0;border-radius:12px}
+ .shop-layout .executive-insights h3{font-size:16px;margin:0 0 12px;color:#203345}
+ .shop-layout .executive-insights>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+ .shop-layout .executive-insights article{background:#fff;border:1px solid #dce5e7;padding:12px;border-radius:8px;display:grid;gap:7px;min-width:0}
+ .shop-layout .executive-insights small{color:#52666c;font-size:12px}
+ .shop-layout .executive-insights strong{color:#203345;font-size:14px;overflow-wrap:anywhere}
+}
+@media screen and (max-width:680px){
+ .shop-layout .executive-chart{padding:13px}
+ .shop-layout .executive-chart-mount{height:235px}
+ .shop-layout .executive-primary-charts .executive-chart-mount{height:260px}
+ .shop-layout .executive-kpi .executive-chart-mount.executive-spark{height:36px}
+}

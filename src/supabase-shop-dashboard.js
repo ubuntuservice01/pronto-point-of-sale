@@ -6,6 +6,7 @@ import {cashNoticeLabels,canReceiveCashNotice,renderCashNoticeQueue} from './cas
 import {renderRestockDecisions} from './restock-requests-ui.js';
 import {canReceiveTransfer,renderIncomingTransfers} from './supabase-transfers-ui.js';
 import {operationsBranchOptions,renderOperationsResults,operationsPeriod,operationsTrendRanges} from './operations-dashboard.js';
+import {createOperationsCharts} from './operations-charts.js';
 import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js';
 import {createShopRouteHistory} from './shop-route-history.js';
 import {receiptSettingsFromForm,renderReceiptSettingsPreview,sampleSaleReceipt} from './sale-receipt-settings-ui.js';
@@ -59,6 +60,8 @@ const confirmShop=message=>{
 export async function mountSupabaseMerchantPilot({root,client,account,onLogout}){
  if(!account?.grants?.length||account.ubuntuAdmin)throw Error('shop_access_required');
  const aborter=new AbortController(),signal=aborter.signal;
+ const operationsCharts=createOperationsCharts(root);
+ signal.addEventListener('abort',operationsCharts.clear,{once:true});
  let grant=account.grants[0],branches=[],branchId='',data=null,cart=[],
   view=defaultShopView(grant.role),
   method='cash',discount='0',query='',notice='',busy=false,pending=null,pendingCSV=null,
@@ -339,6 +342,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,aiHistory:prontoAIHistory,aiBusy:prontoAIBusy,aiError:prontoAIError,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
+  void operationsCharts.sync();
   hydrateProductPhotos();
   syncCustomer();
   void mountCustomerDisplaySettings(root.querySelector('[data-customer-display-settings]'),customerBridge);
@@ -484,6 +488,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   operationsSequence++;operations=initialOperations();resetBranchNotices();
   resetCustomer();
   accessBlocked=true;notificationsOpen=false;data=null;restaurant=null;pendingRestaurant=null;shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
+  operationsCharts.clear();
   root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
    '<h2>Acesso ao Pronto POS encerrado</h2><p role="alert">'+esc(message)+'</p>'+
    '<p class="form-hint">A verificação é automática. Nenhum dado comercial fica disponível enquanto o acesso estiver bloqueado.</p>'+
@@ -717,6 +722,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(!target)return;
   target.innerHTML=renderOperationsResults({...operations,modules:enabledModules,activeBranchId:branchId,
    restaurantEnabled:grant.businessType!=='pharmacy'&&showBusinessMenuItem('restaurant',enabledModules)});
+  void operationsCharts.sync();
  };
  const loadOperations=async({page=0,quiet=false}={})=>{
   if(view!=='operations'||!authorizedView('operations')||accessBlocked||client.isScreenLocked?.())return;

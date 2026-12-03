@@ -122,3 +122,26 @@ test('Operations trend shows genuine values and gaps, not artificial zeros',()=>
  assert.match(dashboard,/Central/);
  assert.match(dashboard,/Energia/);
 });
+
+import {buildChartOption,chartPanel} from '../src/operations-charts.js';
+test('Interactive charts preserve cents, negative amounts and missing intervals',()=>{
+ const option=buildChartOption({type:'line',labels:['01/10','02/10','03/10'],series:[{name:'Vendas',data:[45000,null,-1000]}]},{reducedMotion:true});
+ assert.deepEqual(option.series[0].data,[450,null,-10]);
+ assert.equal(option.series[0].connectNulls,false);
+ assert.equal(option.animation,false);
+ assert.equal(option.tooltip.renderMode,'richText');
+ const bars=buildChartOption({type:'bar',items:[{label:'<Produto>',value:45000},{label:'Sem valor',value:null},{label:'Devolução',value:-1000}]});
+ assert.deepEqual(bars.series[0].data.map(x=>x.value),[-10,450]);
+ const pie=buildChartOption({type:'donut',items:[{label:'M-Pesa',value:30000}]});
+ assert.equal(pie.series[0].data[0].value,300);
+ const html=chartPanel('test',{type:'bar',items:[{label:'"><script>',value:100}]},'<p>Valores</p>',{details:true});
+ assert.doesNotMatch(html,/<script>/);
+ assert.match(html,/Ver valores exactos/);
+});
+test('Merchant analytics retains local fallback and shows data-derived insights',()=>{
+ const html=renderExecutiveDashboard({report:normalizeReports(raw),trend:[{from:'2026-10-01',to:'2026-10-01',net:45000,expenses:3000},{from:'2026-10-02',to:'2026-10-02',net:0,expenses:0}]});
+ for(const key of ['sales-trend','financial','products','payments','branches','expenses','kpi-0','kpi-2'])assert.ok(html.includes('data-operations-chart="'+key+'"'),key);
+ assert.match(html,/Leitura do negócio/);
+ assert.match(html,/Arroz/);
+ assert.match(html,/conic-gradient/);
+});
