@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {releasePayload,normalizeReleaseSnapshot,renderReleaseControl} from '../src/release-control.js';
+const git='a'.repeat(40),manifest='b'.repeat(64),v={version:'0.14.0',revision:1,action:'test_review',fiscal_impact:true,git_revision:git,manifest_sha256:manifest};
+const fields=(extra={})=>new Map(Object.entries({evidence:'QA-001',reason:'Relatório de testes arquivado',...extra}));
+test('new version is immutable identity with explicit impact',()=>{const p=releasePayload(fields({version:v.version,git,manifest,impact:'yes'}),'new',{items:[]});assert.equal(p.p_fiscal_impact,true);assert.equal(p.p_expected,0);assert.throws(()=>releasePayload(fields({version:v.version,git,manifest,impact:''}),'new',{items:[]}));});
+test('approval needs external reference if fiscal impact',()=>{assert.throws(()=>releasePayload(fields({action:'approve'}),v.version,{items:[v]}));assert.equal(releasePayload(fields({action:'approve',at:'AT-REF'}),v.version,{items:[v]}).p_at_reference,'AT-REF');});
+test('deployment cannot skip approval or change manifest',()=>{assert.throws(()=>releasePayload(fields({action:'record_deploy',manifest}),v.version,{items:[v]}));assert.throws(()=>releasePayload(fields({action:'record_deploy',manifest:git}),v.version,{items:[{...v,action:'approve'}]}));assert.equal(releasePayload(fields({action:'record_deploy',manifest}),v.version,{items:[{...v,action:'approve'}]}).p_manifest_sha256,manifest);});
+test('withdrawn release cannot be reopened',()=>assert.throws(()=>releasePayload(fields({action:'approve',at:'AT-REF'}),v.version,{items:[{...v,action:'withdraw'}]})));
+test('empty register is explicit',()=>{const r=normalizeReleaseSnapshot({items:[],total:0,page:0});assert.match(renderReleaseControl(r),/0 versões registadas/);assert.throws(()=>normalizeReleaseSnapshot({items:[v],total:1,page:0}));});
