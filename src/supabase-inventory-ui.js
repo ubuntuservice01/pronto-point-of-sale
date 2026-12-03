@@ -1,3 +1,4 @@
+import {prontoCard,prontoKPIGroup,prontoTable} from './ui/pronto-components.js';
 import {catalogControls} from './ui/pronto-catalog-controls.js';
 // Authenticated inventory administration and alerts. Snapshot from protected RPC.
 import {esc,MONEY,UNIT_OPTIONS} from './supabase-shop-core.js';
@@ -7,7 +8,7 @@ import {pharmacyExpiryBuckets} from './pharmacy-batches.js';
 const qty=x=>new Intl.NumberFormat('pt-PT',{maximumFractionDigits:3}).format(Number(x)||0);
 const str=x=>String(x??'');
 const field=(name,label,value='',attrs='')=>'<label>'+esc(label)+'<input name="'+name+'" value="'+esc(value)+'" '+attrs+'></label>';
-const box=(title,body,note='')=>'<section class="shop-box"><h3>'+esc(title)+'</h3>'+(note?'<p class="shop-help">'+esc(note)+'</p>':'')+body+'</section>';
+const box=(title,body,note='')=>prontoCard({title,description:note,bodyHTML:body,className:'shop-box'});
 export function normalizeInventorySnapshot(raw){
  if(!raw||!Array.isArray(raw.products)||!Array.isArray(raw.batches)||!Array.isArray(raw.movements)||!Array.isArray(raw.suggestions))throw Error('inventory_snapshot_invalid');
  return {
@@ -56,20 +57,62 @@ const options=items=>items.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'
 export function stockSummary(title,items,note=''){
  return '<section class="stock-summary" aria-label="'+esc(title)+'"><h3>'+esc(title)+'</h3>'+
   (note?'<p class="shop-help">'+esc(note)+'</p>':'')+
-  '<dl class="stock-kpis">'+items.map(([label,value,tone='neutral'])=>
-   '<div class="stock-kpi" data-tone="'+esc(tone)+'"><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>';
+  prontoKPIGroup({items,className:'stock-kpis',itemClass:'stock-kpi'})+'</section>';
+}
+export function productStockState(p){
+ return !p.active?{label:'Inactivo',tone:'neutral'}:p.stock<=0?{label:'Esgotado',tone:'danger'}:
+  p.minStock>0&&p.stock<p.minStock?{label:'Stock baixo',tone:'warning'}:{label:'Em stock',tone:'success'};
+}
+const searchText=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
+export function inventoryBatchState(batch,today,{businessType='general',alertDays=30}={}){
+ if(!(batch.qty>0))return {label:'Sem saldo',tone:'neutral'};
+ if(!batch.expiry)return {label:'Sem validade',tone:businessType==='pharmacy'?'warning':'neutral'};
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(batch.expiry)||!/^\d{4}-\d{2}-\d{2}$/.test(today||''))
+  return {label:'Data por verificar',tone:'warning'};
+ const expiry=Date.parse(batch.expiry+'T00:00:00Z'),base=Date.parse(today+'T00:00:00Z');
+ if(!Number.isFinite(expiry)||!Number.isFinite(base))return {label:'Data por verificar',tone:'warning'};
+ const days=(expiry-base)/86400000;
+ if(days<0||(businessType==='pharmacy'&&days===0))return {label:'Vencido',tone:'danger'};
+ if(days<=(businessType==='pharmacy'?90:alertDays))return {label:days===0?'Vence hoje':'Validade próxima',tone:'warning'};
+ return {label:'Dentro da validade',tone:'success'};
+}
+function stockTag(state){return '<span class="stock-state" data-tone="'+state.tone+'">'+esc(state.label)+'</span>';}
+function renderProductOverview(inventory,product,businessType,alertDays){
+ const batches=inventory.batches.filter(b=>b.productId===product.id);
+ const states=batches.map(b=>({b,state:inventoryBatchState(b,inventory.today,{businessType,alertDays})}));
+ return '<div class="pronto-stock-profile"><div class="pronto-stock-profile-heading"><div><h4>'+esc(product.name)+'</h4>'+
+  '<p class="shop-help">'+esc(product.code)+' · '+esc(product.category)+'</p></div>'+stockTag(productStockState(product))+'</div>'+
+  prontoKPIGroup({items:[['Stock registado',qty(product.stock)+' '+product.unit],['Stock mínimo',qty(product.minStock)+' '+product.unit],
+   ['Preço de venda',MONEY(product.priceCents)],['Lotes vencidos',states.filter(x=>x.state.tone==='danger').length,'danger']]})+
+  '<p class="shop-help">Stock e lotes dos registos carregados nesta filial. O saldo registado pode incluir lotes não disponíveis para venda.</p>'+
+  '</div>';
+}
+function renderProductLots(inventory,product,businessType,alertDays){
+ const rank={danger:0,warning:1,success:2,neutral:3};
+ const rows=inventory.batches.filter(b=>b.productId===product.id).map(b=>({b,state:inventoryBatchState(b,inventory.today,{businessType,alertDays})}))
+  .sort((a,b)=>rank[a.state.tone]-rank[b.state.tone]||String(a.b.expiry||'9999').localeCompare(String(b.b.expiry||'9999')));
+ return '<h4>Lotes do produto</h4><div class="pronto-stock-lots">'+(rows.length?rows.map(({b,state})=>
+  '<article class="stock-operation-card pronto-stock-lot"><div><strong>'+esc(b.lot||'Sem número')+'</strong>'+
+  '<small>Validade: '+esc(b.expiry||'Sem data')+'</small></div><div><strong>'+qty(b.qty)+' '+esc(product.unit)+'</strong>'+stockTag(state)+'</div></article>').join(''):
+  '<p class="shop-help">Sem lotes apresentados.</p>')+'</div>';
+}
+function renderProductMovements(inventory,product){
+ const movements=inventory.movements.filter(m=>m.productId===product.id).slice(0,50);
+ return '<h4>Movimentos deste produto</h4>'+prontoTable({columns:['Data','Tipo','Quantidade','Motivo'],
+  rows:movements.map(m=>[String(m.date||'').slice(0,10),m.kind,(m.delta>0?'+':'')+qty(m.delta)+' '+product.unit,m.reason]),
+  label:'Movimentos do produto',emptyText:'Sem movimentos deste produto na consulta.'})+
+  '<p class="shop-help">Histórico limitado aos movimentos carregados nesta consulta.</p>';
 }
 export function renderInventoryResults(inventory,query='',selectedProductId=''){
- const term=String(query).trim().toLocaleLowerCase();
- const matching=(inventory?.products||[]).filter(p=>[p.name,p.code,p.category,p.medicine?.active_ingredient].join(' ').toLocaleLowerCase().includes(term));
+ const term=searchText(query);
+ const matching=(inventory?.products||[]).filter(p=>searchText([p.name,p.code,p.category,p.medicine?.active_ingredient].join(' ')).includes(term));
  const rows=matching.slice(0,300).map(p=>{
   const selected=p.id===selectedProductId;
-  const status=!p.active?'Inactivo':p.stock<=0?'Esgotado':p.minStock>0&&p.stock<p.minStock?'Stock baixo':'Em stock';
-  const tone=!p.active?'neutral':p.stock<=0?'danger':p.minStock>0&&p.stock<p.minStock?'warning':'success';
+  const state=productStockState(p);
   return '<button type="button" class="credit-list-item stock-product-row" data-inventory-select="'+esc(p.id)+'" aria-pressed="'+selected+'">'+
    '<span class="stock-product-info"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+esc(p.category)+'</small></span>'+
    '<span class="stock-product-qty"><strong>'+qty(p.stock)+' '+esc(p.unit)+'</strong><small>Mínimo: '+qty(p.minStock)+'</small></span>'+
-   '<span class="stock-state" data-tone="'+tone+'">'+status+'</span></button>';
+   stockTag(state)+'</button>';
  }).join('');
  return '<p class="stock-result-count" role="status">'+Math.min(300,matching.length)+' de '+matching.length+' produtos encontrados</p>'+
   (rows?'<div class="credit-list stock-product-list">'+rows+'</div>':'<p class="shop-help stock-empty">Nenhum produto corresponde à pesquisa.</p>')+
@@ -138,6 +181,7 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
    '<p class="shop-help">Sem movimentos apresentados.</p>')+'</div>',
   'Inventário autorizado por filial. Todas as alterações ficam registadas.')+
   box(chosen?'Gerir '+chosen.name:'Seleccionar produto',chosen?
+   renderProductOverview(inventory,chosen,businessType,alertDays)+
    '<form data-shop-form="photo_upload" class="shop-form">'+
     '<h4>Fotografia do produto</h4>'+
     '<input type="hidden" name="product_id" value="'+esc(chosen.id)+'">'+
@@ -183,9 +227,7 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
     field('reason','Justificação','','required minlength="3" maxlength="180"')+
     (businessType==='pharmacy'?'':'<label>Validade em caso de entrada<input type="date" name="expires_on"></label>')+
     '<button class="shop-submit" type="submit">Registar ajuste</button></form>'+
-   '<h4>Lotes disponíveis</h4>'+inventory.batches.filter(b=>b.productId===chosen.id)
-    .map(b=>'<div class="credit-line">'+esc(b.lot||'Sem número')+' · '+qty(b.qty)+
-     ' · Validade '+esc(b.expiry||'Sem data')+'</div>').join(''):
+   renderProductLots(inventory,chosen,businessType,alertDays)+renderProductMovements(inventory,chosen):
    '<p class="shop-help">Escolha um produto à esquerda.</p>',
   'As alterações de preços exigem proprietário ou gerente. Não altere a unidade de um artigo com stock ou histórico.')+'</div>';
 }
