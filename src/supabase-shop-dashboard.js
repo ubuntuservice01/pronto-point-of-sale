@@ -1,3 +1,4 @@
+import {openTrainingDialog} from './training-dialog.js';
 import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
 import {customerBasket,customerDisplay,clearCustomerDisplay,mountCustomerDisplaySettings} from './ui/pronto-customer-display.js';
@@ -1129,6 +1130,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  root.addEventListener('click',async event=>{
   const el=event.target.closest('button');
   if(!el||busy||signal.aborted)return;
+  if(el.hasAttribute('data-shop-training')){
+   if(accessBlocked||client.isScreenLocked?.()||!['owner','manager','cashier'].includes(grant.role)||!authorizedView('sell')||!showBusinessMenuItem('sell',enabledModules))return;
+   if(pending||pendingRestaurant||pendingFinance||pendingCashOffline)return showMessage('Conclua ou regularize as operações reais pendentes antes do treino.',true);
+   const identity=grant.id,branch=branchId;
+   closeScanner?.();
+   try{openTrainingDialog({root,signal,allowed:()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===identity&&branchId===branch&&['owner','manager','cashier'].includes(grant.role)});}
+   catch{showMessage('Não foi possível iniciar o ambiente de treino.',true);}
+   return;
+  }
   if(el.hasAttribute('data-shop-reprint-sale')){
    const saleId=el.dataset.shopReprintSale;
    if(view!=='history'||!authorizedView('history')||!authorizedView('sell')||!data?.sales.some(sale=>sale.id===saleId))return;
