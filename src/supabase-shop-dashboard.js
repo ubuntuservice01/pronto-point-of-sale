@@ -1,3 +1,4 @@
+import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
 import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
 import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
@@ -335,6 +336,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  },{capture:true,signal});
  const render=()=>{
   if(!data||accessBlocked)return;
+  if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
   root.innerHTML=renderShopScreen({trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
@@ -476,6 +478,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
  };
  const lockedScreen=(reason)=>{
+  root.querySelector('[data-personal-profile-dialog]')?.close();
   closeScanner?.();
   const message={
    blocked:'O seu acesso foi bloqueado pelo proprietário. Contacte o responsável.',
@@ -1310,6 +1313,35 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const label=sidebarCollapsed?'Expandir menu':'Recolher menu';
    el.setAttribute('aria-expanded',String(!sidebarCollapsed));el.setAttribute('aria-label',label);
    el.title=label;el.textContent=sidebarCollapsed?'→':'←';return;
+  }
+  if(el.hasAttribute('data-staff-personal-profile')){
+   if(view!=='team'||grant.role!=='owner'||accessBlocked||client.isScreenLocked?.()||disconnected()||root.querySelector('[data-personal-profile-dialog]'))return;
+   const employee=staffManagement?.staff.find(p=>p.id===el.dataset.staffPersonalProfile&&p.active);
+   if(!employee)return;
+   const businessId=grant.id;busy=true;
+   try{
+    const profile=await client.staffPersonalProfile(businessId,employee.id);
+    if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==businessId||grant.role!=='owner'||view!=='team')return;
+    openStaffPersonalProfile(root,{employee,profile,signal});
+   }catch{showMessage('Não foi possível consultar o perfil do colaborador.',true);}
+   finally{finishBusy();}
+   return;
+  }
+  if(el.hasAttribute('data-shop-profile')){
+   if(accessBlocked||client.isScreenLocked?.()||root.querySelector('[data-personal-profile-dialog]'))return;
+   if(disconnected())return showMessage('Ligue-se à Internet para consultar o seu perfil.',true);
+   if(el.closest('details'))el.closest('details').open=false;
+   busy=true;
+   try{
+    const profile=await client.personalProfile();
+    const allowed=()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.();
+    if(!allowed())return;
+    openPersonalProfile(root,{account,profile,save:value=>client.savePersonalProfile(value),allowed,signal,onSaved:result=>{
+     account.personalProfile=result;render();showMessage('Perfil actualizado.');
+    }});
+   }catch{showMessage('Não foi possível consultar o perfil.',true);}
+   finally{finishBusy();}
+   return;
   }
   if(el.hasAttribute('data-shop-logout')){
    if(busy)return showMessage('Conclua a operação em curso antes de sair.',true);
@@ -3528,6 +3560,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }else showMessage('Ligação restabelecida. Sincronize os movimentos offline pendentes em Caixa, se existirem.');
  },{signal});
  root.innerHTML='<main class="shop-loading" aria-hidden="true"></main>';
- if(await checkStaffAccess())await safeLoad(true);
+ if(await checkStaffAccess()){
+  try{if(typeof client.personalProfile==='function')account.personalProfile=await client.personalProfile();}catch{/* Profile is optional for normal business operations. */}
+  await safeLoad(true);
+ }
  return ()=>aborter.abort();
 }

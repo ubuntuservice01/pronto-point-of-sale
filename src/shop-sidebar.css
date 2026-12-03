@@ -694,3 +694,42 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
 @media screen and (pointer:coarse){
  .shop-layout .shop-nav-group button{min-height:48px}
 }
+
+/* Floating header: detached from viewport edges, compact card above navigation. */
+@media screen{
+ .shop-layout{--shop-header-height:calc(76px + env(safe-area-inset-top,0px))}
+ .shop-layout .shop-header{inset:calc(8px + env(safe-area-inset-top,0px)) 12px auto;height:60px;max-width:none;padding:8px 18px;background:#fff;border:1px solid #e4e8ec;border-radius:12px;box-shadow:0 4px 18px #20334512}
+ .shop-layout[data-shop-appearance] .shop-header{box-shadow:0 4px 18px #20334512}
+ .shop-layout .shop-profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+ .shop-layout .shop-profile-popover{gap:0}
+ .shop-layout .shop-profile-popover button:last-child{border-top:1px solid #edf0f2}
+}
+@media screen and (max-width:680px){
+ .shop-layout{--shop-header-height:calc(72px + env(safe-area-inset-top,0px))}
+ .shop-layout .shop-header{inset:calc(6px + env(safe-area-inset-top,0px)) 6px auto;height:60px!important;padding:6px 8px!important;border-radius:10px}
+}
+.personal-profile-dialog{width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 30px);padding:0;border:1px solid #dce5e7;border-radius:14px;background:#fff;color:#203345;box-shadow:0 20px 70px #20334535;overflow:auto}
+.personal-profile-dialog::backdrop{background:#132b3d66}
+.personal-profile-form{display:grid;gap:0}
+.personal-profile-form header,.personal-profile-form footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid #e7ecee}
+.personal-profile-form header h2{font-size:20px;margin:0}
+.personal-profile-form header p{font-size:13px;color:#52666c;margin:4px 0 0}
+.personal-profile-form header button{width:44px;height:44px;border:0;background:#f3f5f7;border-radius:8px;font-size:22px}
+.personal-profile-body{display:grid;gap:15px;padding:20px}
+.personal-profile-picture{display:flex;align-items:center;gap:16px}
+.personal-profile-picture>span{width:82px;height:82px;border-radius:50%;background:#e9f6ef;color:#087f68;display:grid;place-items:center;overflow:hidden;flex:none}
+.personal-profile-picture>span svg{width:38px;height:38px}
+.personal-profile-picture img{width:100%;height:100%;object-fit:cover}
+.personal-profile-picture>div{display:grid;gap:8px}
+.personal-profile-body label{display:grid;gap:6px;font-size:13px;font-weight:650}
+.personal-profile-body :is(input:not([type=file]),textarea){width:100%;min-height:44px;padding:10px;border:1px solid #c7d4da;border-radius:8px;font:inherit;font-size:16px}
+.personal-profile-body input[readonly]{background:#f4f7f8}
+.personal-profile-upload{color:#087f68}
+.personal-profile-upload input{max-width:100%;font-size:12px}
+.personal-profile-picture button{min-height:40px;border:0;background:#f3f5f7;border-radius:8px;color:#52666c}
+.personal-profile-note,[data-profile-status]{font-size:12px;color:#52666c;margin:0}
+.personal-profile-form footer{justify-content:flex-end;border-top:1px solid #e7ecee;border-bottom:0}
+.personal-profile-form footer button{min-height:44px;border:1px solid #dce5e7;border-radius:8px;padding:10px 14px;background:#fff;color:#344b50;font-weight:650}
+.personal-profile-form footer button[type=submit]{background:#087f68;color:#fff;border-color:#087f68}
+
+.personal-family{display:grid;gap:12px;min-width:0;border:1px solid #dce5e7;border-radius:9px;padding:12px}.personal-family legend{font-weight:700;padding:0 6px}.personal-profile-body h3{margin:8px 0 0;font-size:16px}.personal-profile-body dl{display:grid;gap:4px;margin:0}.personal-profile-body dt{font-size:12px;color:#52666c}.personal-profile-body dd{margin:0 0 8px;overflow-wrap:anywhere;font-size:14px}.personal-profile-incomplete{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fff8eb;border:1px solid #ead7b0;border-radius:8px;padding:10px;margin:0 0 12px;font-size:13px;color:#6d4c18}.personal-profile-incomplete button{min-height:44px;border:1px solid #c9a76c;background:#fff;border-radius:8px;color:#6d4c18;padding:8px 12px}
