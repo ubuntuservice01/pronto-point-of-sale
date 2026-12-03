@@ -34,3 +34,12 @@
 .pharmacy-suggested-field select:focus-visible,.pharmacy-other-field input:focus-visible{
  outline:2px solid #087f68;outline-offset:2px}
 .shop-box [data-pharmacy-suggested-field]{margin-bottom:8px}
+
+/* Registration sections: neutral surfaces, keep pharmacy warnings and required controls. */
+@media screen {
+ .shop-layout .shop-product-code-entry,
+ .shop-layout .shop-create-photo{border-color:#dce5e7;border-radius:10px;background:#fff}
+ .shop-layout .shop-create-photo-choices label{background:#f6f8f9;border-color:#dce5e7;border-radius:8px}
+ .shop-layout .shop-create-photo legend{color:#344b50;font-size:13px}
+ .shop-layout .shop-product-scan-button{border-radius:8px}
+}

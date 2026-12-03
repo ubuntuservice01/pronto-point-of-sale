@@ -104,6 +104,7 @@ test('Chrome PWA UI: close, cancel, confirm and justified prompts work without b
    values.push(open()?.open===true);
    values.push(getComputedStyle(open()).position==='fixed');
    values.push(!!open().querySelector('.pronto-dialog-x'));
+   values.push(document.activeElement===open().querySelector('.pronto-dialog-button-cancel'));
    open().querySelector('.pronto-dialog-x').click();
    values.push(await request===false);
    request=mod.showConfirmModal({title:'Atenção',message:'Continuar?'});
@@ -116,7 +117,10 @@ test('Chrome PWA UI: close, cancel, confirm and justified prompts work without b
    const input=open().querySelector('textarea');
    input.value='curto';open().querySelector('.pronto-dialog-button-danger').click();
    values.push(open()?.open===true && !!open().querySelector('.pronto-dialog-error').textContent);
+   values.push(input.getAttribute('aria-invalid')==='true' && !!input.getAttribute('aria-describedby'));
    input.value='Solicitação do proprietário';
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+   values.push(!input.hasAttribute('aria-invalid') && open().querySelector('.pronto-dialog-count').textContent.includes(String(input.value.length)));
    open().querySelector('.pronto-dialog-button-danger').click();
    values.push(await request==='Solicitação do proprietário');
    request=mod.showConfirmModal({message:'<script>não executar</script>'});
@@ -124,9 +128,17 @@ test('Chrome PWA UI: close, cancel, confirm and justified prompts work without b
    open().querySelector('.pronto-dialog-button-cancel').click();
    values.push(await request===false);
    values.push(!open());
+   request=mod.showConfirmModal({message:'Primeira operação'});
+   open().querySelector('.pronto-dialog-button-primary').click();
+   values.push(await request===true);
+   const next=mod.showConfirmModal({message:'Segunda operação'});
+   await new Promise(resolve=>setTimeout(resolve,30));
+   values.push(await mod.showConfirmModal({message:'Não deve abrir'})===false && document.querySelectorAll('dialog.pronto-dialog').length===1);
+   open().querySelector('.pronto-dialog-button-cancel').click();
+   values.push(await next===false);
    return values;
   })()`);
-  assert.deepEqual(result,Array(11).fill(true));
+  assert.deepEqual(result,Array(17).fill(true));
  }finally{
   client?.close();proc?.kill('SIGKILL');
   if(ready)await new Promise(ok=>server.close(ok));

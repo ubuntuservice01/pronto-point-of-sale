@@ -493,3 +493,11 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
 @media screen and (max-width:350px){
  .shop-layout .executive-kpis{grid-template-columns:1fr}
 }
+
+/* Keep drawer visibility synchronous with aria-expanded and allow immediate focus. */
+@media screen and (max-width:830px){
+ .shop-layout .shop-sidebar{transition:transform .2s ease}
+}
+@media screen and (max-width:830px) and (prefers-reduced-motion:reduce){
+ .shop-layout .shop-sidebar{transition:none}
+}

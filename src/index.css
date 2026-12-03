@@ -263,3 +263,63 @@
   .shop-layout .shop-main :is(.operations-filter,#shop-reports-form) :is(input,select),
   .shop-layout .shop-main input[type="search"],.pronto-admin-shell input[type="search"] {font-size:16px}
 }
+
+/* Phase 5: consistent form controls, preserving validation, branding and cashier layouts. */
+@media screen {
+ .shop-layout .shop-main .shop-form,
+ .pronto-admin-shell .pronto-admin-form {min-width:0}
+ .shop-layout .shop-main .shop-form label:not(.shop-confirm),
+ .pronto-admin-shell .pronto-admin-fields label {
+  color:#344b50;line-height:1.45;font-size:13px;font-weight:650;
+ }
+ .shop-layout .shop-main .shop-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],input[type="number"],input[type="date"],input[type="search"],select,textarea),
+ .pronto-admin-shell .pronto-admin-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="number"],input[type="date"],input[type="url"],select,textarea) {
+  box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px;
+  padding:10px 12px;border:1px solid #c7d4da;border-radius:8px;
+  background:#fff;color:#203345;font-size:14px;line-height:1.4;
+ }
+ .shop-layout .shop-main .shop-form textarea,
+ .pronto-admin-shell .pronto-admin-form textarea {min-height:96px;resize:vertical}
+ .shop-layout .shop-main .shop-form :is(input,textarea)::placeholder,
+ .pronto-admin-shell .pronto-admin-form :is(input,textarea)::placeholder {color:#687987;opacity:1}
+ .shop-layout .shop-main .shop-form :is(input,select,textarea):focus-visible,
+ .pronto-admin-shell .pronto-admin-form :is(input,select,textarea):focus-visible {
+  outline:2px solid var(--pronto-ui-outline,#096b57);outline-offset:2px;
+ }
+ .shop-layout .shop-main .shop-form :is(input,select,textarea)[aria-invalid="true"],
+ .pronto-admin-shell .pronto-admin-form :is(input,select,textarea)[aria-invalid="true"] {border-color:#b42333}
+ .shop-layout .shop-main .shop-form :is(input,select,textarea):disabled,
+ .pronto-admin-shell .pronto-admin-form :is(input,select,textarea):disabled {
+  background:#f1f4f5;color:#52666c;cursor:not-allowed;
+ }
+ .shop-layout .shop-main .shop-form :is(input[type="checkbox"],input[type="radio"]),
+ .pronto-admin-shell .pronto-admin-form :is(input[type="checkbox"],input[type="radio"]) {
+  accent-color:#087f68;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit,
+ .pronto-admin-shell .pronto-admin-form .primary {
+  min-height:46px;border-radius:8px;box-shadow:none;line-height:1.35;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit:focus-visible,
+ .pronto-admin-shell .pronto-admin-form button:focus-visible {
+  outline:2px solid #096b57;outline-offset:2px;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit:disabled,
+ .pronto-admin-shell .pronto-admin-form button:disabled {
+  cursor:not-allowed;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit[aria-busy="true"],
+ .pronto-admin-shell .pronto-admin-form button[aria-busy="true"] {cursor:progress}
+ .pronto-admin-shell .pronto-admin-fields {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;
+ }
+ .pronto-admin-shell .pronto-admin-fields label {display:grid;gap:6px;min-width:0}
+ .pronto-admin-shell .pronto-admin-form>.primary {margin-top:16px}
+ .pronto-admin-shell .pronto-admin-form-panel>p {color:#52666c;line-height:1.55}
+}
+@media screen and (max-width:680px) {
+ .shop-layout .shop-main .shop-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],input[type="number"],input[type="date"],input[type="search"],select,textarea),
+ .pronto-admin-shell .pronto-admin-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="number"],input[type="date"],input[type="url"],select,textarea) {font-size:16px}
+ .pronto-admin-shell .pronto-admin-fields {grid-template-columns:minmax(0,1fr)}
+ .pronto-admin-shell .pronto-admin-form>.primary {width:100%}
+}
