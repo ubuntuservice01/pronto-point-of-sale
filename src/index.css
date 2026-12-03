@@ -65,10 +65,10 @@
 @media screen {
   .shop-layout,
   .pronto-admin-shell {
-    --pronto-ui-outline: #096b57;
-    --pronto-ui-muted: #4c626b;
-    --pronto-ui-edge: #dce5e7;
-    --pronto-ui-shadow: 0 1px 3px rgb(23 53 74 / 0.05);
+    --pronto-ui-outline: var(--pronto-focus);
+    --pronto-ui-muted: var(--pronto-text-muted);
+    --pronto-ui-edge: var(--pronto-border);
+    --pronto-ui-shadow: var(--pronto-shadow-card);
   }
 
   .shop-layout .shop-main > h2 {
