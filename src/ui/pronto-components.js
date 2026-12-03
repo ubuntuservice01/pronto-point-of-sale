@@ -15,7 +15,8 @@ function attrs(values={}){
 }
 export function prontoCard({title='',description='',bodyHTML='',actionsHTML='',className='pronto-card',heading='h3',titleClass='',descriptionClass='shop-help',attributes={},alwaysDescription=false}={}){
  if(!headingTags.has(heading))throw Error('pronto_component_heading');
- const headingHTML=title?'<'+heading+(titleClass?' class="'+classes(titleClass)+'"':'')+'>'+esc(title)+'</'+heading+'>':'';
+ const headingClass=titleClass||(className.split(/\s+/).includes('pronto-card')?'pronto-card-title':'');
+ const headingHTML=title?'<'+heading+(headingClass?' class="'+classes(headingClass)+'"':'')+'>'+esc(title)+'</'+heading+'>':'';
  return '<section class="'+classes(className)+'"'+attrs(attributes)+'>'+headingHTML+
  (description||alwaysDescription?'<p class="'+classes(descriptionClass)+'">'+esc(description)+'</p>':'')+
  bodyHTML+(actionsHTML?'<div class="pronto-card-actions">'+actionsHTML+'</div>':'')+'</section>';
