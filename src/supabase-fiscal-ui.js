@@ -1,3 +1,4 @@
+import {renderFiscalCounterCheck} from './fiscal-counter-integrity.js';
 import {vatCatalogSummary,vatCatalogRate} from './central-vat.js';
 import {SOFTWARE_BUILD,softwareVersionLabel} from './software-version.js';
 import {validateJournalLedger} from './fiscal-export-integrity.js';
@@ -16,6 +17,7 @@ export function renderFiscalSeries(fiscal,role='owner'){
  const series=Array.isArray(fiscal?.series)?fiscal.series:[];
  const unavailable=fiscal?.seriesError||!Array.isArray(fiscal?.series);
  return '<section class="shop-box fiscal-workspace-panel" id="fiscal-series"><h3 tabindex="-1">Séries e numeração fiscal</h3><p class="shop-help">O comerciante cria séries em preparação e pode encerrá-las. A activação técnica é exclusiva do Super Admin. A numeração é atribuída pelo servidor; a emissão oficial permanece bloqueada até autorização.</p>'+
+ (role==='owner'?renderFiscalCounterCheck(fiscal?.counterCheck||null):'')+
  (unavailable?'<p class="shop-help">Séries indisponíveis. Actualize os dados com ligação à Internet.</p>':
  (series.length?series.map(s=>'<div class="shop-box"><strong>'+esc(s.document_type)+' '+esc(s.series_code)+'</strong><p>Ano: '+esc(s.fiscal_year)+' | Último número: '+esc(s.last_number)+' | '+esc(({draft:'Em preparação',active:'Activa',closed:'Encerrada'})[s.status]||s.status)+'</p>'+
  (s.status==='draft'?'<p class="shop-help">Aguarda activação técnica pelo Super Admin.</p>':'')+
