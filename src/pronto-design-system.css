@@ -156,3 +156,31 @@
 @media screen and (prefers-reduced-motion:reduce) {
  .pronto-button {transition:none;animation:none}
 }
+
+/* Phase 1.2: opt-in reusable components. Legacy adapters retain their existing hooks. */
+@media screen {
+ .pronto-card-actions,.pronto-form-actions{display:flex;flex-wrap:wrap;gap:var(--pronto-space-2);align-items:center}
+ .pronto-form{display:grid;gap:var(--pronto-space-3);min-width:0}
+ .pronto-field{display:grid;gap:var(--pronto-space-2);font-size:var(--pronto-font-label);font-weight:650;min-width:0;color:var(--pronto-text)}
+ .pronto-field input,.pronto-form :is(select,textarea){width:100%;min-width:0;box-sizing:border-box;min-height:var(--pronto-control-height);border:1px solid var(--pronto-input-border);border-radius:var(--pronto-control-radius);padding:8px 12px;background:var(--pronto-surface);color:var(--pronto-text);font:inherit}
+ .pronto-field input:focus-visible,.pronto-form :is(select,textarea):focus-visible{outline:2px solid var(--pronto-focus);outline-offset:2px}
+ .pronto-button[data-variant="quiet"]{background:transparent;border-color:transparent}
+ .pronto-button:disabled{cursor:not-allowed}
+ .pronto-button[aria-busy="true"]{cursor:progress}
+ .pronto-table-wrap{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border:1px solid var(--pronto-border);border-radius:var(--pronto-control-radius);background:var(--pronto-surface)}
+ .pronto-table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--pronto-font-body);font-variant-numeric:tabular-nums}
+ .pronto-table :is(th,td){padding:var(--pronto-space-3);text-align:left;vertical-align:middle;border-bottom:1px solid var(--pronto-border);overflow-wrap:anywhere}
+ .pronto-table th{background:var(--pronto-page);font-weight:var(--pronto-weight-title)}
+ .pronto-table tbody tr:last-child td{border-bottom:0}
+ .pronto-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:var(--pronto-card-gap);margin:0}
+ .pronto-kpi{background:var(--pronto-surface);border:1px solid var(--pronto-border);border-radius:var(--pronto-card-radius);box-shadow:var(--pronto-shadow-card);padding:var(--pronto-card-padding);min-width:0}
+ .pronto-kpi dt{font-size:var(--pronto-font-label);color:var(--pronto-text-muted)}
+ .pronto-kpi dd{font-size:clamp(18px,2vw,28px);font-weight:750;margin:var(--pronto-space-2) 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ .pronto-kpi[data-tone="success"] dd{color:var(--pronto-success)}
+ .pronto-kpi[data-tone="warning"] dd{color:var(--pronto-warning)}
+ .pronto-kpi[data-tone="danger"] dd{color:var(--pronto-danger)}
+ dialog.pronto-dialog{background:var(--pronto-surface);border-color:var(--pronto-border);border-radius:var(--pronto-card-radius);color:var(--pronto-text)}
+ .pronto-dialog-button{border-radius:var(--pronto-control-radius);font-size:var(--pronto-font-body)}
+ .pronto-dialog-input{border-radius:var(--pronto-control-radius);border-color:var(--pronto-input-border)}
+}
+@media screen and (max-width:680px){.pronto-field input,.pronto-form :is(select,textarea){font-size:16px}.pronto-form-actions>.pronto-button{flex:1 1 100%}}
