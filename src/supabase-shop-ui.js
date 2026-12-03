@@ -53,7 +53,7 @@ const cartRow=(item,products,valueModeProducts=[])=>{
  const byValue=valueModeProducts.includes(p.id),amount=Math.round(p.priceCents*item.quantity);
  return '<div class="shop-cart-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+MONEY(p.priceCents)+' / '+esc(p.unit)+'</small>'+
   '<button type="button" class="sale-value-toggle" data-shop-value-toggle="'+esc(p.id)+'" aria-pressed="'+byValue+'">'+(byValue?'⇄ Por quantidade':'⇄ Por valor (MT)')+'</button>'+
-  (byValue?'<small class="sale-value-equivalent">'+esc(saleQuantityLabel(item.quantity,p.unit))+' · '+MONEY(amount)+'</small>':'')+'</div>'+
+  (byValue?'<small class="sale-value-equivalent">'+esc(saleQuantityLabel(item.quantity,p.unit))+' · '+MONEY(amount)+'</small>':'<small class="shop-cart-line-total">Total do artigo: <strong>'+MONEY(amount)+'</strong></small>')+'</div>'+
   '<div class="shop-cart-qty">'+(byValue?'<label class="sale-value-label">Valor (MT)<input type="number" data-shop-cart-value="'+esc(p.id)+'" value="'+(amount/100).toFixed(2)+'" min="0.01" step="0.01" inputmode="decimal" aria-label="Valor para '+esc(p.name)+'"></label>':
   '<button type="button" data-qty="-1" data-id="'+esc(p.id)+'" aria-label="Reduzir quantidade">−</button>'+
   '<input type="number" data-cart-qty="'+esc(p.id)+'" value="'+esc(item.quantity)+'" min="'+(allowsFractionalSale(p)?'0.001':'1')+'" step="'+(allowsFractionalSale(p)?'0.001':'1')+'" aria-label="Quantidade de '+esc(p.name)+'"><button type="button" data-qty="1" data-id="'+esc(p.id)+'" aria-label="Aumentar quantidade">+</button>')+
@@ -82,7 +82,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
  const cash=method==='cash'||method==='mixed'?
   field('cash_received','Dinheiro recebido (MT)','','type="number" min="0" step="0.01" inputmode="decimal" placeholder="Introduza o valor entregue" autocomplete="off"'+(method==='cash'?' required':'')):'';
  return '<div id="shop-checkout-panel">'+
-  section('A sua venda','<div class="shop-cart-list">'+(cart.length?cart.map(x=>cartRow(x,products,valueModeProducts)).join(''):'<p class="shop-help">Seleccione um produto à esquerda.</p>')+'</div>'+
+  section('A sua venda','<div class="shop-cart-list">'+(cart.length?cart.map(x=>cartRow(x,products,valueModeProducts)).join(''):'<p class="shop-help shop-cart-empty">Pesquise ou leia o código de um produto para iniciar a venda.</p>')+'</div>'+
   '<div class="shop-totals"><span>Subtotal</span><strong>'+MONEY(subtotal)+'</strong></div>'+
   (fiscalTotals&&fiscal?.settings?.taxRegime==='vat_registered'?'<div class="shop-totals"><span>Valor sem IVA</span><strong>'+MONEY(fiscalTotals.netCents)+'</strong></div><div class="shop-totals"><span>IVA</span><strong>'+MONEY(fiscalTotals.vatCents)+'</strong></div>':'')+
   field('discount',role==='cashier'?'Desconto (requer gerente)':'Desconto (MT)',discount,'type="number" min="0" step="0.01" inputmode="decimal"'+(role==='cashier'?' disabled':''))+
@@ -358,16 +358,18 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  let body='';
  if(view==='sell'){
   const cashierQty=cart.reduce((n,row)=>n+Number(row.quantity||0),0);
-  const cashierSubtotal=cart.reduce((n,row)=>n+Math.round((products.find(p=>p.id===row.productId)?.priceCents||0)*Number(row.quantity||0)),0);
+  let cashierTotal=null;
+  try{cashierTotal=cartTotal(cart,products,toCents(discount)).total;}catch{/* Checkout retains its validation and error message. */}
+  const cashierTotalLabel=cashierTotal===null?'—':MONEY(cashierTotal);
   const shortcuts=cashierMode?'<div class="shop-cashier-workspace">'+
    '<header class="shop-cashier-intro"><div><span>PRONTO POS · VENDA RÁPIDA</span><h2>Nova venda</h2>'+
    '<p>Leia o código ou toque num produto para adicionar.</p></div>'+
-   '<div class="shop-cashier-cart-pill"><span>'+esc(cashierQty)+' artigo(s)</span><strong>'+MONEY(cashierSubtotal)+'</strong></div></header>'+
+   '<div class="shop-cashier-cart-pill"><span>'+esc(cashierQty)+' artigo(s) · Total</span><strong>'+esc(cashierTotalLabel)+'</strong></div></header>'+
    '<div class="shop-cashier-quick-actions" role="group" aria-label="Acções rápidas do modo caixa">'+
     '<button type="button" class="shop-cashier-scan-primary" data-shop-scan aria-label="Abrir a câmara para ler códigos de barras e QR code">▣ Ler código</button>'+
     '<button type="button" data-shop-hold'+(holdEnabled?'':' disabled')+'>⏸ Em espera</button>'+
     '<button type="button" data-shop-held-tab>↩ Retomar ('+heldSales.length+')</button>'+
-    '<button type="button" data-shop-go-checkout class="shop-cashier-charge"'+(cart.length?'':' disabled')+'>Cobrar · '+MONEY(cashierSubtotal)+'</button>'+
+    '<button type="button" data-shop-go-checkout class="shop-cashier-charge"'+(cart.length?'':' disabled')+'>Cobrar · '+(cashierTotal===null?'Rever carrinho':esc(cashierTotalLabel))+'</button>'+
     '</div></div>':'';
   // No duplicated checkout, held-cart or payment controls above the catalog.
   const lowStockNotice=products.some(p=>p.minStock>0&&p.stock<p.minStock)?

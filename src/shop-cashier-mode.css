@@ -159,3 +159,88 @@
  .shop-scan-dialog .shop-scan-item{padding:10px}
  .shop-scan-dialog .shop-scan-item-price{font-size:12px}
 }
+
+/* Phase 6 — a workstation for fast, accurate checkout. Screen-only changes. */
+@media screen {
+ .shop-layout .shop-sales-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));
+  align-items:start;gap:16px;min-width:0
+ }
+ .shop-layout .shop-sales-grid>.shop-box,
+ .shop-layout #shop-checkout-panel{min-width:0}
+ .shop-layout .shop-sales-grid>.shop-box,
+ .shop-layout #shop-checkout-panel>.shop-box{
+  background:#fff;border:1px solid #dce5e7;border-radius:12px;padding:16px;
+ }
+ .shop-layout .shop-sales-grid h3{font-size:18px;font-weight:750;color:#203345}
+ .shop-layout .shop-search-control{gap:8px;align-items:stretch}
+ .shop-layout .shop-search-control #shop-search{
+  min-height:48px;border-radius:8px;border-color:#c7d4da;font-size:16px
+ }
+ .shop-layout .shop-scan-launch{min-height:48px;border-radius:8px}
+ .shop-layout .shop-catalog-filter select{min-height:44px;border-color:#c7d4da;border-radius:8px}
+ .shop-layout .shop-products{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px}
+ .shop-layout .shop-products>.shop-help{grid-column:1/-1}
+ .shop-layout .shop-product{
+  min-width:0;min-height:82px;padding:12px;gap:10px;
+  border:1px solid #dce5e7;border-radius:9px;background:#fff;box-shadow:none
+ }
+ .shop-layout .shop-product-details{min-width:0;flex:1}
+ .shop-layout .shop-product-details strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+ .shop-layout .shop-product-details>span:not(.shop-product-favorite){
+  color:#203345;font-weight:750;font-variant-numeric:tabular-nums
+ }
+ .shop-layout .shop-product-details small{line-height:1.35;overflow-wrap:anywhere}
+ .shop-layout .shop-product-photo,
+ .shop-layout .shop-cashier-product-placeholder{border-radius:8px}
+ .shop-layout .shop-product button[data-shop-add]{
+  flex:none;min-width:44px;min-height:44px;border-radius:8px;
+  touch-action:manipulation
+ }
+ .shop-layout .shop-product button:disabled{cursor:not-allowed}
+ .shop-layout .shop-cart-row{align-items:flex-start;gap:10px;padding-block:12px}
+ .shop-layout .shop-cart-row>div:first-child{min-width:0;flex:1}
+ .shop-layout .shop-cart-row>div:first-child>strong{font-size:14px;overflow-wrap:anywhere}
+ .shop-layout .shop-cart-line-total{font-size:12px;color:#43545f}
+ .shop-layout .shop-cart-line-total strong{font-variant-numeric:tabular-nums}
+ .shop-layout .shop-cart-qty{flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:100%}
+ .shop-layout .shop-cart-qty button{width:44px;min-width:44px;min-height:44px;height:44px;border-radius:8px;touch-action:manipulation}
+ .shop-layout .shop-cart-qty input{min-height:44px;max-width:90px;font-size:16px}
+ .shop-layout .shop-cart-empty{padding:24px 12px;border:1px dashed #c7d4da;border-radius:8px;text-align:center}
+ .shop-layout .shop-totals{font-variant-numeric:tabular-nums}
+ .shop-layout .shop-total{background:#f4f7f8;border-radius:8px;padding:13px 12px}
+ .shop-layout .shop-total strong{font-size:clamp(22px,2.2vw,30px);overflow-wrap:anywhere}
+ .shop-layout .shop-methods button{min-height:48px;border-radius:8px;box-shadow:none;touch-action:manipulation}
+ .shop-layout .shop-methods button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-4px}
+ .shop-layout .shop-confirm{align-items:flex-start;line-height:1.5}
+ .shop-layout .shop-confirm input{flex:none;min-width:20px;width:20px!important;height:20px;accent-color:#087f68}
+ .shop-layout #shop-sale-form .shop-submit{min-height:54px;border-radius:8px;font-weight:750;line-height:1.35}
+ .shop-layout #shop-checkout-panel{scroll-margin-top:12px}
+ .shop-layout .shop-cashier-workspace{padding:15px;border-radius:12px;background:#fff;border-color:#dce5e7}
+ .shop-layout .shop-cashier-intro h2{color:#203345;font-weight:750}
+ .shop-layout .shop-cashier-cart-pill{border-color:#dce5e7;border-radius:8px;max-width:55%;white-space:normal}
+ .shop-layout .shop-cashier-cart-pill strong{font-size:clamp(18px,2.1vw,26px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ .shop-layout .shop-cashier-quick-actions button{border-radius:8px;min-height:56px;line-height:1.35}
+ .shop-layout .shop-cashier-quick-actions button:not(.shop-cashier-charge):not(.shop-cashier-scan-primary){background:#fff;border-color:#c7d4da;color:#344b50}
+ .shop-layout.shop-fast-cashier .shop-product-fast{min-height:88px}
+ .shop-layout.shop-fast-cashier .shop-product-fast .shop-fast-product-actions button{border-radius:8px;width:44px;min-width:44px;min-height:48px}
+ .shop-layout.shop-fast-cashier #shop-sale-form .shop-submit{min-height:65px}
+ .shop-layout.shop-fast-cashier .shop-fast-product-actions{flex-wrap:wrap}
+ .shop-layout.shop-fast-cashier .shop-fast-product-qty{font-variant-numeric:tabular-nums}
+ .shop-layout .shop-sales-grid :is(button,input,select,textarea):focus-visible,
+ .shop-layout .shop-cashier-quick-actions button:focus-visible{outline:3px solid #096b57;outline-offset:2px}
+}
+@media screen and (min-width:1440px){
+ .shop-layout .shop-sales-grid{grid-template-columns:minmax(0,1.35fr) minmax(360px,.9fr)}
+}
+@media screen and (max-width:750px){
+ .shop-layout .shop-sales-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .shop-layout .shop-sales-grid>.shop-box,.shop-layout #shop-checkout-panel>.shop-box{padding:13px}
+ .shop-layout .shop-products{grid-template-columns:minmax(0,1fr)}
+ .shop-layout .shop-cart-row{flex-wrap:wrap}
+ .shop-layout .shop-cart-qty{justify-content:flex-start}
+}
+@media screen and (max-width:390px){
+ .shop-layout.shop-fast-cashier .shop-product-fast{flex-wrap:wrap}
+ .shop-layout.shop-fast-cashier .shop-fast-product-actions{margin-left:auto}
+}
