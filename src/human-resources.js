@@ -27,6 +27,13 @@ export function hrCalendar(month,rows){
   return {date,number:i+1,approved:matches.filter(r=>r.status==='approved').length,pending:matches.filter(r=>r.status==='pending').length};
  })];
 }
+export function hrOverview(rows){
+ return {total:rows.length,pending:rows.filter(r=>r.status==='pending').length,approved:rows.filter(r=>r.status==='approved').length,rejected:rows.filter(r=>r.status==='rejected').length};
+}
+function hrIndicators(rows){
+ const n=hrOverview(rows);
+ return '<dl class="hr-overview">'+[['Solicitações na lista',n.total,'neutral'],['Pendentes',n.pending,'warning'],['Aprovadas',n.approved,'success'],['Rejeitadas',n.rejected,'danger']].map(([label,value,tone])=>'<div data-tone="'+tone+'"><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+}
 export function renderHrContent({owner,enabled,month,rows,names={},truncated=false}){
  const status=k=>HR_STATUS[k]||'Desconhecido';
  const name=r=>owner?esc(names[r.requester_id]||'Colaborador'):'';
@@ -34,12 +41,13 @@ export function renderHrContent({owner,enabled,month,rows,names={},truncated=fal
  (!enabled?'<p>O módulo está desactivado. O histórico permanece disponível; não é possível enviar nem decidir pedidos.</p>':'')+
  '<div class="hr-month"><label>Mês de consulta<input type="month" data-hr-month value="'+esc(month)+'" min="1900-01" max="2100-12"></label><button type="button" data-hr-refresh>Actualizar</button></div>'+
  (truncated?'<p role="status">Existem mais de 200 pedidos neste mês. O calendário e a lista mostram apenas os primeiros 200; não representam o total.</p>':'')+
+ hrIndicators(rows)+
  '<h3>Calendário de férias</h3><p class="personal-profile-note">Dias de calendário com pedidos aprovados ou pendentes. Não calcula direitos legais nem saldos de férias.</p>'+
  '<div class="hr-calendar">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(s=>'<strong>'+s+'</strong>').join('')+hrCalendar(month,rows).map(c=>c?'<div class="hr-calendar-day'+(c.approved?' hr-approved':c.pending?' hr-pending':'')+'"><span>'+c.number+'</span>'+(c.approved?'<small>'+c.approved+' aprov.</small>':'')+(c.pending?'<small>'+c.pending+' pend.</small>':'')+'</div>':'<div></div>').join('')+'</div>'+
  (!owner&&enabled?'<form class="hr-request-form"><h3>Nova solicitação</h3><label>Tipo<select name="kind">'+Object.entries(HR_KINDS).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><div class="hr-dates"><label>De<input type="date" name="start_date" required></label><label>Até<input type="date" name="end_date" required></label></div><label>Motivo<textarea name="reason" minlength="3" maxlength="500" required rows="3" placeholder="Não inclua diagnósticos ou outros dados sensíveis."></textarea></label><button type="submit">Enviar solicitação</button></form>':'')+
  '<h3>'+(owner?'Solicitações dos colaboradores':'Minhas solicitações')+'</h3>'+
- (rows.length?rows.map(r=>'<article class="hr-record"><div class="hr-record-heading"><strong>'+esc(HR_KINDS[r.kind]||'Solicitação')+'</strong><span class="hr-state-'+esc(r.status)+'">'+esc(status(r.status))+'</span></div>'+(owner?'<p>'+name(r)+'</p>':'')+'<p>'+esc(r.start_date)+' a '+esc(r.end_date)+'</p><p>'+esc(r.reason)+'</p>'+(r.decided_at?'<p>Decisão: '+esc(r.decision_note||status(r.status))+' · '+esc(r.decided_at.slice(0,10))+'</p>':'')+
- (owner&&enabled&&r.status==='pending'?'<form class="hr-decision-form" data-hr-id="'+esc(r.id)+'"><label>Observação (obrigatória na rejeição)<textarea name="note" maxlength="500" rows="2"></textarea></label><div class="hr-actions"><button type="submit" value="approved">Aprovar</button><button type="submit" value="rejected">Rejeitar</button></div></form>':'')+'</article>').join(''):'<p>Não existem solicitações neste período.</p>');
+ (rows.length?'<div class="hr-request-list">'+rows.slice().sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending')||String(a.start_date).localeCompare(String(b.start_date))).map(r=>'<article class="hr-record"><div class="hr-record-heading"><strong>'+esc(HR_KINDS[r.kind]||'Solicitação')+'</strong><span class="hr-state-'+esc(r.status)+'">'+esc(status(r.status))+'</span></div>'+(owner?'<p>'+name(r)+'</p>':'')+'<p>'+esc(r.start_date)+' a '+esc(r.end_date)+'</p><p>'+esc(r.reason)+'</p>'+(r.decided_at?'<p>Decisão: '+esc(r.decision_note||status(r.status))+' · '+esc(r.decided_at.slice(0,10))+'</p>':'')+
+ (owner&&enabled&&r.status==='pending'?'<form class="hr-decision-form" data-hr-id="'+esc(r.id)+'"><label>Observação (obrigatória na rejeição)<textarea name="note" maxlength="500" rows="2"></textarea></label><div class="hr-actions"><button type="submit" value="approved">Aprovar</button><button type="submit" value="rejected">Rejeitar</button></div></form>':'')+'</article>').join('')+'</div>':'<p>Não existem solicitações neste período.</p>');
 }
 export function openHumanResources(root,{owner,businessName,today,api,allowed,signal,onEnabled}){
  const dialog=document.createElement('dialog');dialog.className='personal-profile-dialog hr-dialog';dialog.dataset.personalProfileDialog='';dialog.setAttribute('aria-label','Recursos Humanos');

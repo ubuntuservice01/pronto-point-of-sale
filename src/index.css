@@ -381,3 +381,18 @@
  .pronto-admin-shell :is(.admin360-btn,.admin360-fill,.pronto-admin-nav button),
  dialog.pronto-dialog{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Fase 10 — RH: neutral cards with optional Pronto design tokens. */
+@media screen {
+ .hr-dialog .hr-overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:12px;margin:16px 0}
+ .hr-dialog .hr-overview>div,.hr-dialog .hr-record{background:var(--pronto-surface,#fff);border:1px solid var(--pronto-border,#e2e6ea);border-radius:var(--pronto-card-radius,14px);padding:14px;min-width:0;overflow-wrap:anywhere}
+ .hr-dialog .hr-overview dt{font-size:13px;color:var(--pronto-text-muted,#64748b)}
+ .hr-dialog .hr-overview dd{font-size:23px;font-weight:700;margin:8px 0 0;font-variant-numeric:tabular-nums}
+ .hr-dialog .hr-overview [data-tone="warning"] dd{color:var(--pronto-warning,#80500c)}
+ .hr-dialog .hr-overview [data-tone="success"] dd{color:var(--pronto-success,#116344)}
+ .hr-dialog .hr-overview [data-tone="danger"] dd{color:var(--pronto-danger,#b42333)}
+ .hr-dialog .hr-request-list{display:grid;gap:12px}
+ .hr-dialog .hr-record-heading{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
+ .hr-dialog :is(button,input:not([type=checkbox]),select){min-height:44px}
+ .hr-dialog :is(button,input,select,textarea):focus-visible{outline:2px solid var(--pronto-focus,#096b57);outline-offset:2px}
+}
