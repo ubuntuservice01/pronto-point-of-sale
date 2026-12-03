@@ -1,3 +1,4 @@
+import {renderFiscalJournal} from './fiscal-journal.js';
 // Owner-only audit history. The RPC deliberately excludes arbitrary/raw payload
 // which can contain customer PII, payment details or security metadata.
 import {esc,MONEY} from './supabase-shop-core.js';
@@ -100,7 +101,7 @@ export function renderAuditIntegrity(check=null){
 export function renderAuditView({audit=null,search=''}={}){
  if(!audit)return '<section class="shop-box"><h3>Histórico de actividades</h3><p></p></section>';
  const rows=filterAuditEvents(audit,search);
- return renderAuditIntegrity(audit.integrity||null)+'<section class="shop-box"><h3>Histórico de actividades</h3>'+
+ return renderAuditIntegrity(audit.integrity||null)+renderFiscalJournal(audit.journal||null)+'<section class="shop-box"><h3>Histórico de actividades</h3>'+
  '<p class="shop-help">Consulta restrita ao proprietário desta empresa. Mostra quem realizou alterações importantes, sem expor palavras-passe, PIN, contactos dos clientes ou dados internos dos pagamentos.</p>'+
  '<label>Pesquisar nesta página<input id="shop-audit-search" type="search" value="'+esc(search)+'" placeholder="Evento ou colaborador"></label>'+
  '<div class="audit-history" role="table" aria-label="Actividades registadas">'+

@@ -1,3 +1,4 @@
+import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
 import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
 import {customerBasket,customerDisplay,clearCustomerDisplay,mountCustomerDisplaySettings} from './ui/pronto-customer-display.js';
@@ -1478,6 +1479,27 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     'Este armazém abastece balcões. Altere primeiro o armazém principal desses balcões.':
     'Operação não realizada: '+e.message,true);}
    finally{finishBusy();}})();return;
+  }
+  if(el.hasAttribute('data-journal-load')||el.hasAttribute('data-journal-next')||el.hasAttribute('data-journal-export')){
+   if(grant.role!=='owner'||view!=='audit'||!audit||accessBlocked||client.isScreenLocked?.())return;
+   const b=grant.id,snapshot=audit;
+   if(el.hasAttribute('data-journal-export')){
+    if(snapshot.journal?.business_id!==b)return;
+    const proof=journalExport(snapshot.journal);
+    const url=URL.createObjectURL(new Blob([JSON.stringify(proof,null,2)],{type:'application/json;charset=utf-8'})),a=document.createElement('a');
+    a.href=url;a.download='pronto-diario-electronico-'+(proof.rows[0]?.sequence_no||0)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+   }
+   if(disconnected())return showMessage('Ligue-se à Internet para consultar o diário.',true);
+   const before=el.hasAttribute('data-journal-next')?snapshot.journal?.next_before:null;
+   if(el.hasAttribute('data-journal-next')&&!before)return;
+   busy=true;
+   try{
+    const journal=normalizeFiscalJournal(await client.ownerFiscalJournal(b,before),b,before);
+    if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==b||view!=='audit'||audit!==snapshot)return;
+    audit={...snapshot,journal};render();
+   }catch(e){showMessage('Não foi possível consultar o diário electrónico. Actualize a auditoria.',true);}
+   finally{finishBusy();}
+   return;
   }
   if(el.hasAttribute('data-audit-chain-check')||el.hasAttribute('data-audit-chain-proof')){
    if(grant.role!=='owner'||view!=='audit'||!audit||busy||accessBlocked||client.isScreenLocked?.())return;

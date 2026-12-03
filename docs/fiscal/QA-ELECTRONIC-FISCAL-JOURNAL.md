@@ -1,0 +1,3 @@
+# QA 8.5 — 2026-12-03
+Corrigida ambiguidade PL/pgSQL 42702: variável n passa a page_count; coluna passa a event_count e referências qualificadas por docs.
+Teste transaccional com rollback: instalação temporária da RPC, verificação de privilégios anon/authenticated, rejeição sem sessão, cópia de teste pg_temp SECURITY INVOKER para validar lógica de leitura sob papel privilegiado (sem simular autenticação real). 14 empresas, 21 páginas, 629 eventos, contagem reconciliada com selos. Sem alteração permanente da base. Testes com proprietário/caixa/outra empresa autenticados, documentos fictícios, casos de divergência e instalação definitiva continuam pendentes. CI do commit anterior passou; repetir no novo commit. Não equivale a homologação.
