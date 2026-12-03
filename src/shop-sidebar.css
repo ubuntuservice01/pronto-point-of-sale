@@ -575,7 +575,7 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
  .shop-layout{--shop-header-height:calc(64px + env(safe-area-inset-top,0px));padding-top:var(--shop-header-height)}
  .shop-layout .shop-workspace{min-height:calc(100dvh - var(--shop-header-height))}
  .shop-layout .shop-header{
-  position:fixed;inset:0 0 auto;z-index:100;width:100%;height:var(--shop-header-height);
+  position:fixed;inset:0 0 auto;z-index:100;width:auto;box-sizing:border-box;height:var(--shop-header-height);
   display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:16px;
   padding:calc(8px + env(safe-area-inset-top,0px)) clamp(16px,2.4vw,32px) 8px;
   background:#fff;border:0;border-bottom:1px solid #e6ecec;border-radius:0;box-shadow:0 2px 8px #2033450a;
@@ -647,4 +647,9 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
  .shop-layout .shop-header-actions,.shop-layout .shop-brand{gap:4px}
  .shop-layout .shop-brand img{width:28px;height:28px}
  .shop-layout .shop-brand strong{font-size:14px}
+}
+
+@media screen and (max-width:360px){
+ .shop-layout .shop-header-clock{display:none}
+ .shop-layout .shop-brand-name{overflow:hidden}
 }

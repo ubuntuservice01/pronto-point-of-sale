@@ -70,7 +70,7 @@ test('Fixed merchant header stays on screen at desktop and mobile widths without
     window.scrollTo(0,0);
     const shell=document.querySelector('.shop-layout'),header=shell.querySelector('.shop-header'),toolbar=shell.querySelector('.shop-toolbar'),sidebar=shell.querySelector('.shop-sidebar');
     const h=header.getBoundingClientRect();
-    const checks=[getComputedStyle(header).position==='fixed',Math.abs(h.top)<1,Math.abs(h.width-innerWidth)<2,toolbar.getBoundingClientRect().top>=h.bottom-1];
+    const checks=[getComputedStyle(header).position==='fixed',Math.abs(h.top)<1,Math.abs(h.left)<1&&Math.abs(h.right-document.documentElement.clientWidth)<2,toolbar.getBoundingClientRect().top>=h.bottom-1];
     if(innerWidth>830)checks.push(Math.abs(sidebar.getBoundingClientRect().top-h.bottom)<2);
     else {shell.classList.add('shop-menu-open');checks.push(getComputedStyle(sidebar).visibility==='visible'&&Number(getComputedStyle(sidebar).zIndex)>Number(getComputedStyle(header).zIndex));shell.classList.remove('shop-menu-open');}
     const profile=shell.querySelector('.shop-profile-menu');profile.open=true;
