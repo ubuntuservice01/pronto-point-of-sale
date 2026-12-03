@@ -151,6 +151,7 @@ function renderShopNavigationSettings({businessType,enabledModules,navigationPre
 }
 export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier',catalogSettings,receiptPreferences,fiscal=null}={}){
  const active=OWNER_SETTINGS_TABS.some(([key])=>key===selected)?selected:'personalizacao';
+ const activeTab=OWNER_SETTINGS_TABS.find(([key])=>key===active);
  const choose=(key,label)=>'<button type="button" data-shop-settings-section="'+key+'">'+esc(label)+' →</button>';
  const linked=(title,description,target,label)=>showBusinessMenuItem(target,enabledModules)?'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
   '<button type="button" data-shop-view="'+target+'">'+esc(label)+' →</button></div>':'';
@@ -245,9 +246,12 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
    (pendingOffline?'<p class="owner-settings-caution">Existem '+esc(String(pendingOffline))+' movimentos de caixa offline por sincronizar. Verifique-os antes de fechar o caixa.</p>':'')+'</section>';
  }
  return '<div class="owner-settings"><div class="owner-settings-heading"><span class="owner-settings-eyebrow">ADMINISTRAÇÃO DO NEGÓCIO</span><h2>Definições</h2>'+
-  '<p>Um único lugar para configurar e controlar o seu estabelecimento.</p></div>'+
+  '<p>Um único lugar para configurar e controlar o seu estabelecimento.</p>'+
+  '<dl class="pronto-settings-context"><div><dt>Negócio</dt><dd>'+esc(businessName||'Não indicado')+'</dd></div>'+
+  '<div><dt>Filial actual</dt><dd>'+esc(branchName||'Não indicada')+'</dd></div>'+
+  '<div><dt>Perfil de gestão</dt><dd>Proprietário</dd></div></dl></div>'+
   '<div class="owner-settings-layout"><nav class="owner-settings-tabs" role="tablist" aria-label="Secções das definições">'+tabButtons+'</nav>'+
-  '<div class="owner-settings-body" id="owner-settings-panel" role="tabpanel" aria-labelledby="owner-settings-tab-'+active+'">'+body+'</div></div></div>';
+  '<div class="owner-settings-body" id="owner-settings-panel" role="tabpanel" aria-labelledby="owner-settings-tab-'+active+'"><header class="pronto-settings-section-heading"><h3>'+esc(activeTab[1])+'</h3><p>'+esc(activeTab[2])+'</p></header>'+body+'</div></div></div>';
 }
 
 // Render only a small window of the matching catalog, not thousands of image
