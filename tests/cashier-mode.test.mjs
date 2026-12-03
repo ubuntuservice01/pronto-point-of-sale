@@ -136,3 +136,10 @@ test('Fast checkout shortcut displays the same discounted total as the actual ch
  assert.match(invalid,/Cobrar · Rever carrinho/);
  assert.match(invalid,/Confira os artigos, as quantidades e o desconto/);
 });
+
+test('Compact checkout retains payment confirmation and optional customer disclosure',()=>{
+ const credit={customers:[{id:'customer',name:'Cliente teste',active:true,creditLimit:10000}],debts:[],today:'2026-12-03'};
+ const fast=base({cashierMode:true,credit});assert.match(fast,/id="shop-checkout-panel" class="shop-checkout-compact"/);assert.match(fast,/<details class="shop-compact-customer">/);assert.match(fast,/name="cash_received"/);assert.match(fast,/name="confirmed"/);assert.match(fast,/data-shop-change-preview/);
+ const debt=base({cashierMode:true,credit,method:'credit'});assert.doesNotMatch(debt,/<details class="shop-compact-customer"/);assert.match(debt,/name="credit_due"/);assert.match(debt,/id="shop-sale-customer"/);
+ const normal=base({credit});assert.doesNotMatch(normal,/shop-checkout-compact|shop-compact-customer/);
+});

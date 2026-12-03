@@ -894,7 +894,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const updatePanel=()=>{
   const panel=root.querySelector('#shop-checkout-panel');
-  if(panel&&data)panel.outerHTML=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal});
+  if(panel&&data)panel.outerHTML=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal,compact:cashierMode});
   // The mobile payment shortcuts are outside the checkout panel; keep both
   // groups in sync without replacing the search field or the product list.
   root.querySelectorAll('.shop-methods-mobile-quick [data-shop-method]').forEach(button=>{

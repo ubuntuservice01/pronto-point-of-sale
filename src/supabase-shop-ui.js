@@ -61,7 +61,7 @@ const cartRow=(item,products,valueModeProducts=[])=>{
   '<input type="number" data-cart-qty="'+esc(p.id)+'" value="'+esc(item.quantity)+'" min="'+(allowsFractionalSale(p)?'0.001':'1')+'" step="'+(allowsFractionalSale(p)?'0.001':'1')+'" aria-label="Quantidade de '+esc(p.name)+'"><button type="button" data-qty="1" data-id="'+esc(p.id)+'" aria-label="Aumentar quantidade">+</button>')+
   '<button type="button" class="shop-clear-row" data-remove="'+esc(p.id)+'" aria-label="Remover produto">×</button></div></div>';
 };
-export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType,fiscal=null}){
+export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType,fiscal=null,compact=false}){
  let subtotal=0,total=0,err='';
  try{({subtotal,total}=cartTotal(cart,products,toCents(discount)))}catch(e){err=e.message;}
  const fiscalTotals=(()=>{try{if(!fiscal?.settings)return null;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(fiscal.settings.effectiveFrom&&today<fiscal.settings.effectiveFrom)return null;return calculateFiscalSale({settings:fiscal.settings,categoryRules:fiscal.rules||[],discountCents:toCents(discount),lines:cart.map(row=>({product:products.find(p=>p.id===row.productId),grossCents:Math.round(products.find(p=>p.id===row.productId).priceCents*row.quantity)}))});}catch{return null;}})();
@@ -83,15 +83,18 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
    '<button type="button" data-shop-discard>Descartar pedido pendente</button></section>':'';
  const cash=method==='cash'||method==='mixed'?
   field('cash_received','Dinheiro recebido (MT)','','type="number" min="0" step="0.01" inputmode="decimal" placeholder="Introduza o valor entregue" autocomplete="off"'+(method==='cash'?' required':'')):'';
- return '<div id="shop-checkout-panel">'+
-  section('A sua venda','<div class="shop-cart-list">'+(cart.length?cart.map(x=>cartRow(x,products,valueModeProducts)).join(''):'<p class="shop-help shop-cart-empty">Pesquise ou leia o código de um produto para iniciar a venda.</p>')+'</div>'+
-  '<div class="shop-totals"><span>Subtotal</span><strong>'+MONEY(subtotal)+'</strong></div>'+
+ const customerFields=creditCheckoutFields({credit,selected:selectedCustomerId,method});
+ const customerBlock=compact&&method!=='credit'?'<details class="shop-compact-customer"'+(selectedCustomerId?' open':'')+'><summary>Cliente'+(selectedCustomerId?' · '+esc(creditCustomer?.name||'Seleccionado'):' (opcional)')+'</summary>'+customerFields+'</details>':customerFields;
+ const compactDiscount=compact?'<div class="shop-compact-subtotal">':'',compactDiscountEnd=compact?'</div>':'';
+ return '<div id="shop-checkout-panel"'+(compact?' class="shop-checkout-compact"':'')+'>'+
+  section(compact?'A sua venda · '+cart.length+' artigo(s)':'A sua venda','<div class="shop-cart-list">'+(cart.length?cart.map(x=>cartRow(x,products,valueModeProducts)).join(''):'<p class="shop-help shop-cart-empty">Pesquise ou leia o código de um produto para iniciar a venda.</p>')+'</div>'+
+  compactDiscount+'<div class="shop-totals"><span>Subtotal</span><strong>'+MONEY(subtotal)+'</strong></div>'+
   (fiscalTotals&&fiscal?.settings?.taxRegime==='vat_registered'?'<div class="shop-totals"><span>Valor sem IVA</span><strong>'+MONEY(fiscalTotals.netCents)+'</strong></div><div class="shop-totals"><span>IVA</span><strong>'+MONEY(fiscalTotals.vatCents)+'</strong></div>':'')+
-  field('discount',role==='cashier'?'Desconto (requer gerente)':'Desconto (MT)',discount,'type="number" min="0" step="0.01" inputmode="decimal"'+(role==='cashier'?' disabled':''))+
+  field('discount',role==='cashier'?'Desconto (requer gerente)':'Desconto (MT)',discount,'type="number" min="0" step="0.01" inputmode="decimal"'+(role==='cashier'?' disabled':''))+compactDiscountEnd+
   '<div class="shop-totals shop-total"><span>Total</span><strong>'+MONEY(total)+'</strong></div>'+
   (err?'<p class="shop-error">Confira os artigos, as quantidades e o desconto no carrinho.</p>':'')+
   '<h4>Forma de pagamento</h4>'+buttons+
-  '<form id="shop-sale-form" data-shop-total-cents="'+total+'">'+creditCheckoutFields({credit,selected:selectedCustomerId,method})+amounts+cash+
+  '<form id="shop-sale-form" data-shop-total-cents="'+total+'">'+(compact?'<div class="shop-compact-payment-fields">':'')+customerBlock+amounts+cash+
   ((method==='cash'||method==='mixed')?'<div class="shop-change-preview" data-shop-change-preview data-state="waiting" role="status" aria-live="polite" aria-atomic="true">'+
    '<span class="shop-change-caption">Troco a entregar</span>'+
    '<strong data-shop-change-amount>—</strong>'+
@@ -101,9 +104,9 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
   '<p class="shop-help">Os pagamentos M-Pesa, e-Mola, transferência e Banco devem ser confirmados manualmente.</p>'+
   (['owner','manager','cashier'].includes(role)?'<button type="button" class="shop-credit-toggle" data-shop-credit aria-pressed="'+(method==='credit')+'">'+(method==='credit'?'Voltar a pagamento imediato':'Vender a crédito')+'</button>':'')+
   (cart.some(i=>products.some(p=>p.id===i.productId&&p.requiresPrescription))?'<p class="shop-help">💊 Medicamentos sujeitos a receita: ao confirmar, será preparado um pedido de validação profissional. O pagamento só deve ser recebido após autorização.</p>':'')+
-  (cart.length&&!pending&&!err?'<button type="button" class="secondary" data-shop-proforma>Preparar pró-forma</button>':'')+creditWarning+'<p id="shop-checkout-feedback" class="shop-error" role="alert" hidden></p>'+
+  (cart.length&&!pending&&!err?'<button type="button" class="secondary" data-shop-proforma>Preparar pró-forma</button>':'')+creditWarning+'<p id="shop-checkout-feedback" class="shop-error" role="alert" hidden></p>'+(compact?'</div>':'')+
   '<button class="shop-submit" type="submit" '+(pending||(!session&&!allowNoSession)||!cart.length||err||(method==='credit'&&!credit)?'disabled':'')+'>'+(method==='credit'?'Registar dívida':'Concluir venda')+' · '+MONEY(total)+'</button></form>'+pendingControls,
-  'Só conclua após confirmar o recebimento.')+'</div>';
+  compact?'':'Só conclua após confirmar o recebimento.')+'</div>';
 }
 
 // Centralised, owner-only settings. Actions reuse the existing audited forms and routes.
@@ -383,7 +386,7 @@ export function renderShopScreen({announcements=[],trialStatus=null,account,gran
    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M3 12h18M8 9h1v6H8zm4 0h1v6h-1zm3 0h2v6h-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
    '<span>Ler código</span></button>')+'</div></div>'+renderSaleCatalogFilters(products,catalogPreferences,saleFilter)+
    '<div id="shop-product-results" class="shop-products">'+(prodCards||'<p class="shop-help">Não há produtos encontrados.</p>')+'</div></section>'+
-   shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal})+'</div>'+
+   shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal,compact:cashierMode})+'</div>'+
    (cashierMode?'':'<section class="shop-box shop-held-in-sales"><div class="shop-held-heading"><h3>Vendas em espera <span>'+heldSales.length+'</span></h3>'+
    '<button type="button" data-shop-held-tab>Ver todas</button></div>'+
    (heldSales.length?heldSales.slice(0,3).map(h=>'<div class="shop-held-mini-item"><div><strong>'+
