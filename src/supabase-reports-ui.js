@@ -5,7 +5,7 @@ import {esc,MONEY} from './supabase-shop-core.js';
 const amount=n=>MONEY(Number(n)||0);
 const n=x=>Number(x)||0;
 const safe=s=>String(s??'');
-const cell=s=>'<td>'+esc(s)+'</td>';
+export const reportProfitAvailable=(totals,value)=>!totals.unknownCosts&&value!==null&&value!==undefined&&Number.isFinite(value);
 const title=(text,body)=>prontoCard({title:text,bodyHTML:body,className:'shop-box'});
 const dateLabel=s=>safe(s).slice(0,10);
 export function normalizeReports(raw){
@@ -30,7 +30,7 @@ export function normalizeReports(raw){
  };
 }
 function rows(items,cols){
- return prontoTable({columns:cols.map(c=>c.title),rows:items.map(x=>cols.map(c=>c.print(x))),className:'shop-table',wrapperClass:'credit-list',legacy:true});
+ return prontoTable({columns:cols.map(c=>c.title),rows:items.map(x=>cols.map(c=>c.print(x))),className:'shop-table pronto-report-table',wrapperClass:'credit-list pronto-report-table-wrap',label:cols.map(c=>c.title).join(' · '),emptyText:'Sem registos no período.'});
 }
 // Shared presentation only: amounts are supplied by existing reports.
 export function financeSummary(title,items,note=''){
@@ -51,13 +51,15 @@ export function renderReportsView({report,from,to,scope='branch',allAllowed=fals
   top+(report?'<p class="shop-help">Actualizado em '+esc(dateLabel(report.generatedAt))+'</p>':''));
  if(!report)return lead+'<section class="shop-box"><p>Escolha o período e clique em «Actualizar relatórios».</p></section>';
  const t=report.totals;
+ const scopeLabel=report.branchId?'Filial seleccionada':'Todas as filiais autorizadas';
+ const period='<section class="shop-box pronto-report-period"><h3>Consulta apresentada</h3><dl class="pronto-report-context"><div><dt>Período</dt><dd>'+esc(dateLabel(report.start)||'—')+' a '+esc(dateLabel(report.end)||'—')+'</dd></div><div><dt>Abrangência</dt><dd>'+scopeLabel+'</dd></div><div><dt>Actualizado em</dt><dd>'+esc(dateLabel(report.generatedAt)||'—')+'</dd></div></dl></section>';
  const cards=financeSummary('Desempenho do período',[
   ['Vendas líquidas',amount(t.net)],['Recebimentos líquidos',amount(t.received)],
-  ['Despesas',amount(t.expenses)],['Lucro líquido estimado',t.unknownCosts||t.netProfit===null?'Indisponível':amount(t.netProfit)]
+  ['Despesas',amount(t.expenses)],['Lucro líquido estimado',!reportProfitAvailable(t,t.netProfit)?'Indisponível':amount(t.netProfit)]
  ],'Vendas e recebimentos são indicadores diferentes.')+
  financeSummary('Vendas, custos e contas correntes',[
   ['Vendas registadas',amount(t.gross)],['Devoluções',amount(t.returns)],
-  ['Custo estimado das mercadorias',amount(t.cost)],['Lucro bruto estimado',t.unknownCosts||t.grossProfit===null?'Indisponível':amount(t.grossProfit)],
+  ['Custo estimado das mercadorias',amount(t.cost)],['Lucro bruto estimado',!reportProfitAvailable(t,t.grossProfit)?'Indisponível':amount(t.grossProfit)],
   ['Dívidas ainda por receber',amount(t.debts)],['Vendas realizadas',t.salesCount],['Caixas abertos',t.openCash]
  ],'As dívidas em aberto e os caixas abertos representam saldos e estados da consulta.')+
  financeSummary('Indicadores de IVA',[
@@ -66,7 +68,7 @@ export function renderReportsView({report,from,to,scope='branch',allAllowed=fals
  const warning=t.unknownCosts?
   '<p class="credit-warning">'+t.unknownCosts+' saída(s) de stock sem custo de compra registado. O lucro real não pode ser calculado com rigor.</p>':
   '<p class="shop-help">O lucro é estimado: não equivale ao lucro contabilístico ou fiscal. Podem faltar impostos, descontos adicionais, custos indirectos, devoluções e encargos.</p>';
- const tables='<div class="shop-two">'+
+ const tables='<div class="shop-two pronto-report-grid">'+
   title('Recebimentos por meio',rows(report.methods,[
    {title:'Meio',print:x=>x.name},{title:'Valor líquido',print:x=>amount(x.amount)}]))+
   title('Vendas por operador',rows(report.sellers,[
@@ -77,11 +79,11 @@ export function renderReportsView({report,from,to,scope='branch',allAllowed=fals
    {title:'Filial',print:x=>x.name},{title:'Vendas',print:x=>x.count},{title:'Montante',print:x=>amount(x.amount)}]))+
   title('Despesas por categoria',rows(report.categories,[
    {title:'Categoria',print:x=>x.name},{title:'Total',print:x=>amount(x.amount)}]))+'</div>';
- return lead+cards+warning+
+ return lead+'<div class="pronto-report-workspace">'+period+cards+warning+
  '<div class="document-export-actions">'+
   '<button type="button" data-report-print class="shop-submit">Imprimir / PDF</button>'+
   '<button type="button" data-report-xlsx class="secondary">Exportar Excel</button>'+
-  '<button type="button" data-report-export class="secondary">Exportar CSV</button></div>'+tables;
+  '<button type="button" data-report-export class="secondary">Exportar CSV</button></div>'+tables+'</div>';
 }
 export function reportDocumentData(report){
  if(!report)return {meta:[],summary:[],sections:[]};
@@ -95,8 +97,8 @@ export function reportDocumentData(report){
    ['Vendas líquidas',amount(t.net)],['Recebimentos líquidos',amount(t.received)],
    ['Despesas',amount(t.expenses)],['Custo estimado',amount(t.cost)],
    ['Dívidas a receber',amount(t.debts)],['Vendas realizadas',t.salesCount],
-   ['Lucro bruto estimado',t.grossProfit===null?'Indisponível':amount(t.grossProfit)],
-   ['Lucro líquido estimado',t.netProfit===null?'Indisponível':amount(t.netProfit)]
+   ['Lucro bruto estimado',!reportProfitAvailable(t,t.grossProfit)?'Indisponível':amount(t.grossProfit)],
+   ['Lucro líquido estimado',!reportProfitAvailable(t,t.netProfit)?'Indisponível':amount(t.netProfit)]
   ],
   sections:[
    {title:'Recebimentos por meio',columns:['Meio','Valor (MT)'],rows:report.methods.map(x=>[x.name,amount(x.amount)])},
@@ -119,7 +121,7 @@ export function reportsCSV(report){
   ['Fiscal','IVA dedutível','',(t.deductibleVat/100).toFixed(2)],
   ['Resumo','Recebimentos','',(t.received/100).toFixed(2)],
   ['Resumo','Despesas','',(t.expenses/100).toFixed(2)],
-  ['Resumo','Lucro líquido estimado','',t.netProfit===null?'Indisponível':(t.netProfit/100).toFixed(2)]];
+  ['Resumo','Lucro líquido estimado','',!reportProfitAvailable(t,t.netProfit)?'Indisponível':(t.netProfit/100).toFixed(2)]];
  for(const x of report.methods)rows.push(['Recebimentos',x.name,'',(x.amount/100).toFixed(2)]);
  for(const x of report.sellers)rows.push(['Operadores',x.name,x.count,(x.amount/100).toFixed(2)]);
  for(const x of report.products)rows.push(['Produtos',x.name,x.qty,(x.revenue/100).toFixed(2)]);
