@@ -185,3 +185,26 @@
  .pronto-dialog-input{border-radius:var(--pronto-control-radius);border-color:var(--pronto-input-border)}
 }
 @media screen and (max-width:680px){.pronto-field input,.pronto-form :is(select,textarea){font-size:16px}.pronto-form-actions>.pronto-button{flex:1 1 100%}}
+
+/* Pedidos do balcão e cozinha: superfícies neutras e prioridades legíveis. */
+@media screen {
+ .pronto-order-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--pronto-space-4);align-items:start}
+ .pronto-order-lane{background:var(--pronto-page);border:1px solid var(--pronto-border);border-radius:var(--pronto-card-radius);padding:var(--pronto-space-3);min-width:0}
+ .pronto-order-lane h4{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;color:var(--pronto-text);font-size:var(--pronto-font-card-title-small)}
+ .pronto-order-count{font-size:var(--pronto-font-label);font-variant-numeric:tabular-nums;color:var(--pronto-text-muted)}
+ .pronto-order-stack{display:grid;gap:var(--pronto-space-3)}
+ .pronto-order-card:is(.cash-session-card,.credit-debt-item){display:flex;flex-direction:column;align-items:stretch;gap:var(--pronto-space-2);min-width:0;margin:0;padding:var(--pronto-card-padding);border:1px solid var(--pronto-border);border-radius:var(--pronto-card-radius);background:var(--pronto-surface);color:var(--pronto-text);box-shadow:var(--pronto-shadow-card)}
+ .pronto-order-card :is(h3,p){margin:0;overflow-wrap:anywhere}
+ .pronto-order-card h3{font-size:var(--pronto-font-card-title-small);line-height:var(--pronto-line-heading)}
+ .pronto-order-card button{min-height:var(--pronto-touch-height);width:100%;touch-action:manipulation}
+ .pronto-order-card details summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+ .pronto-order-age{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0;border-top:1px solid var(--pronto-border);border-bottom:1px solid var(--pronto-border)}
+ .pronto-order-age-label{display:block;font-size:var(--pronto-font-caption);color:var(--pronto-text-muted)}
+ .pronto-order-age strong{display:block;font-size:24px;line-height:1.25;font-variant-numeric:tabular-nums}
+ .pronto-order-priority{font-size:var(--pronto-font-caption);font-weight:700}
+ .pronto-order-age[data-order-priority="attention"]{color:var(--pronto-warning)}
+ .pronto-order-age[data-order-priority="late"]{color:var(--pronto-danger)}
+ .pronto-order-empty{margin:0;padding:12px 0;text-align:center;color:var(--pronto-text-muted);font-size:var(--pronto-font-label)}
+ .kitchen-content{max-width:1440px}
+ .pronto-order-card .kitchen-state[data-kitchen-state="preparing"]{background:var(--pronto-info-bg);color:var(--pronto-info)}
+}

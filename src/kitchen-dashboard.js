@@ -1,5 +1,5 @@
 import {esc} from './supabase-shop-core.js';
-import {renderKitchenStatus,startPreparationTimers} from './kitchen-timing.js';
+import {renderKitchenStatus,startPreparationTimers,renderOrderAge,renderOrderBoard} from './kitchen-timing.js';
 
 const clock=new Intl.DateTimeFormat('pt-MZ',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Maputo'});
 
@@ -12,21 +12,23 @@ export function renderKitchenQueue({snapshot,grants,businessId,branchId,page,bus
   [['Total',totals.total],['Na fila',totals.queued],['Em preparação',totals.preparing],
    ['Prontos',totals.ready],['Cancelados',totals.cancelled]].map(([label,value])=>
    '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>':'';
- const orders=(snapshot?.orders||[]).map(order=>{
+ const entries=snapshot?.orders||[];
+ const orders=renderOrderBoard(entries,[['queued','Na fila'],['preparing','Em preparação'],['ready','Prontos'],...(today?[['cancelled','Cancelados']]:[])],order=>order.kitchen_status,order=>{
   const preparing=order.kitchen_status==='preparing';
   const actionable=['preparing','queued'].includes(order.kitchen_status);
   const sent=clock.format(new Date(order.added_at));
   const finished=order.kitchen_cancelled_at||order.kitchen_ready_at;
-  return '<article class="cash-session-card kitchen-ticket"><div class="cash-session-heading"><strong>'+
+  return '<article class="cash-session-card kitchen-ticket pronto-order-card"><div class="cash-session-heading"><strong>'+
    esc(order.branch_name)+' · '+esc(order.order_label)+'</strong>'+renderKitchenStatus(order)+'</div>'+
    '<h3>'+esc(order.quantity)+' '+esc(order.unit)+' · '+esc(order.product_name)+'</h3>'+
+   renderOrderAge(order.added_at,finished,{active:actionable})+
    (order.kitchen_note?'<p>'+esc(order.kitchen_note)+'</p>':'')+
    '<p class="shop-help">Enviado às '+esc(sent)+(finished?' · '+
     (order.kitchen_cancelled_at?'Cancelado às ':'Pronto às ')+esc(clock.format(new Date(finished))):'')+'</p>'+
    (order.cancel_reason?'<p>Motivo: '+esc(order.cancel_reason)+'</p>':'')+
    (actionable?'<button class="shop-submit" type="button" data-kitchen-item="'+esc(order.id)+'"'+(busy?' disabled':'')+'>'+
    (preparing?'Marcar como pronto':'Começar preparação')+'</button>':'')+'</article>';
- }).join('');
+ });
  const disabled=busy?' disabled':'';
  const tab=(label,value,selected)=>'<button type="button" id="kitchen-'+value+'" data-kitchen-section="'+value+
   '" aria-pressed="'+selected+'"'+disabled+'>'+label+'</button>';
@@ -40,7 +42,7 @@ export function renderKitchenQueue({snapshot,grants,businessId,branchId,page,bus
   (notice?'<p role="status">'+esc(notice)+'</p>':'')+'</section>'+
   '<section class="shop-box"><nav class="kitchen-sections" aria-label="Pedidos da cozinha">'+
   tab('Fila de preparação','queue',!today)+tab('Pedidos de hoje','today',today)+'</nav>'+
-  counts+'<div class="kitchen-tickets">'+(orders||'<p class="shop-help">'+
+  counts+'<div class="pronto-order-workspace">'+(entries.length?orders:'<p class="shop-help">'+
   (snapshot?.branches.length?(today?'Ainda não há pedidos enviados hoje.':'Não há pedidos por preparar nesta página.'):
    snapshot?'Nenhum balcão activo foi atribuído a esta conta.':'A consultar os balcões autorizados.')+'</p>')+'</div>'+
   '<div class="credit-debt-actions">'+(page>0?'<button type="button" data-kitchen-previous'+disabled+'>Anterior</button>':'')+
