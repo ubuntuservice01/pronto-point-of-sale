@@ -59,3 +59,14 @@ test('grouped navigation preserves exactly the authorised items and omits empty 
  }
  assert.deepEqual(groupShopNavigation([['future_module','Novo módulo']]),[['Outras funcionalidades',[['future_module','Novo módulo']]]]);
 });
+
+test('Tabler-style navigation retains authorised labels and icon rail in both states',()=>{
+ const args={account:{userId:'operator',email:'operator@example.test'},grants:[grant],grant,branches:[{id:'branch',name:'Principal'}],branchId:'branch',data:{sessions:[],products:[],sales:[]},cart:[],view:'cash',method:'cash',enabledModules:[]};
+ for(const sidebarCollapsed of [true,false]){
+  const html=renderShopScreen({...args,sidebarCollapsed});
+  const sidebar=html.match(/<aside id="shop-sidebar"[\s\S]*?<\/aside>/)[0];
+  assert.match(sidebar,/data-shop-view="cash"[^>]*aria-current="page"/);
+  assert.match(sidebar,/aria-label="Caixa"/);
+  assert.doesNotMatch(sidebar,/data-shop-view="(?:counter|expenses)"/);
+ }
+});
