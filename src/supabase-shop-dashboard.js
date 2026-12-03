@@ -1,3 +1,4 @@
+import {normalizeFiscalCounterCheck} from './fiscal-counter-integrity.js';
 import {normalizeFiscalJournal,journalExport} from './fiscal-journal.js';
 import {vatCatalogRate} from './central-vat.js';
 import {fiscalSHA256,fiscalIntegrityManifest,verifyFiscalFile} from './fiscal-export-integrity.js';
@@ -1479,6 +1480,19 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     'Este armazém abastece balcões. Altere primeiro o armazém principal desses balcões.':
     'Operação não realizada: '+e.message,true);}
    finally{finishBusy();}})();return;
+  }
+  if(el.hasAttribute('data-fiscal-counter-check')){
+   if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||accessBlocked||client.isScreenLocked?.()||!fiscal)return;
+   if(disconnected())return showMessage('Ligue-se à Internet para verificar os contadores.',true);
+   const b=grant.id,snapshot=fiscal;
+   busy=true;
+   try{
+    const check=normalizeFiscalCounterCheck(await client.fiscalCounterCheck(b),b);
+    if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==b||view!=='settings'||settingsSection!=='fiscal'||fiscal!==snapshot)return;
+    fiscal={...snapshot,counterCheck:check};render();
+   }catch(e){showMessage('Não foi possível verificar os contadores fiscais.',true);}
+   finally{finishBusy();}
+   return;
   }
   if(el.hasAttribute('data-journal-load')||el.hasAttribute('data-journal-next')||el.hasAttribute('data-journal-export')){
    if(grant.role!=='owner'||view!=='audit'||!audit||accessBlocked||client.isScreenLocked?.())return;
