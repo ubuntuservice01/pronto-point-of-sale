@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeXZ,xzCSV,xzText} from '../src/cash-xz-reports.js';
+const scope={business:'b',branch:'br',session:'s',kind:'X'};
+const r={available:true,official_fiscal:false,kind:'X',business_id:'b',branch_id:'br',session_id:'s',coverage:'session_only',terminal:'=CMD',operator_id:'u',opened_at:'2026-12-03T00:00:00Z',generated_at:'2026-12-03T01:00:00Z',closed_at:null,counted_cents:null,difference_cents:null,expected_cents:1200,reconciled:true,sales:{count:1,gross_cents:1000,net_cents:900,vat_cents:100,discount_cents:0,other_status_count:0},returns:{count:0,gross_cents:0,net_cents:0,vat_cents:0},cash:{opening_cash_cents:200,sales_cash_cents:1000,debt_cash_cents:0,movements_in_cents:0,movements_out_cents:0,expected_cash_cents:1200,payments_by_method:{cash:1000}}};
+test('live X preserves scope and cannot claim fiscal status',()=>{assert.match(xzText(normalizeXZ(r,scope)),/NÃO FISCAL/);assert.throws(()=>normalizeXZ({...r,official_fiscal:true},scope));assert.throws(()=>normalizeXZ({...r,branch_id:'other'},scope));});
+test('CSV protects formula-like terminal',()=>assert.match(xzCSV(r),/"'=CMD"/));
+test('historical Z unavailable does not fabricate',()=>{const z={available:false,official_fiscal:false,kind:'Z',business_id:'b',branch_id:'br',session_id:'s'};assert.equal(normalizeXZ(z,{...scope,kind:'Z'}).available,false);assert.throws(()=>xzCSV(z));});
+test('administrative Z without physical count remains unknown',()=>{const z={...r,kind:'Z',closed_at:r.generated_at,close_type:'administrative_unchecked'};assert.equal(normalizeXZ(z,{...scope,kind:'Z'}).difference_cents,null);assert.throws(()=>normalizeXZ({...z,difference_cents:0},{...scope,kind:'Z'}));});
+test('cash mismatch fails validation',()=>assert.throws(()=>normalizeXZ({...r,cash:{...r.cash,expected_cash_cents:999}},scope)));
