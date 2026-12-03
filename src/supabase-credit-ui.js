@@ -1,4 +1,4 @@
-import {prontoCard} from './ui/pronto-components.js';
+import {prontoCard,prontoKPIGroup,prontoTable} from './ui/pronto-components.js';
 import {catalogControls} from './ui/pronto-catalog-controls.js';
 // Supabase customer/credit screens. All user values escaped before interpolation.
 // Data is read only through the authorised RPC; mutations are submitted separately.
@@ -57,6 +57,17 @@ export function creditCheckoutFields({credit,selected='',today='',method='cash'}
  return customerPicker(credit,selected)+credits+
   (method==='credit'?'<p class="shop-help">A venda a crédito cria uma dívida no servidor, sujeita ao limite do cliente e à disponibilidade do stock.</p>':'');
 }
+export function customerFinancialSummary(credit,customerId){
+ const debts=credit.debts.filter(d=>d.customerId===customerId);
+ const ids=new Set(debts.map(d=>d.id));
+ const open=debts.filter(d=>d.balance>0);
+ return {balance:open.reduce((n,d)=>n+d.balance,0),
+  overdue:open.filter(d=>d.state==='vencido').reduce((n,d)=>n+d.balance,0),
+  received:credit.payments.filter(p=>ids.has(p.debtId)).reduce((n,p)=>n+p.amount,0)};
+}
+function creditHistory(columns,rows,description){
+ return prontoTable({columns,rows,label:description,emptyText:'Sem registos nesta consulta.'});
+}
 export function renderCreditView({view,credit,role,query='',filter='open',session=null,selectedCustomerId=''}){
  if(!credit)return panel('Clientes e dívidas','<p></p>');
  const customers=searchCustomers(credit.customers,query);
@@ -65,15 +76,26 @@ export function renderCreditView({view,credit,role,query='',filter='open',sessio
   const chosen=credit.customers.find(c=>c.id===selectedCustomerId);
   const history=chosen?credit.sales.filter(s=>s.customerId===chosen.id):[];
   const debts=chosen?credit.debts.filter(d=>d.customerId===chosen.id):[];
+  const debtIds=new Set(debts.map(d=>d.id));
+  const payments=chosen?credit.payments.filter(p=>debtIds.has(p.debtId)):[];
+  const summary=chosen?customerFinancialSummary(credit,chosen.id):null;
+  const visible=new Set(customers.map(c=>c.id));
   return financeSummary('Carteira de clientes',[
    ['Clientes carregados',credit.customers.length],['Clientes activos',active.length],['Crédito bloqueado',active.filter(c=>c.creditBlocked).length]
-  ],'Resumo dos clientes autorizados nesta consulta.')+'<div class="shop-two finance-workspace">'+panel('Clientes',
+  ],'Resumo dos clientes autorizados nesta consulta.')+'<div class="shop-two finance-workspace pronto-credit-workspace">'+panel('Clientes',
    '<label>Pesquisar cliente<input type="search" id="shop-customer-search" value="'+esc(query)+'" placeholder="Nome ou contacto"></label>'+
-   '<div class="credit-list">'+(customers.length?customers.map(c=>
-    '<button type="button" class="credit-list-item" data-credit-customer="'+esc(c.id)+'"><strong>'+esc(c.name)+'</strong><small>'+esc(c.phone||'Sem contacto')+
-    ' · '+(c.active?'Activo':'Inactivo')+'</small></button>').join(''):'<p class="shop-help">Nenhum cliente encontrado.</p>')+'</div>',
+   '<button type="button" class="pronto-button" data-variant="secondary" data-credit-customer="">Novo cliente</button>'+
+   '<div class="credit-list pronto-credit-customer-list">'+credit.customers.map(c=>
+    '<button type="button" class="credit-list-item" data-credit-customer="'+esc(c.id)+'" aria-pressed="'+(c.id===selectedCustomerId)+'"'+(!visible.has(c.id)?' hidden':'')+'><strong>'+esc(c.name)+'</strong><small>'+esc(c.phone||'Sem contacto')+
+    ' · '+(c.active?'Activo':'Inactivo')+(c.creditBlocked?' · Crédito bloqueado':'')+'</small></button>').join('')+
+    '<p class="shop-help" data-credit-empty'+(customers.length?' hidden':'')+'>Nenhum cliente encontrado.</p></div>',
    'Até 1.000 clientes por consulta; pesquisa local por nome ou contacto.')+
    panel(chosen?'Editar cliente':'Novo cliente',
+   (chosen?'<div class="pronto-credit-profile"><h4>'+esc(chosen.name)+'</h4>'+
+    '<p class="shop-help">'+(chosen.active?'Cliente activo':'Cliente inactivo')+' · '+(chosen.creditBlocked?'Crédito bloqueado':'Crédito não bloqueado')+'</p>'+
+    prontoKPIGroup({items:[['Saldo em aberto',money(summary.balance)],['Saldo vencido',money(summary.overdue),summary.overdue?'warning':'neutral'],
+     ['Limite de crédito',money(chosen.creditLimit)],['Cobranças registadas',money(summary.received)]]})+
+    '<p class="shop-help">Valores dos registos carregados nesta consulta; não constituem saldo contabilístico global.</p></div>':'')+
    '<form data-shop-form="customer_save" class="shop-form">'+
    (chosen?'<input name="customer_id" type="hidden" value="'+esc(chosen.id)+'">':'')+
    '<label>Nome completo<input name="name" required maxlength="200" value="'+esc(chosen?.name||'')+'"></label>'+
@@ -91,19 +113,23 @@ export function renderCreditView({view,credit,role,query='',filter='open',sessio
     '<label><input name="credit_blocked" type="checkbox" '+(chosen.creditBlocked?'checked':'')+'> Bloquear novas vendas a crédito</label>'+
     '<label>Motivo da alteração<input name="reason" minlength="3" maxlength="250" required></label>'+
     '<button class="shop-submit" type="submit">Guardar política de crédito</button></form>':'')+
-   (chosen?'<h4>Histórico de compras</h4>'+history.map(s=>'<div class="credit-line">'+date(s.createdAt)+' · '+money(s.amount)+' · '+esc(s.method)+'</div>').join('')+
-    '<h4>Contas correntes</h4>'+debts.map(d=>'<div class="credit-line">'+esc(DEBT_STATES[d.state]||d.state)+' · '+money(d.balance)+'</div>').join('')+
-    '<button type="button" data-credit-statement="'+esc(chosen.id)+'">Imprimir extracto não fiscal</button>':''),
+   (chosen?'<div class="pronto-credit-history"><h4>Histórico de compras</h4>'+
+    creditHistory(['Data','Pagamento','Valor'],history.map(s=>[date(s.createdAt),prettyPayment[s.method]||s.method,money(s.amount)]),'Compras do cliente')+
+    '<h4>Contas correntes</h4>'+creditHistory(['Vencimento','Estado','Saldo'],debts.map(d=>[date(d.dueOn),DEBT_STATES[d.state]||d.state,money(d.balance)]),'Dívidas do cliente')+
+    '<h4>Histórico de cobranças</h4>'+creditHistory(['Data','Meio','Valor'],payments.map(p=>[date(p.createdAt),prettyPayment[p.method]||p.method,money(p.amount)]),'Cobranças do cliente')+
+    '<button type="button" class="pronto-button" data-variant="secondary" data-credit-statement="'+esc(chosen.id)+'">Imprimir extracto não fiscal</button></div>':''),
    'Alterações de crédito são auditadas e exigem proprietário ou gerente.')+'</div>';
  }
- const debts=credit.debts.filter(d=>filter==='all'||(filter==='open'&&d.balance>0)||d.state===filter);
+ const debts=credit.debts.filter(d=>filter==='all'||(filter==='open'&&d.balance>0)||d.state===filter)
+  .sort((a,b)=>Number(b.state==='vencido'&&b.balance>0)-Number(a.state==='vencido'&&a.balance>0)||
+   Number(b.balance>0)-Number(a.balance>0)||String(a.dueOn||'9999').localeCompare(String(b.dueOn||'9999')));
  const due=credit.debts.filter(d=>d.state==='vencido');
  const outstanding=credit.debts.filter(d=>d.balance>0);
  return financeSummary('Contas a receber',[
   ['Saldo em aberto na lista',money(outstanding.reduce((sum,d)=>sum+d.balance,0))],
   ['Dívidas em aberto',outstanding.length],['Saldo vencido na lista',money(due.reduce((sum,d)=>sum+d.balance,0)),due.length?'warning':'neutral'],
   ['Dívidas vencidas',due.length,due.length?'warning':'neutral']
- ],'Totais dos registos carregados, antes do filtro de estado; não equivalem ao saldo contabilístico global.')+'<div class="shop-two finance-workspace">'+panel('Gestão de dívidas',
+ ],'Totais dos registos carregados, antes do filtro de estado; não equivalem ao saldo contabilístico global.')+'<div class="shop-two finance-workspace pronto-credit-workspace">'+panel('Gestão de dívidas',
   (['owner','manager','finance'].includes(role)&&due.length?
    '<p class="credit-warning">'+due.length+' dívida(s) vencida(s) exigem acompanhamento.</p>':'')+
   '<label>Filtrar dívidas<select id="shop-debt-filter">'+
@@ -111,15 +137,19 @@ export function renderCreditView({view,credit,role,query='',filter='open',sessio
    '<option value="'+id+'"'+(filter===id?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
   '<div class="credit-list">'+(debts.length?debts.map(d=>{
    const customer=credit.customers.find(x=>x.id===d.customerId);
-   return '<article class="credit-debt-item"><strong>'+esc(customer?.name||'Cliente')+'</strong>'+
+   const collected=Math.max(0,d.original-d.balance);
+   return '<article class="credit-debt-item pronto-credit-debt" data-credit-state="'+esc(d.state)+'"><strong>'+esc(customer?.name||'Cliente')+'</strong>'+
     '<span class="credit-tag finance-state" data-tone="'+(d.state==='vencido'?'warning':d.balance<=0?'success':'neutral')+'">'+esc(DEBT_STATES[d.state]||d.state)+'</span>'+
-    '<p>Saldo: <strong>'+money(d.balance)+'</strong> de '+money(d.original)+'</p>'+
+    '<div class="pronto-credit-balance"><span>Saldo em dívida</span><strong>'+money(d.balance)+'</strong></div>'+
+    '<dl class="pronto-credit-amounts"><div><dt>Valor original</dt><dd>'+money(d.original)+'</dd></div>'+
+    (d.state!=='cancelado'&&d.status!=='cancelled'&&d.original>=d.balance?'<div><dt>Redução do saldo</dt><dd>'+money(collected)+'</dd></div>':'')+'</dl>'+
     '<small>Vencimento: '+date(d.dueOn)+' · Venda '+esc(String(d.saleId||'').slice(0,8))+'</small>'+
     '<div class="credit-debt-actions"><button type="button" data-credit-receipt="'+esc(d.id)+'">Extrato / recibo</button>'+
     (customer?.phone?'<button type="button" data-credit-whatsapp="'+esc(d.id)+'">WhatsApp</button>':'')+'</div></article>';
   }).join(''):'<p class="shop-help">Sem dívidas nesta categoria.</p>')+'</div>',
   'Não elimina dívidas ou altera vendas já concluídas.')+
-  panel('Registar pagamento parcial',
+  panel('Registar cobrança',
+   (!session?'<p class="credit-warning" role="status">Abra o seu caixa para registar uma cobrança.</p>':'')+
    '<form data-shop-form="debt_payment" class="shop-form">'+
    select('debt_id','Dívida em aberto',credit.debts.filter(x=>x.balance>0).map(d=>({
     id:d.id,name:(credit.customers.find(c=>c.id===d.customerId)?.name||'Cliente')+' · '+money(d.balance)
@@ -131,8 +161,7 @@ export function renderCreditView({view,credit,role,query='',filter='open',sessio
    '<label><input name="confirmed" type="checkbox" required> Confirmei o recebimento real do pagamento</label>'+
    '<button class="shop-submit" type="submit" '+(!session?'disabled':'')+'>Registar cobrança</button></form>'+
    '<h4>Últimas cobranças</h4>'+
-   credit.payments.slice(0,15).map(p=>'<div class="credit-line">'+date(p.createdAt)+' · '+money(p.amount)+' · '+
-    esc(prettyPayment[p.method]||p.method)+'</div>').join(''),
+   creditHistory(['Data','Meio','Valor'],credit.payments.slice(0,15).map(p=>[date(p.createdAt),prettyPayment[p.method]||p.method,money(p.amount)]),'Últimas cobranças'),
    'Requer caixa aberto pelo próprio operador. Pagamentos digitais são confirmados manualmente.')+'</div>';
 }
 export function creditStatementHTML(credit,customerId,{debtId,branding,logoUrl=''}={}){

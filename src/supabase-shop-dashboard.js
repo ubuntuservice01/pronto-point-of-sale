@@ -1937,8 +1937,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(results)results.innerHTML=renderInventoryResults(inventory,inventoryQuery,selectedProductId);
   }else if(el.id==='shop-customer-search'){
    customerQuery=el.value;
-   const visible=searchCustomers(credit?.customers||[],customerQuery).map(c=>c.id);
-   root.querySelectorAll('[data-credit-customer]').forEach(btn=>{btn.hidden=!visible.includes(btn.dataset.creditCustomer);});
+   const visible=new Set(searchCustomers(credit?.customers||[],customerQuery).map(c=>c.id));
+   root.querySelectorAll('.pronto-credit-customer-list [data-credit-customer]').forEach(btn=>{btn.hidden=!visible.has(btn.dataset.creditCustomer);});
+   const empty=root.querySelector('[data-credit-empty]');
+   if(empty)empty.hidden=visible.size>0;
   }else if(el.name==='discount'){
    discount=el.value;
    syncCustomer();
