@@ -1,4 +1,5 @@
 import {esc} from './supabase-shop-core.js';
+import {stockSummary} from './supabase-inventory-ui.js';
 
 export const stockUsageCategories={
  damaged:'Quebra ou dano',spoiled:'Deteriorado ou vencido',gift:'Oferta',internal:'Consumo interno'
@@ -34,15 +35,21 @@ export function renderStockUsage({snapshot,products,session,shiftId,businessType
    '<form data-shop-form="stock_usage_reject" class="shop-form">'+hiddenId+
    '<label>Motivo da recusa<textarea name="note" minlength="3" maxlength="180" required></textarea></label>'+
    '<button type="submit">Confirmar recusa</button></form></details>':'';
-  return '<article class="credit-debt-item"><strong>'+esc(i.product_name)+' · '+esc(i.quantity)+' '+esc(i.unit)+'</strong>'+
-   '<span class="credit-tag">'+esc(states[i.status])+'</span>'+
+  return '<article class="credit-debt-item stock-operation-card"><strong>'+esc(i.product_name)+' · '+esc(i.quantity)+' '+esc(i.unit)+'</strong>'+
+   '<span class="credit-tag stock-state" data-tone="'+(i.status==='pending'?'warning':i.status==='approved'?'success':i.status==='rejected'?'danger':'neutral')+'">'+esc(states[i.status])+'</span>'+
    '<p>'+esc(stockUsageCategories[i.category])+' · '+esc(i.note)+'</p>'+
    '<p>Turno '+esc(i.terminal)+' de '+esc(dateTime.format(new Date(i.shift_opened_at)))+'</p>'+
    '<small>Registado por '+esc(i.reporter)+' em '+esc(dateTime.format(new Date(i.created_at)))+'</small>'+
    (i.reviewed_at?'<p>Revisto por '+esc(i.reviewer||'Responsável')+' em '+esc(dateTime.format(new Date(i.reviewed_at)))+'</p>':'')+
    (i.review_note?'<p>Motivo da recusa · '+esc(i.review_note)+'</p>':'')+review+'</article>';
  }).join('');
- return header+'<div class="shop-two"><section class="shop-box"><h3>Registar ocorrência</h3>'+form+
+ const visible=snapshot.items.filter(i=>!shiftId||i.session_id===shiftId);
+ return header+stockSummary('Ocorrências de stock',[
+  ['Registos apresentados',visible.length],
+  ['A aguardar aprovação',visible.filter(i=>i.status==='pending').length,'warning'],
+  ['Aprovados',visible.filter(i=>i.status==='approved').length,'success'],
+  ['Recusados',visible.filter(i=>i.status==='rejected').length,'danger']
+ ],'Resumo dos registos carregados para o turno seleccionado.')+'<div class="shop-two stock-workspace"><section class="shop-box"><h3>Registar ocorrência</h3>'+form+
   '</section><section class="shop-box"><h3>Ocorrências deste balcão</h3>'+filter+
   (rows||'<p class="shop-help">Sem ocorrências para apresentar.</p>')+'</section></div>';
 }

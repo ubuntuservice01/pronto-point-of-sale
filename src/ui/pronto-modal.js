@@ -40,9 +40,19 @@ function makeDialog({kind,title,message,confirmText,cancelText,placeholder,defau
   field.rows=4;field.minLength=Math.max(0,Number(minLength)||0);
   field.maxLength=Number.isFinite(Number(maxLength))&&Number(maxLength)>0?Number(maxLength):500;
   field.value=String(defaultValue||'');
-  error=element('p','pronto-dialog-error');
+  error=element('p','pronto-dialog-error');error.id=id+'-error';
   error.setAttribute('role','alert');error.hidden=true;
-  content.append(label,field,error);
+  const count=element('p','pronto-dialog-count');count.id=id+'-count';
+  field.setAttribute('aria-describedby',count.id+' '+error.id);
+  if(field.minLength>0)field.required=true;
+  const updateCount=()=>{
+   count.textContent=field.value.length+' / '+field.maxLength+' caracteres';
+   if(field.value.trim().length>=field.minLength&&field.value.trim().length<=field.maxLength){
+    field.removeAttribute('aria-invalid');error.hidden=true;error.textContent='';
+   }
+  };
+  field.addEventListener('input',updateCount);updateCount();
+  content.append(label,field,count,error);
  }
  const footer=element('div','pronto-dialog-footer');
  let cancel=null;
@@ -66,7 +76,7 @@ function open({kind='info',title='',message='',confirmText='',cancelText='Cancel
  document.body.append(dialog);
  activeDialog=dialog;
  return new Promise((resolve,reject)=>{
-  let settled=false;
+  let settled=false,cleaned=false;
   const done=value=>{
    if(settled)return;
    settled=true;
@@ -75,8 +85,10 @@ function open({kind='info',title='',message='',confirmText='',cancelText='Cancel
    resolve(value);
   };
   const cleanup=()=>{
+   if(cleaned)return;
+   cleaned=true;
    if(!settled){settled=true;resolve(kind==='prompt'?null:false);}
-   activeDialog=null;
+   if(activeDialog===dialog)activeDialog=null;
    dialog.remove();
    if(previousFocus?.isConnected&&typeof previousFocus.focus==='function')previousFocus.focus();
   };
@@ -94,7 +106,7 @@ function open({kind='info',title='',message='',confirmText='',cancelText='Cancel
    if(kind==='prompt'){
     const value=field.value.trim();
     if(value.length<Math.max(0,Number(minLength)||0)||value.length>Math.max(1,Number(maxLength)||500)){
-     error.hidden=false;
+     error.hidden=false;field.setAttribute('aria-invalid','true');
      error.textContent='Introduza uma justificação com '+(Number(minLength)||0)+' a '+(Number(maxLength)||500)+' caracteres.';
      field.focus();return;
     }
@@ -104,7 +116,7 @@ function open({kind='info',title='',message='',confirmText='',cancelText='Cancel
   });
   try{
    dialog.showModal();
-   (field||ok).focus();
+   (field||(danger&&cancel?cancel:ok)).focus();
   }catch(e){
    dialog.remove();activeDialog=null;settled=true;reject(e);
   }

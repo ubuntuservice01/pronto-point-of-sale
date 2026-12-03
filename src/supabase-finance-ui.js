@@ -2,6 +2,7 @@ import {catalogControls} from './ui/pronto-catalog-controls.js';
 // Protected purchase and expenditure screens for the Supabase merchant pilot.
 // Financial operations always use authenticated RPCs and audit on server.
 import {esc,MONEY} from './supabase-shop-core.js';
+import {financeSummary} from './supabase-reports-ui.js';
 const fmt=c=>MONEY(Number(c)||0);
 const f=(name,label,type='text',extra='',value='')=>'<label>'+esc(label)+'<input name="'+esc(name)+'" type="'+type+'" '+extra+' value="'+esc(value)+'" required></label>';
 const section=(title,desc,body)=>'<section class="shop-box"><h3>'+esc(title)+'</h3><p class="shop-help">'+esc(desc)+'</p>'+body+'</section>';
@@ -32,7 +33,9 @@ export function renderFinanceView({view,finance,products=[],supplierId='',lines=
  if(!finance)return section('Compras e despesas','','');
  if(view==='suppliers'){
   const chosen=finance.suppliers.find(x=>x.id===supplierId);
-  return '<div class="shop-two">'+section('Fornecedores','Consulte os fornecedores registados no seu negócio.',
+  return financeSummary('Fornecedores',[
+   ['Registos carregados',finance.suppliers.length],['Activos',finance.suppliers.filter(s=>s.active).length],['Inactivos',finance.suppliers.filter(s=>!s.active).length]
+  ],'Resumo dos fornecedores disponíveis na consulta.')+'<div class="shop-two finance-workspace">'+section('Fornecedores','Consulte os fornecedores registados no seu negócio.',
    '<div class="credit-list">'+(finance.suppliers.length?finance.suppliers.map(s=>
     '<button type="button" data-finance-supplier="'+esc(s.id)+'" class="credit-list-item">'+esc(s.name)+
     '<small>'+esc(s.phone)+' · '+(s.active?'Activo':'Inactivo')+'</small></button>').join(''):
@@ -57,7 +60,11 @@ export function renderFinanceView({view,finance,products=[],supplierId='',lines=
    f('lot_'+i,'Lote','text','maxlength="100"').replace(' required>','>')+
    '<label>Validade (opcional)<input name="expiry_'+i+'" type="date"></label></div>').join('');
   const purchases=finance.purchases.slice(0,30);
-  return '<div class="shop-two">'+section('Registar compra e entrada de stock',
+  return financeSummary('Compras e contas a pagar',[
+   ['Compras carregadas',finance.purchases.length],['Total das compras carregadas',fmt(finance.purchases.reduce((sum,p)=>sum+p.total,0))],
+   ['Saldo a fornecedores na lista',fmt(finance.purchases.reduce((sum,p)=>sum+p.balance,0))],
+   ['Compras por liquidar na lista',finance.purchases.filter(p=>p.balance>0).length]
+  ],'Totais dos registos carregados, não um saldo contabilístico global.')+'<div class="shop-two finance-workspace">'+section('Registar compra e entrada de stock',
    'A compra cria lotes, movimentos de stock e dívida ao fornecedor numa única transacção. É necessário cadastrar o fornecedor e os artigos primeiro.',
    '<form data-shop-form="purchase_receive" class="shop-form">'+
    '<label>Fornecedor<select name="supplier_id" required>'+options(finance.suppliers.filter(x=>x.active))+'</select></label>'+
@@ -88,7 +95,10 @@ export function renderFinanceView({view,finance,products=[],supplierId='',lines=
  const earlierExpenses=expenses.filter(e=>mzDate(e.date)!==today).slice(0,40);
  const todayTotal=todayExpenses.reduce((sum,e)=>sum+e.amount,0);
  const due=finance.schedules.filter(x=>x.active&&x.nextDue<=today);
- return '<div class="shop-two">'+section('Registar despesa diária',
+ return financeSummary('Despesas e compromissos',[
+  ['Despesas de hoje na lista',fmt(todayTotal)],['Registos de hoje',todayExpenses.length],
+  ['Lembretes activos',finance.schedules.filter(x=>x.active).length],['Lembretes vencidos',due.length,due.length?'warning':'neutral']
+ ],'Resumo das despesas carregadas e dos lembretes. Não efectua pagamentos.')+'<div class="shop-two finance-workspace">'+section('Registar despesa diária',
   'Registe despesas do funcionamento da loja, como sabão para limpar o balcão, transporte, embalagens ou energia. A data é registada automaticamente.',
   '<form class="shop-form" data-shop-form="expense_add">'+
   f('label','O que foi comprado / motivo','text','maxlength="180" placeholder="Ex.: Sabão para limpar o balcão"')+

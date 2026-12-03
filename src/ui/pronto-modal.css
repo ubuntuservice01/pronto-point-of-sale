@@ -38,3 +38,32 @@ dialog.pronto-dialog::backdrop{background:rgba(12,31,25,.53);backdrop-filter:blu
 @keyframes pronto-modal-fade{from{opacity:0}to{opacity:1}}
 @media(max-width:600px){dialog.pronto-dialog{width:calc(100vw - 28px);max-width:calc(100vw - 28px);border-radius:18px;padding:20px;max-height:calc(100dvh - 30px)}.pronto-dialog-footer{flex-direction:column-reverse}.pronto-dialog-button{width:100%;min-height:49px}}
 @media(prefers-reduced-motion:reduce){dialog.pronto-dialog,dialog.pronto-dialog::backdrop{animation:none}}
+
+/* Shared confirmation design: clear action hierarchy and readable error messages. */
+@media screen {
+ dialog.pronto-dialog {
+  background:#fff;border:1px solid #dce5e7;border-radius:14px;
+  color:#203345;box-shadow:0 16px 48px #10252f33;
+ }
+ dialog.pronto-dialog::backdrop{background:#13232e80;backdrop-filter:blur(2px)}
+ .pronto-dialog-header{align-items:flex-start;padding-bottom:14px;border-bottom:1px solid #e7ecee}
+ .pronto-dialog-title{color:#203345;font-weight:750;letter-spacing:-.02em;overflow-wrap:anywhere}
+ .pronto-dialog-symbol{width:38px;height:38px;border-radius:8px}
+ .pronto-dialog-x{width:44px;height:44px;min-height:44px;border-radius:8px;background:#f4f6f7;color:#43545f}
+ .pronto-dialog-description{font-size:14px;color:#43545f;line-height:1.6}
+ .pronto-dialog-label{color:#344b50;font-size:13px}
+ .pronto-dialog-input{border-radius:8px;border-color:#c7d4da;color:#203345}
+ .pronto-dialog-input[aria-invalid="true"]{border-color:#b42333}
+ .pronto-dialog-error{background:#fff1f2;border-left:3px solid #b42333;border-radius:4px;padding:9px 11px;line-height:1.5}
+ .pronto-dialog-count{margin:6px 0 0;color:#52666c;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+ .pronto-dialog-footer{border-top:1px solid #e7ecee;padding-top:14px;gap:8px}
+ .pronto-dialog-button{border-radius:8px;font-size:14px;min-height:46px}
+ .pronto-dialog-button-cancel{background:#fff;border:1px solid #c7d4da;color:#344b50}
+ .pronto-dialog-button-cancel:hover{background:#f1f4f5}
+ .pronto-dialog-button-danger{background:#b42333}
+ .pronto-dialog-button:focus-visible,.pronto-dialog-x:focus-visible{outline:2px solid #096b57;outline-offset:2px}
+}
+@media screen and (max-width:600px){
+ dialog.pronto-dialog{border-radius:12px;padding:16px}
+ .pronto-dialog-button{min-height:48px}
+}

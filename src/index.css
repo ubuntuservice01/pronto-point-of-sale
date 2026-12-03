@@ -58,3 +58,326 @@
 .document-export-actions button{min-height:44px}
 @media(max-width:760px){.document-brand-form-grid{grid-template-columns:1fr;gap:16px}.document-brand-settings{padding:15px}.document-brand-actions button{flex:1 1 190px}}
 @media(max-width:420px){.document-brand-colors{grid-template-columns:1fr}.document-export-actions button{flex:1 1 auto}}
+
+/* Pronto UI refinement — shared visual rhythm, no business logic changes.
+   Scoped to on-screen workspaces; keep brand colors, status colors, receipt
+   layouts, the fast cashier and the approved background patterns intact. */
+@media screen {
+  .shop-layout,
+  .pronto-admin-shell {
+    --pronto-ui-outline: #096b57;
+    --pronto-ui-muted: #4c626b;
+    --pronto-ui-edge: #dce5e7;
+    --pronto-ui-shadow: 0 1px 3px rgb(23 53 74 / 0.05);
+  }
+
+  .shop-layout .shop-main > h2 {
+    font-size: clamp(1.375rem, 1.1rem + .8vw, 1.75rem);
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+  }
+  .shop-layout .shop-main .shop-box h3 {
+    line-height: 1.35;
+    letter-spacing: -.012em;
+    overflow-wrap: anywhere;
+  }
+  .shop-layout .shop-main .shop-box {
+    box-shadow: var(--pronto-ui-shadow);
+  }
+  .shop-layout .shop-main .shop-help {
+    color: var(--pronto-ui-muted);
+    font-size: .8125rem;
+    line-height: 1.55;
+  }
+  .shop-layout .shop-main .shop-metric {
+    background: #fff;
+    border-color: var(--pronto-ui-edge);
+    box-shadow: var(--pronto-ui-shadow);
+  }
+  .shop-layout .shop-main .shop-metric small {
+    color: var(--pronto-ui-muted);
+    line-height: 1.45;
+  }
+  .shop-layout .shop-main .shop-metric strong,
+  .shop-layout .shop-main .shop-total strong,
+  .shop-layout .shop-main .shop-totals strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .shop-layout .shop-main .shop-table {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+  .shop-layout .shop-main .shop-table th {
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .shop-layout .shop-main .shop-table td {
+    vertical-align: middle;
+  }
+  .shop-layout .shop-sidebar .shop-nav button {
+    line-height: 1.35;
+  }
+  .shop-layout .shop-sidebar .shop-nav button[aria-current="page"] {
+    font-weight: 750;
+  }
+  .shop-layout .shop-sidebar .shop-nav-label {
+    overflow-wrap: anywhere;
+  }
+  .shop-layout .shop-main .shop-box :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea):focus-visible,
+  .shop-layout .shop-toolbar :is(select, input):focus-visible,
+  .shop-layout .shop-sidebar .shop-nav button:focus-visible,
+  .pronto-admin-shell .panel :is(input, select, textarea, button, a):focus-visible {
+    outline: 2px solid var(--pronto-ui-outline);
+    outline-offset: 2px;
+  }
+
+  .pronto-admin-shell .admin360-kpis article {
+    background: #fff;
+    border-color: var(--pronto-ui-edge);
+    box-shadow: var(--pronto-ui-shadow);
+  }
+  .pronto-admin-shell .admin360-kpis article span {
+    color: var(--pronto-ui-muted);
+    line-height: 1.45;
+  }
+  .pronto-admin-shell .admin360-kpis article strong {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    letter-spacing: -.025em;
+  }
+  .pronto-admin-shell .admin360-panel h3 {
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media screen and (min-width: 831px) {
+  .shop-layout .shop-main .shop-table :is(th, td) {
+    padding-block: 11px;
+  }
+}
+@media screen and (max-width: 830px) {
+  .shop-layout .shop-main .shop-box h3 {
+    font-size: 1rem;
+  }
+  .shop-layout .shop-main .shop-metric strong {
+    line-height: 1.2;
+  }
+}
+@media screen and (pointer: coarse) {
+  .shop-layout .shop-main .shop-search-control #shop-search {
+    font-size: 16px;
+  }
+  .shop-layout .shop-main .shop-search .shop-scan-launch {
+    min-height: 48px;
+  }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  .shop-layout .shop-sidebar .shop-nav button .shop-nav-icon {
+    transition: none;
+  }
+  .shop-layout .shop-sidebar .shop-nav button:hover .shop-nav-icon {
+    transform: none;
+  }
+}
+
+/* Phase 4: shared data surfaces. Screen only; preserve printed documents and cashier. */
+@media screen {
+  .shop-layout:not(.shop-cashier-mode) .shop-main .credit-list,
+  .pronto-admin-shell .pronto-admin-table-wrap {
+    min-width:0; max-width:100%; overflow:auto; overscroll-behavior-inline:contain;
+    scrollbar-width:thin;
+  }
+  .shop-layout .shop-main .credit-list:has(> .shop-table),
+  .pronto-admin-shell .pronto-admin-table-wrap {
+    border:1px solid var(--pronto-ui-edge,#dce5e7); border-radius:10px; background:#fff;
+  }
+  .shop-layout .shop-main .shop-table,
+  .pronto-admin-shell .pronto-admin-table {
+    border-collapse:separate; border-spacing:0; font-size:13px;
+    font-variant-numeric:tabular-nums; line-height:1.45;
+  }
+  .shop-layout .shop-main .shop-table th,
+  .pronto-admin-shell .pronto-admin-table th {
+    background:#f4f6f8; color:#43545f; font-size:12px; font-weight:700;
+    text-align:left; padding:12px; border-bottom:1px solid #dce5e7;
+  }
+  .shop-layout .shop-main .shop-table td,
+  .pronto-admin-shell .pronto-admin-table td {
+    padding:12px; border-bottom:1px solid #e7ecee; vertical-align:middle;
+    overflow-wrap:anywhere;
+  }
+  .shop-layout .shop-main .shop-table tbody tr:last-child td,
+  .pronto-admin-shell .pronto-admin-table tbody tr:last-child td {border-bottom:0}
+  .shop-layout .shop-main .credit-list > .shop-table thead th,
+  .pronto-admin-shell .pronto-admin-table-wrap > .pronto-admin-table thead th {
+    position:sticky; top:0; z-index:1;
+  }
+  .shop-layout .shop-main .credit-list-item,
+  .shop-layout .shop-main .audit-record {
+    background:#fff; border:1px solid #dce5e7; border-radius:8px; padding:13px;
+  }
+  .shop-layout .shop-main .credit-list-item small,
+  .shop-layout .shop-main .audit-record small {color:#52666c}
+  .shop-layout .shop-main :is(.operations-filter,#shop-reports-form) {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));
+    align-items:end; gap:12px; margin-block:14px;
+  }
+  .shop-layout .shop-main :is(.operations-filter,#shop-reports-form) label {
+    display:grid; gap:6px; margin:0; min-width:0; font-size:12px; font-weight:650;
+  }
+  .shop-layout .shop-main :is(.operations-filter,#shop-reports-form) :is(input,select),
+  .shop-layout .shop-main input[type="search"],
+  .pronto-admin-shell input[type="search"] {
+    box-sizing:border-box; width:100%; min-width:0; min-height:44px;
+    border:1px solid #cbd6dc; border-radius:8px; background:#fff;
+    color:#243440; padding:10px 12px; font:inherit;
+  }
+  .shop-layout .shop-main :is(.operations-filter,#shop-reports-form) button {min-height:44px}
+  .shop-layout .shop-main :is(.audit-pagination,.operations-pages) {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end;
+    gap:8px; padding-block:12px; border-top:1px solid #e7ecee; margin-top:12px;
+  }
+  .shop-layout .shop-main :is(.audit-pagination,.operations-pages) button {
+    min-height:40px; border:1px solid #cbd6dc; border-radius:8px;
+    background:#fff; color:#243440; padding:8px 14px; font-weight:650;
+  }
+  .shop-layout .shop-main :is(.audit-pagination,.operations-pages) button:disabled {opacity:.5;cursor:not-allowed}
+  .shop-layout .shop-main :is(.shop-table,.audit-pagination,.operations-pages) :is(button,a):focus-visible,
+  .pronto-admin-shell .pronto-admin-table :is(button,a):focus-visible {
+    outline:2px solid #096b57; outline-offset:2px;
+  }
+}
+@media screen and (hover:hover) {
+  .shop-layout .shop-main .shop-table tbody tr:hover,
+  .pronto-admin-shell .pronto-admin-table tbody tr:hover {background:#f5f8fa}
+}
+@media screen and (max-width:680px) {
+  .shop-layout .shop-main .shop-table :is(th,td),
+  .pronto-admin-shell .pronto-admin-table :is(th,td) {padding:10px;font-size:12px}
+  .shop-layout .shop-main .credit-list > .shop-table,
+  .pronto-admin-shell .pronto-admin-table-wrap > .pronto-admin-table {min-width:520px}
+  .shop-layout .shop-main :is(.audit-pagination,.operations-pages) button {min-height:44px}
+  .shop-layout .shop-main :is(.operations-filter,#shop-reports-form) :is(input,select),
+  .shop-layout .shop-main input[type="search"],.pronto-admin-shell input[type="search"] {font-size:16px}
+}
+
+/* Phase 5: consistent form controls, preserving validation, branding and cashier layouts. */
+@media screen {
+ .shop-layout .shop-main .shop-form,
+ .pronto-admin-shell .pronto-admin-form {min-width:0}
+ .shop-layout .shop-main .shop-form label:not(.shop-confirm),
+ .pronto-admin-shell .pronto-admin-fields label {
+  color:#344b50;line-height:1.45;font-size:13px;font-weight:650;
+ }
+ .shop-layout .shop-main .shop-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],input[type="number"],input[type="date"],input[type="search"],select,textarea),
+ .pronto-admin-shell .pronto-admin-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="number"],input[type="date"],input[type="url"],select,textarea) {
+  box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:44px;
+  padding:10px 12px;border:1px solid #c7d4da;border-radius:8px;
+  background:#fff;color:#203345;font-size:14px;line-height:1.4;
+ }
+ .shop-layout .shop-main .shop-form textarea,
+ .pronto-admin-shell .pronto-admin-form textarea {min-height:96px;resize:vertical}
+ .shop-layout .shop-main .shop-form :is(input,textarea)::placeholder,
+ .pronto-admin-shell .pronto-admin-form :is(input,textarea)::placeholder {color:#687987;opacity:1}
+ .shop-layout .shop-main .shop-form :is(input,select,textarea):focus-visible,
+ .pronto-admin-shell .pronto-admin-form :is(input,select,textarea):focus-visible {
+  outline:2px solid var(--pronto-ui-outline,#096b57);outline-offset:2px;
+ }
+ .shop-layout .shop-main .shop-form :is(input,select,textarea)[aria-invalid="true"],
+ .pronto-admin-shell .pronto-admin-form :is(input,select,textarea)[aria-invalid="true"] {border-color:#b42333}
+ .shop-layout .shop-main .shop-form :is(input,select,textarea):disabled,
+ .pronto-admin-shell .pronto-admin-form :is(input,select,textarea):disabled {
+  background:#f1f4f5;color:#52666c;cursor:not-allowed;
+ }
+ .shop-layout .shop-main .shop-form :is(input[type="checkbox"],input[type="radio"]),
+ .pronto-admin-shell .pronto-admin-form :is(input[type="checkbox"],input[type="radio"]) {
+  accent-color:#087f68;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit,
+ .pronto-admin-shell .pronto-admin-form .primary {
+  min-height:46px;border-radius:8px;box-shadow:none;line-height:1.35;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit:focus-visible,
+ .pronto-admin-shell .pronto-admin-form button:focus-visible {
+  outline:2px solid #096b57;outline-offset:2px;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit:disabled,
+ .pronto-admin-shell .pronto-admin-form button:disabled {
+  cursor:not-allowed;
+ }
+ .shop-layout .shop-main .shop-form .shop-submit[aria-busy="true"],
+ .pronto-admin-shell .pronto-admin-form button[aria-busy="true"] {cursor:progress}
+ .pronto-admin-shell .pronto-admin-fields {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;
+ }
+ .pronto-admin-shell .pronto-admin-fields label {display:grid;gap:6px;min-width:0}
+ .pronto-admin-shell .pronto-admin-form>.primary {margin-top:16px}
+ .pronto-admin-shell .pronto-admin-form-panel>p {color:#52666c;line-height:1.55}
+}
+@media screen and (max-width:680px) {
+ .shop-layout .shop-main .shop-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],input[type="number"],input[type="date"],input[type="search"],select,textarea),
+ .pronto-admin-shell .pronto-admin-form :is(input:not([type]),input[type="text"],input[type="email"],input[type="password"],input[type="tel"],input[type="number"],input[type="date"],input[type="url"],select,textarea) {font-size:16px}
+ .pronto-admin-shell .pronto-admin-fields {grid-template-columns:minmax(0,1fr)}
+ .pronto-admin-shell .pronto-admin-form>.primary {width:100%}
+}
+
+/* Phase 8: financial and accounting presentation, screen only. */
+@media screen{
+ .shop-layout .finance-summary{margin:0 0 16px;min-width:0}
+ .shop-layout .finance-summary h4{margin:0 0 6px;font-size:16px;color:#203345}
+ .shop-layout .finance-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin:10px 0}
+ .shop-layout .finance-kpi{min-width:0;background:#fff;border:1px solid #dce5e7;border-radius:10px;padding:15px;display:grid;gap:8px;align-content:start}
+ .shop-layout .finance-kpi dt{font-size:12px;color:#43545f;font-weight:650}
+ .shop-layout .finance-kpi dd{margin:0;color:#203345;font-size:clamp(17px,1.6vw,25px);font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .shop-layout .finance-kpi[data-tone="warning"] dd{color:#80500c}
+ .shop-layout .finance-workspace{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start;gap:14px}
+ .shop-layout .finance-state[data-tone="warning"]{background:#fff3d9;color:#80500c}
+ .shop-layout .finance-state[data-tone="success"]{background:#e5f5ec;color:#116344}
+ .shop-layout .fiscal-workspace-index,.shop-layout .fiscal-workspace-panel{min-width:0;background:#fff;border:1px solid #dce5e7;border-radius:12px;margin-bottom:16px;scroll-margin-top:16px}
+ .shop-layout .fiscal-workspace-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px}
+ .shop-layout .fiscal-workspace-nav button{min-height:44px;background:#fff;border:1px solid #c7d4da;border-radius:8px;color:#344b50;font-weight:650;text-align:left;padding:10px}
+ .shop-layout .fiscal-workspace-nav button:focus-visible,.shop-layout .fiscal-workspace-panel button:focus-visible{outline:2px solid #096b57;outline-offset:2px}
+ .shop-layout .fiscal-workspace-panel>h3{font-size:18px;line-height:1.4}
+ .shop-layout .fiscal-workspace-panel>h4{margin-top:20px;border-top:1px solid #e7ecee;padding-top:14px}
+ .shop-layout .fiscal-workspace-panel .shop-form{gap:10px}
+ .shop-layout .fiscal-table-wrap{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border:1px solid #dce5e7;border-radius:8px;margin:12px 0}
+ .shop-layout .fiscal-data-table{min-width:640px;font-variant-numeric:tabular-nums}
+ .shop-layout .fiscal-trial-table .fiscal-data-table{min-width:1100px}
+ .shop-layout .fiscal-data-table tfoot :is(td,th){background:#edf3f5;font-weight:750;border-top:2px solid #c7d4da}
+ .shop-layout .fiscal-status{padding:12px;border:1px solid #dce5e7;border-radius:8px}
+ .shop-layout .fiscal-status[data-tone="warning"]{background:#fff8e8;color:#80500c}
+ .shop-layout .fiscal-status[data-tone="success"]{background:#e5f5ec;color:#116344}
+ .shop-layout .fiscal-workspace-panel [role="alert"]{border-left:3px solid #b42333;padding:10px;background:#fff1f2;color:#8b2433}
+}
+@media screen and (max-width:680px){
+ .shop-layout .finance-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .shop-layout .finance-kpi{padding:11px}
+ .shop-layout .finance-workspace{grid-template-columns:minmax(0,1fr)}
+ .shop-layout .fiscal-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Release QA: accessibility and constrained workspaces. Screen only. */
+@media screen{
+ .shop-layout .shop-main,.pronto-admin-shell .pronto-admin-main,
+ .pronto-admin-shell .pronto-admin-workspace{min-width:0}
+ .shop-layout :is(.shop-nav-group button,.stock-product-row,.shop-cart-qty button,.fiscal-workspace-nav button):focus-visible,
+ .pronto-admin-shell :is(.pronto-admin-nav button,.admin360-btn,.admin360-state-filter button):focus-visible{
+  outline:2px solid #096b57;outline-offset:2px
+ }
+ .shop-layout .fiscal-table-wrap,.pronto-admin-shell .pronto-admin-table-wrap{max-width:100%;overscroll-behavior-inline:contain}
+ .shop-layout .shop-main [role="alert"],.pronto-admin-shell [role="alert"]{overflow-wrap:anywhere}
+ .shop-layout .shop-main :is(.executive-kpi,.finance-kpi,.stock-kpi),
+ .pronto-admin-shell .admin360-kpis article{min-width:0;overflow-wrap:anywhere}
+}
+@media screen and (max-width:360px){
+ .shop-layout :is(.finance-kpis,.stock-kpis,.fiscal-workspace-nav),
+ .pronto-admin-shell :is(.admin360-kpis,.admin360-fiscal-metrics){grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (prefers-reduced-motion:reduce){
+ .shop-layout :is(.shop-sidebar,.shop-nav-icon,.shop-product,.shop-mobile-bottom button),
+ .pronto-admin-shell :is(.admin360-btn,.admin360-fill,.pronto-admin-nav button),
+ dialog.pronto-dialog{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

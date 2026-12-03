@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeRoleNavigation,shopStartView} from '../src/shop-navigation.js';
+import {normalizeRoleNavigation,shopStartView,shopNavigation,groupShopNavigation} from '../src/shop-navigation.js';
 import {renderOwnerSettings,renderShopScreen} from '../src/supabase-shop-ui.js';
 
 const grant={id:'shop',name:'Restaurante',businessType:'general',role:'cashier'};
@@ -44,4 +44,18 @@ test('the owner settings show existing choices for a selected role and hide unav
   {role:'stock',startView:null,shortcutViews:[]});
  assert.throws(()=>normalizeRoleNavigation({role:'comanda',start_view:'sell',shortcut_views:[]}),
   /shop_navigation_invalid/);
+});
+
+test('grouped navigation preserves exactly the authorised items and omits empty groups',()=>{
+ for(const role of ['owner','manager','cashier','stock','finance']){
+  for(const type of ['general','pharmacy']){
+   for(const modules of [null,[]]){
+    const allowed=shopNavigation(role,type,modules);
+    const grouped=groupShopNavigation(allowed);
+    assert.ok(grouped.every(([,items])=>items.length>0));
+    assert.deepEqual(grouped.flatMap(([,items])=>items).sort(),[...allowed].sort());
+   }
+  }
+ }
+ assert.deepEqual(groupShopNavigation([['future_module','Novo módulo']]),[['Outras funcionalidades',[['future_module','Novo módulo']]]]);
 });

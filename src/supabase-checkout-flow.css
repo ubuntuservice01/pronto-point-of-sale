@@ -61,3 +61,14 @@
 .shop-change-preview[data-state="waiting"],.shop-change-preview[data-state="empty"],.shop-change-preview[data-state="no_cash"]{background:#f2f7f4;border-color:#d7e5dd}
 .shop-change-preview[data-state="waiting"] strong,.shop-change-preview[data-state="empty"] strong,.shop-change-preview[data-state="no_cash"] strong{color:#718777}
 @media(max-width:600px){.shop-change-preview{padding:14px 15px;margin:12px 0}}
+
+/* Phase 6: secondary checkout surfaces, retaining all payment/status colours. */
+@media screen{
+ .shop-layout .shop-change-preview{border-radius:9px;padding:14px}
+ .shop-layout .shop-change-preview strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .shop-layout .shop-held-in-sales,.shop-layout .shop-mobile-payment-shortcut{border-radius:12px;background:#fff}
+ .shop-layout .shop-held-heading>button,.shop-layout .shop-held-mini-item button,
+ .shop-layout .shop-sales-tab,.shop-layout .shop-hold-mobile-bar button{min-height:44px;border-radius:8px}
+ .shop-layout .shop-held-mini-item small{color:#52666c}
+ .shop-layout .shop-hold-mobile-bar{border-radius:10px;box-shadow:0 4px 16px #10252f26}
+}

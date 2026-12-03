@@ -88,3 +88,12 @@ test('SQL prevents cross-company access, partial dispatches, duplicate stock mov
  assert.match(dashboard,/pendingTransfer/);
  assert.match(ui,/Transferências/);
 });
+
+test('Transfer overview separates incoming from outgoing and keeps receiving actions role scoped',()=>{
+ const snapshot=normalizeTransferSnapshot(raw);
+ const html=renderTransfersView({snapshot,branches,branchId:C,products:[product],role:'finance'});
+ assert.match(html,/A receber nesta filial<\/dt><dd>1/);
+ assert.match(html,/Expedidas em trânsito<\/dt><dd>0/);
+ assert.match(html,/data-tone="warning">Em trânsito/);
+ assert.doesNotMatch(html,/data-transfer-receive=/);
+});

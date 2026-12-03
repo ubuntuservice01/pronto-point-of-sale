@@ -1,4 +1,5 @@
 import {merchantState,merchantCounts,merchantLabel} from './admin-merchant-lifecycle.js';
+import {licenseState} from './supabase-admin-model.js';
 // Ubuntu Service administration: real-data charts and tenant-safe controls.
 // All write permissions are re-verified by guarded server RPCs.
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
@@ -18,13 +19,15 @@ export function admin360Metrics(data,insights={},at=new Date()){
  const shops=data.businesses||[],payments=insights.payments||[],plans=data.plans||[];
  const states=merchantCounts(shops,insights.businesses);
  const license=shops.filter(b=>merchantState(b,insights.businesses)==='active'&&
-  b.expiresAt&&!b.licenseCancelled&&new Date(b.expiresAt)>at);
- const collected=Number(insights.payments_total_cents)||0;
+  licenseState(b,at)==='active');
+ const total=insights.payments_total_cents;
+ const collected=total!==null&&total!==undefined&&total!==''&&Number.isSafeInteger(Number(total))&&Number(total)>=0?Number(total):null;
  const expiring=license.filter(b=>new Date(b.expiresAt).getTime()-at.getTime()<=7*864e5);
  const byPlan=plans.map(p=>({name:p.name,count:shops.filter(b=>b.planId===p.id).length}));
  const byMonth=Array.from({length:6},(_,i)=>{
   const d=new Date(Date.UTC(at.getUTCFullYear(),at.getUTCMonth()-(5-i),1));
-  const count=shops.filter(s=>s.createdAt&&new Date(s.createdAt)<=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1))).length;
+  const cutoff=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));
+  const count=shops.filter(s=>s.createdAt&&new Date(s.createdAt)<cutoff&&new Date(s.createdAt)<=at).length;
   return {name:d.toLocaleDateString('pt-PT',{timeZone:'UTC',month:'short'}),count};
  });
  return {total:shops.length,active:states.active,suspended:states.suspended,archived:states.archived,removed:states.removed,
@@ -39,19 +42,33 @@ const barChart=(title,rows,caption='')=>{
  '<strong>'+r.count+'</strong></div>').join('')+'</div>'+
  (caption?'<p class="admin360-muted">'+escape(caption)+'</p>':''));
 };
-export function renderAdmin360Overview(data,insights={}){
- const m=admin360Metrics(data,insights);
- return '<div class="admin360-headline">Controlo central da Ubuntu Service <span>'+badge('Dados reais','good')+'</span></div>'+
- '<div class="admin360-kpis">'+[
-  [m.total,'Comerciantes','store'],[m.active,'Lojas activas','check'],[m.suspended,'Suspensos','alert'],
-  [m.archived,'Arquivados','archive'],[m.removed,'Retirados','trash'],
-  [m.operators,'Colaboradores','users'],[m.licenses,'Licenças válidas','shield'],[m.expiring,'Licenças a vencer em 7 dias','alert']
- ].map(([n,label])=>'<article><span>'+escape(label)+'</span><strong>'+n+'</strong></article>').join('')+'</div>'+
- '<div class="admin360-chart-grid">'+barChart('Evolução dos comerciantes',m.byMonth,'Total acumulado dos comerciantes existentes, por mês.')+
- barChart('Distribuição por planos',m.byPlan.length?m.byPlan:[{name:'Sem planos',count:0}])+'</div>'+
- '<div class="admin360-quicknav"><h3>Acções rápidas</h3>'+
- ['businesses','members','licenses','plans','finance','audit'].map((x,i)=>'<button type="button" data-admin-navigate="'+x+'" class="admin360-btn">'+
- ['Gerir comerciantes','Gerir utilizadores','Licenças','Planos','Cobranças da Ubuntu','Histórico de auditoria'][i]+'</button>').join('')+'</div>';
+const adminKpis=(title,items,note='')=>'<section class="admin360-kpi-section"><h3>'+escape(title)+'</h3>'+
+ (note?'<p class="admin360-context">'+escape(note)+'</p>':'')+
+ '<div class="admin360-kpis">'+items.map(([value,label,tone='neutral'])=>'<article data-tone="'+escape(tone)+'"><span>'+escape(label)+'</span><strong>'+escape(value)+'</strong></article>').join('')+'</div></section>';
+const jump=(tab,label)=>'<button type="button" data-admin-navigate="'+escape(tab)+'" class="admin360-btn">'+escape(label)+'</button>';
+export function renderAdmin360Overview(data,insights={}, {trials=[],now=new Date()}={}){
+ const m=admin360Metrics(data,insights,now),shops=data.businesses||[];
+ const events=Array.isArray(insights.events)?insights.events:[];
+ const expired=shops.filter(b=>licenseState(b,now)==='expired').length;
+ const unassigned=shops.filter(b=>licenseState(b,now)==='unassigned').length;
+ const cancelled=shops.filter(b=>licenseState(b,now)==='cancelled').length;
+ const trialRows=Array.isArray(trials)?trials:[];
+ const activeTrials=trialRows.filter(t=>t.status==='trial'&&Date.parse(t.license_expires_at)>now.getTime()).length;
+ const converted=trialRows.filter(t=>t.status==='converted').length;
+ const states=[{name:'Activos',count:m.active},{name:'Suspensos',count:m.suspended},{name:'Arquivados',count:m.archived},{name:'Retirados',count:m.removed}];
+ const activity=events.slice(0,6).map(e=>'<div class="admin360-listrow"><div><strong>'+escape(String(e.action||'Intervenção').replace(/_/g,' '))+'</strong><small>'+escape(shops.find(s=>s.id===e.business_id)?.name||'Plataforma')+' · '+escape(time(e.created_at))+'</small></div></div>').join('');
+ return '<div class="admin360-headline"><div>Controlo central da Ubuntu Service<p class="admin360-context">Dados reais da última consulta, não telemetria em tempo real.</p></div>'+badge('Consulta administrativa')+'</div>'+
+ adminKpis('Visão executiva',[[m.total,'Comerciantes registados'],[m.active,'Lojas activas','good'],[m.licenses,'Licenças válidas em lojas activas'],[m.collected===null?'Indisponível':money(m.collected),'Recebimentos confirmados da Ubuntu']],'Os recebimentos da Ubuntu não correspondem às vendas dos comerciantes.')+
+ adminKpis('Acompanhamento comercial',[[m.expiring,'Licenças a vencer em 7 dias',m.expiring?'warn':'neutral'],[expired,'Licenças expiradas',expired?'warn':'neutral'],[activeTrials,'Testes ainda válidos'],[converted,'Testes convertidos']],'Testes gratuitos e licenças não equivalem a pagamentos confirmados.')+
+ '<div class="admin360-chart-grid">'+barChart('Evolução dos comerciantes',m.byMonth,'Total acumulado dos comerciantes existentes na consulta, por mês.')+
+ barChart('Distribuição por planos',m.byPlan.length?m.byPlan:[{name:'Sem planos',count:0}],'Comerciantes associados a cada plano, independentemente do estado.')+
+ barChart('Estado dos comerciantes',states,'Distribuição dos registos existentes.')+
+ section('Atenção administrativa','<div class="admin360-attention">'+[
+  ['Sem licença',unassigned,'licenses'],['Licenças canceladas',cancelled,'licenses'],['Lojas suspensas',m.suspended,'businesses'],['Colaboradores activos',m.operators,'members']
+ ].map(([label,value,tab])=>'<div><span>'+escape(label)+'</span><strong>'+escape(value)+'</strong>'+jump(tab,'Consultar')+'</div>').join('')+'</div>')+'</div>'+
+ '<div class="admin360-chart-grid">'+section('Conformidade e segurança','<p class="admin360-context">Consulte os estados verificados pelo servidor nas respectivas centrais. A emissão fiscal não é autorizada por este resumo.</p><div class="admin360-quicknav">'+jump('compliance','Conformidade fiscal')+jump('fiscal_control','Documentos e séries')+jump('vat_catalog','IVA central')+jump('pgc_catalog','Plano de contas')+jump('security','Segurança')+jump('documentation','Documentação')+'</div>')+
+ section('Actividade administrativa recente',(activity||'<p class="admin360-context">Sem intervenções na consulta.</p>')+jump('audit','Consultar auditoria'))+'</div>'+
+ section('Acções rápidas','<div class="admin360-quicknav">'+[['businesses','Gerir comerciantes'],['members','Gerir utilizadores'],['licenses','Licenças'],['plans','Planos'],['trials','Testes gratuitos'],['finance','Cobranças da Ubuntu']].map(([tab,label])=>jump(tab,label)).join('')+'</div>');
 }
 export function renderAdmin360Businesses(data,insights={}){
  const markers=insights.businesses||[];
@@ -117,9 +134,13 @@ export function renderAdmin360Members(data,query=''){
    '</details>').join(''):(all.length?'<p>Nenhum utilizador corresponde à pesquisa.</p>':'<p>Nenhuma conta associada.</p>')));
 }
 export function renderAdmin360Licenses(data){
- return section('Suspensões e renovações', (data.businesses||[]).map(b=>
+ const shops=data.businesses||[],now=new Date();
+ return adminKpis('Estado das licenças',[
+  ['active','Válidas'],['expired','Expiradas'],['cancelled','Canceladas'],['unassigned','Sem licença']
+ ].map(([state,label])=>[shops.filter(b=>licenseState(b,now)===state).length,label,state==='expired'?'warn':'neutral']),'Validade contratual; uma loja suspensa continua sem acesso.')+
+ section('Suspensões e renovações', shops.map(b=>
   '<div class="admin360-listrow"><div><strong>'+escape(b.name)+'</strong><small>'+escape(b.planName||'Sem plano')+
-  ' · vence '+time(b.expiresAt)+'</small></div>'+(!b.licenseCancelled&&b.planId?
+  ' · vence '+time(b.expiresAt)+'</small></div>'+badge(({active:'Válida',expired:'Expirada',cancelled:'Cancelada',unassigned:'Sem licença'})[licenseState(b,now)],licenseState(b,now)==='active'?'good':'warn')+(!b.licenseCancelled&&b.planId?
   button('license_cancel',b.id,'Cancelar licença','danger'):
   badge(b.licenseCancelled?'Cancelada':'Sem licença','warn'))+'</div>').join(''));
 }
@@ -136,9 +157,8 @@ export function renderAdmin360Plans(data){
 }
 export function renderAdmin360Finance(data,insights){
  const payments=insights.payments||[];
- return '<div class="admin360-kpis"><article><span>Recebimentos confirmados manualmente</span><strong>'+
- money(insights.payments_total_cents||0)+'</strong></article><article><span>Registos recentes</span><strong>'+payments.length+
- '</strong></article></div>'+
+ const total=admin360Metrics(data,insights).collected;
+ return adminKpis('Cobranças da Ubuntu',[[total===null?'Indisponível':money(total),'Recebimentos confirmados manualmente'],[payments.length,'Registos recentes']],'Total confirmado pelo servidor; os registos recentes podem não cobrir o total histórico.')+
  section('Registar pagamento recebido',
  '<p class="admin360-muted">Registe apenas valores efectivamente recebidos pela Ubuntu. Este formulário não confirma automaticamente M-Pesa nem e-Mola.</p>'+
  form('payment_record',

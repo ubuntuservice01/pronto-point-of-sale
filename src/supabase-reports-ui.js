@@ -34,6 +34,13 @@ function rows(items,cols){
   items.map(x=>'<tr>'+cols.map(c=>cell(c.print(x))).join('')+'</tr>').join('')+
   '</tbody></table></div>';
 }
+// Shared presentation only: amounts are supplied by existing reports.
+export function financeSummary(title,items,note=''){
+ return '<section class="finance-summary" aria-label="'+esc(title)+'"><h4>'+esc(title)+'</h4>'+
+  (note?'<p class="shop-help">'+esc(note)+'</p>':'')+
+  '<dl class="finance-kpis">'+items.map(([label,value,tone='neutral'])=>
+   '<div class="finance-kpi" data-tone="'+esc(tone)+'"><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>';
+}
 export function renderReportsView({report,from,to,scope='branch',allAllowed=false}={}){
  const top='<form id="shop-reports-form" class="shop-form">'+
   '<label>De<input name="from" type="date" required value="'+esc(from||'')+'"></label>'+
@@ -47,20 +54,18 @@ export function renderReportsView({report,from,to,scope='branch',allAllowed=fals
   top+(report?'<p class="shop-help">Actualizado em '+esc(dateLabel(report.generatedAt))+'</p>':''));
  if(!report)return lead+'<section class="shop-box"><p>Escolha o período e clique em «Actualizar relatórios».</p></section>';
  const t=report.totals;
- const metrics=[
+ const cards=financeSummary('Desempenho do período',[
+  ['Vendas líquidas',amount(t.net)],['Recebimentos líquidos',amount(t.received)],
+  ['Despesas',amount(t.expenses)],['Lucro líquido estimado',t.unknownCosts||t.netProfit===null?'Indisponível':amount(t.netProfit)]
+ ],'Vendas e recebimentos são indicadores diferentes.')+
+ financeSummary('Vendas, custos e contas correntes',[
   ['Vendas registadas',amount(t.gross)],['Devoluções',amount(t.returns)],
-  ['Vendas líquidas',amount(t.net)],['Vendas sem IVA',amount(t.salesNetOfVat)],
-   ['IVA liquidado (menos devoluções)',amount(t.outputVat)],['IVA dedutível',amount(t.deductibleVat)],
-   ['Recebimentos líquidos',amount(t.received)],
-  ['Despesas',amount(t.expenses)],['Vendas sem IVA',amount(t.salesNetOfVat)],
-  ['IVA liquidado (menos devoluções)',amount(t.outputVat)],['IVA dedutível',amount(t.deductibleVat)],
-  ['Custo estimado das mercadorias',amount(t.cost)],
-  ['Dívidas ainda por receber',amount(t.debts)],['Vendas realizadas',t.salesCount],
-  ['Caixas abertos',t.openCash],['Lucro bruto estimado',t.grossProfit===null?'Indisponível':amount(t.grossProfit)],
-  ['Lucro líquido estimado',t.netProfit===null?'Indisponível':amount(t.netProfit)]
- ];
- const cards='<div class="shop-metric-grid">'+metrics.map(([label,value])=>
-  '<div class="shop-metric"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('')+'</div>';
+  ['Custo estimado das mercadorias',amount(t.cost)],['Lucro bruto estimado',t.unknownCosts||t.grossProfit===null?'Indisponível':amount(t.grossProfit)],
+  ['Dívidas ainda por receber',amount(t.debts)],['Vendas realizadas',t.salesCount],['Caixas abertos',t.openCash]
+ ],'As dívidas em aberto e os caixas abertos representam saldos e estados da consulta.')+
+ financeSummary('Indicadores de IVA',[
+  ['Vendas sem IVA',amount(t.salesNetOfVat)],['IVA liquidado (menos devoluções)',amount(t.outputVat)],['IVA dedutível',amount(t.deductibleVat)]
+ ],'Indicadores operacionais; consulte o apuramento mensal para reconciliação contabilística.');
  const warning=t.unknownCosts?
   '<p class="credit-warning">'+t.unknownCosts+' saída(s) de stock sem custo de compra registado. O lucro real não pode ser calculado com rigor.</p>':
   '<p class="shop-help">O lucro é estimado: não equivale ao lucro contabilístico ou fiscal. Podem faltar impostos, descontos adicionais, custos indirectos, devoluções e encargos.</p>';

@@ -1,6 +1,7 @@
 // Inventory transfers between branches: dispatched stock becomes "in transit" until
 // the destination confirms receipt. No sale/payment is created by this workflow.
 import {esc} from './supabase-shop-core.js';
+import {stockSummary} from './supabase-inventory-ui.js';
 const qty=n=>new Intl.NumberFormat('pt-PT',{maximumFractionDigits:3}).format(Number(n)||0);
 const formField=(name,label,html)=>'<label>'+esc(label)+html+'</label>';
 const opts=items=>'<option value="">Seleccione</option>'+items.map(x=>
@@ -42,8 +43,8 @@ export function transferFormRows(products,count){
 function renderTransferCard(t,branches,branchId,canWrite){
  const source=branches.find(b=>b.id===t.sourceBranchId)?.name||'Filial origem';
  const target=branches.find(b=>b.id===t.targetBranchId)?.name||'Filial destino';
- return '<article class="credit-debt-item"><strong>'+esc(source)+' → '+esc(target)+'</strong>'+
-  '<span class="credit-tag">'+esc(t.status==='in_transit'?'Em trânsito':t.status==='received'?'Recebida':'Cancelada')+'</span>'+
+ return '<article class="credit-debt-item stock-operation-card"><strong>'+esc(source)+' → '+esc(target)+'</strong>'+
+  '<span class="credit-tag stock-state" data-tone="'+(t.status==='in_transit'?'warning':t.status==='received'?'success':'neutral')+'">'+esc(t.status==='in_transit'?'Em trânsito':t.status==='received'?'Recebida':t.status==='cancelled'?'Cancelada':'Estado não identificado')+'</span>'+
   '<p>'+t.lines.map(l=>esc(l.name)+' · '+qty(l.quantity)).join('; ')+'</p>'+
   '<small>'+esc(t.reason)+' · '+esc(String(t.createdAt||'').slice(0,16))+'</small>'+
   (canWrite&&t.status==='in_transit'?
@@ -78,7 +79,13 @@ export function renderTransfersView({snapshot,branches=[],branchId='',products=[
  const history=snapshot.transfers;
  const outgoing=history.filter(t=>t.status==='in_transit'&&t.sourceBranchId===branchId);
  const pendingTotal=incoming?.total??history.filter(t=>t.status==='in_transit'&&t.targetBranchId===branchId).length;
- return notices+'<div class="shop-two"><section class="shop-box"><h3>Transferir stock</h3>'+
+ return stockSummary('Transferências de stock',[
+  ['A receber nesta filial',pendingTotal,'warning'],
+  ['Expedidas em trânsito',outgoing.length,'warning'],
+  ['Recebidas no histórico',history.filter(t=>t.status==='received').length,'success'],
+  ['Canceladas no histórico',history.filter(t=>t.status==='cancelled').length]
+ ],'Indicadores da filial seleccionada para pendentes e dos registos carregados para o histórico.')+
+ notices+'<div class="shop-two stock-workspace"><section class="shop-box"><h3>Transferir stock</h3>'+
   '<p class="shop-help">O envio retira imediatamente os artigos da origem. O destino só os recebe após confirmação. Não é uma venda e não altera o caixa.</p>'+
   (pendingTransfer?'<div class="shop-pending"><strong>Expedição por confirmar</strong>'+
    '<p>Consulte o histórico. Se precisar reenviar, será usada a mesma referência para evitar duplicação.</p>'+

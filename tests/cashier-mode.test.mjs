@@ -121,3 +121,18 @@ test('Mobile cashier action stays visible outside the narrow header and preserve
  assert.match(html,/data-shop-notifications/);
  assert.match(html,/shop-profile-menu/);
 });
+
+test('Fast checkout shortcut displays the same discounted total as the actual checkout',()=>{
+ const product={id:'44444444-4444-4444-8444-444444444444',name:'Café',code:'789100',
+  category:'Mercearia',unit:'un',stock:5,minStock:1,priceCents:12000};
+ const opts={cashierMode:true,cart:[{productId:product.id,quantity:2}],
+  data:{products:[product],sales:[],sessions:[]},discount:'20'};
+ const html=base(opts);
+ assert.match(html,/Cobrar · 220,00 MT/);
+ assert.match(html,/data-shop-total-cents="22000"/);
+ assert.match(html,/Total do artigo: <strong>240,00 MT/);
+ assert.doesNotMatch(html,/Cobrar · 240,00 MT/);
+ const invalid=base({...opts,discount:'999999'});
+ assert.match(invalid,/Cobrar · Rever carrinho/);
+ assert.match(invalid,/Confira os artigos, as quantidades e o desconto/);
+});

@@ -78,3 +78,70 @@
 .pronto-admin-shell .admin360-history li small{font-size:12px;margin-left:9px;color:#69796e}
 .pronto-admin-shell .admin360-history li p{font-size:12px;overflow-wrap:anywhere}
 @media(max-width:580px){.pronto-admin-shell .admin360-state-filter button{min-height:44px;padding:10px}.pronto-admin-shell .admin360-shop-actions button{flex:1}}
+
+/* Super Admin navigation shares the merchant visual hierarchy. */
+@media screen {
+ .pronto-admin-shell .pronto-admin-nav{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:14px}
+ .pronto-admin-shell .pronto-admin-nav-group{display:grid;gap:3px;align-content:start;min-width:0}
+ .pronto-admin-shell .pronto-admin-nav-title{padding:5px 12px;color:#52666c;font-weight:750;font-size:11px;line-height:1.4}
+ .pronto-admin-shell .pronto-admin-nav button{position:relative;min-height:44px;padding:9px 12px;color:#344b50;border-radius:8px;line-height:1.35}
+ .pronto-admin-shell .pronto-admin-nav button[aria-current=page]{background:#e8f5ef;color:#086451;font-weight:750}
+ .pronto-admin-shell .pronto-admin-nav button[aria-current=page]::before{content:"";position:absolute;inset-block:8px;left:0;width:3px;border-radius:2px;background:currentColor}
+ .pronto-admin-shell .pronto-admin-sidebar-bottom{flex:none}
+}
+@media screen and (max-width:620px){
+ .pronto-admin-shell .pronto-admin-nav{overflow-x:auto;overflow-y:hidden;gap:12px;align-items:end}
+ .pronto-admin-shell .pronto-admin-nav-group{display:flex;flex:none;flex-wrap:wrap;align-items:center;width:max-content;gap:4px}
+ .pronto-admin-shell .pronto-admin-nav-title{flex-basis:100%;padding:3px 10px}
+ .pronto-admin-shell .pronto-admin-nav button{width:auto;white-space:nowrap}
+}
+
+/* Phase 9: executive SaaS control center, screen only. */
+@media screen{
+ .pronto-admin-shell .pronto-admin-nav button{display:flex;align-items:center;gap:9px;text-align:left}
+ .pronto-admin-shell .admin-nav-icon{display:grid;place-items:center;flex:none;width:21px;height:21px}
+ .pronto-admin-shell .admin-nav-icon svg{width:19px;height:19px}
+ .pronto-admin-shell .admin360-headline{align-items:flex-start;font-size:16px;color:#203345}
+ .pronto-admin-shell .admin360-context{font-size:12px;font-weight:400;line-height:1.5;color:#52666c;margin:6px 0 12px}
+ .pronto-admin-shell .admin360-kpi-section>h3{font-size:16px;margin:14px 0 4px;color:#203345}
+ .pronto-admin-shell .admin360-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+ .pronto-admin-shell .admin360-kpis article{background:#fff;border:1px solid #dce5e7;border-radius:10px;padding:16px;box-shadow:0 1px 3px #17354a0d}
+ .pronto-admin-shell .admin360-kpis article strong{font-size:clamp(20px,2vw,29px);color:#203345;font-variant-numeric:tabular-nums;line-height:1.2}
+ .pronto-admin-shell .admin360-kpis article[data-tone="good"] strong{color:#08705a}
+ .pronto-admin-shell .admin360-kpis article[data-tone="warn"] strong{color:#80500c}
+ .pronto-admin-shell .admin360-panel{border-radius:12px;border-color:#dce5e7;min-width:0}
+ .pronto-admin-shell .admin360-chart-grid{align-items:stretch;gap:14px}
+ .pronto-admin-shell .admin360-chart-grid .admin360-panel{margin:0}
+ .pronto-admin-shell .admin360-barline{grid-template-columns:minmax(66px,120px) minmax(0,1fr) minmax(28px,auto);gap:8px}
+ .pronto-admin-shell .admin360-barline>span{overflow-wrap:anywhere}
+ .pronto-admin-shell .admin360-track,.pronto-admin-shell .admin360-fill{border-radius:3px}
+ .pronto-admin-shell .admin360-fill{background:#087f68}
+ .pronto-admin-shell .admin360-attention>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;border-bottom:1px solid #e7ecee;padding:10px 0;font-size:13px}
+ .pronto-admin-shell .admin360-attention strong{font-variant-numeric:tabular-nums}
+ .pronto-admin-shell .admin360-btn{min-height:44px;border-radius:8px}
+ .pronto-admin-shell .admin360-shop{border-color:#dce5e7;border-radius:9px}
+ .pronto-admin-shell .admin360-shop>summary{min-height:48px}
+ .pronto-admin-shell .admin360-shop>summary:focus-visible,.pronto-admin-shell .admin360-subpanel>summary:focus-visible{outline:2px solid #096b57;outline-offset:-2px}
+ .pronto-admin-shell .admin360-state-filter button{border-radius:8px;min-height:44px}
+ .pronto-admin-shell .admin360-edit-form label{min-width:0}
+ .pronto-admin-shell .admin360-edit-form :is(input,select,textarea){box-sizing:border-box;max-width:100%;border-radius:8px}
+ .pronto-admin-shell .admin360-fiscal-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+ .pronto-admin-shell .admin360-fiscal-metrics>article{border-radius:10px;border:1px solid #dce5e7;margin:0}
+ .pronto-admin-shell .admin360-fiscal-metrics h2{font-size:25px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .pronto-admin-shell .admin360-fiscal-status{border-radius:8px;padding:12px;border:1px solid #ead5a8;background:#fff8e8;color:#80500c}
+ .pronto-admin-shell .admin360-fiscal-status[data-tone="danger"]{border-color:#efbac2;background:#fff1f2;color:#a42335}
+ .pronto-admin-shell :is(form[data-compliance-record],form[data-fiscal-control-filter],form[data-fiscal-control-series],form[data-fiscal-control-model]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:end;gap:12px;margin:14px 0}
+ .pronto-admin-shell :is(form[data-compliance-record],form[data-fiscal-control-filter],form[data-fiscal-control-series],form[data-fiscal-control-model]) label{display:grid;gap:6px;min-width:0;font-size:13px;font-weight:650}
+ .pronto-admin-shell :is(form[data-compliance-record],form[data-fiscal-control-filter],form[data-fiscal-control-series],form[data-fiscal-control-model]) :is(input,select,textarea){min-height:44px;max-width:100%;box-sizing:border-box;border:1px solid #c7d4da;border-radius:8px;padding:9px;background:#fff;color:#203345}
+ .pronto-admin-shell :is(form[data-compliance-record],form[data-fiscal-control-filter],form[data-fiscal-control-series],form[data-fiscal-control-model]) button{min-height:44px}
+ .pronto-admin-shell #pronto-admin-connection[data-state="error"]{color:#a42335}
+ .pronto-admin-shell #pronto-admin-connection[data-state="waiting"]{color:#52666c}
+}
+@media screen and (max-width:580px){
+ .pronto-admin-shell .admin360-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pronto-admin-shell .admin360-kpis article{padding:12px}
+ .pronto-admin-shell .admin360-kpis article strong{font-size:19px}
+ .pronto-admin-shell .admin360-attention>div{grid-template-columns:minmax(0,1fr) auto}
+ .pronto-admin-shell .admin360-attention>div button{grid-column:1/-1;justify-self:start}
+ .pronto-admin-shell .admin360-fiscal-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

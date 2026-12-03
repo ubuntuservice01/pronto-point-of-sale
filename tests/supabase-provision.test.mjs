@@ -34,8 +34,8 @@ const example=normalizeAdminOverview({businesses:[{
  branches:1,operators:0,members:[{user_id:U,role:'owner',active:true,
  name:'Dona <Sofia>',email:'sofia@example.org'}]
 }],plans:[{id:P,name:'Mensal',price_cents:100000,duration_days:30,active:true}]});
-test('Six Ubuntu administrative tabs include a specific user-management screen',()=>{
- assert.deepEqual(ADMIN_TABS,['overview','businesses','members','licenses','plans','trials','finance','audit','security']);
+test('Fourteen Ubuntu administrative tabs include user management and central fiscal controls',()=>{
+ assert.deepEqual(ADMIN_TABS,['overview','businesses','members','licenses','plans','trials','finance','audit','security','documentation','compliance','vat_catalog','pgc_catalog','fiscal_control']);
  for(const key of ['businesses','members','licenses','plans']){
   assert.ok(renderProvisioningForms(key,example).includes('<form'),key);
  }

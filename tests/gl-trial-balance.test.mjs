@@ -10,3 +10,13 @@ test('valid trial balance and Excel numeric values',()=>{assert.equal(validateTr
 test('wrong totals and duplicate accounts rejected',()=>{assert.throws(()=>validateTrialBalance({...r,totals:{...totals,closing_credit:'1'}}));assert.throws(()=>validateTrialBalance({...r,rows:[cash,{...opposite,code:'1.1'}]}));});
 test('empty trial clearly labelled',()=>{const z={...r,entry_count:0,row_count:0,rows:[],totals:Object.fromEntries(Object.keys(totals).map(k=>[k,'0']))};assert.match(glReportPrintHTML(z),/Sem lançamentos contabilizados/);});
 test('owner trial report renders export controls and totals',()=>{const f={pgc:{businessId:'qa',plan:{},accounts:[]},gl:{businessId:'qa'},glReport:r,glReportFilter:{kind:'trial_balance'}};assert.match(renderGLReports(f),/TOTAL GERAL/);assert.match(renderGLReports(f),/shop-gl-report-xlsx/);assert.equal(renderGLReports(f,'cashier'),'');});
+
+test('balancete displays validated debit and credit totals in the accounting summary',()=>{
+ const f={pgc:{businessId:'qa',plan:{},accounts:[]},gl:{businessId:'qa'},glReport:r,glReportFilter:{kind:'trial_balance'}};
+ const html=renderGLReports(f);
+ assert.match(html,/Totais do balancete/);
+ assert.match(html,/Débitos do período<\/dt><dd>136,00 MT/);
+ assert.match(html,/Créditos do período<\/dt><dd>136,00 MT/);
+ assert.match(html,/fiscal-trial-table/);
+ assert.doesNotMatch(renderGLReports(f,'cashier'),/finance-summary/);
+});

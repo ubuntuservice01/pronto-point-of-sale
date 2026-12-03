@@ -7,7 +7,7 @@ import {renderSaleReceiptSettings} from './sale-receipt-settings-ui.js';
 import {renderShopBrand,shopAppearanceStyle} from './shop-appearance.js';
 import {EMPTY_SALE_CATALOG,saleCatalogProducts} from './sale-catalog-preferences.js';
 import {renderSaleCatalogFilters,renderSaleCatalogSettings} from './sale-catalog-ui.js';
-import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices} from './shop-navigation.js';
+import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices,groupShopNavigation} from './shop-navigation.js';
 import {BUSINESS_MODULES,BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
 import {renderStockUsage} from './stock-usage-ui.js';
@@ -19,7 +19,7 @@ import {esc,MONEY,UNIT_OPTIONS,PAYMENT_METHODS,cartTotal,toCents,allowsFractiona
 import {renderCreditView,creditCheckoutFields} from './supabase-credit-ui.js';
 import {renderFinanceView} from './supabase-finance-ui.js';
 import {renderReturnView} from './supabase-returns-ui.js';
-import {renderInventoryView,inventoryNotificationSummary} from './supabase-inventory-ui.js';
+import {renderInventoryView,inventoryNotificationSummary,stockSummary} from './supabase-inventory-ui.js';
 import {icon} from './icons.js';
 import {renderFiscalSettings} from './supabase-fiscal-ui.js';
 import {calculateFiscalSale} from './fiscal.js';
@@ -53,7 +53,7 @@ const cartRow=(item,products,valueModeProducts=[])=>{
  const byValue=valueModeProducts.includes(p.id),amount=Math.round(p.priceCents*item.quantity);
  return '<div class="shop-cart-row"><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+MONEY(p.priceCents)+' / '+esc(p.unit)+'</small>'+
   '<button type="button" class="sale-value-toggle" data-shop-value-toggle="'+esc(p.id)+'" aria-pressed="'+byValue+'">'+(byValue?'⇄ Por quantidade':'⇄ Por valor (MT)')+'</button>'+
-  (byValue?'<small class="sale-value-equivalent">'+esc(saleQuantityLabel(item.quantity,p.unit))+' · '+MONEY(amount)+'</small>':'')+'</div>'+
+  (byValue?'<small class="sale-value-equivalent">'+esc(saleQuantityLabel(item.quantity,p.unit))+' · '+MONEY(amount)+'</small>':'<small class="shop-cart-line-total">Total do artigo: <strong>'+MONEY(amount)+'</strong></small>')+'</div>'+
   '<div class="shop-cart-qty">'+(byValue?'<label class="sale-value-label">Valor (MT)<input type="number" data-shop-cart-value="'+esc(p.id)+'" value="'+(amount/100).toFixed(2)+'" min="0.01" step="0.01" inputmode="decimal" aria-label="Valor para '+esc(p.name)+'"></label>':
   '<button type="button" data-qty="-1" data-id="'+esc(p.id)+'" aria-label="Reduzir quantidade">−</button>'+
   '<input type="number" data-cart-qty="'+esc(p.id)+'" value="'+esc(item.quantity)+'" min="'+(allowsFractionalSale(p)?'0.001':'1')+'" step="'+(allowsFractionalSale(p)?'0.001':'1')+'" aria-label="Quantidade de '+esc(p.name)+'"><button type="button" data-qty="1" data-id="'+esc(p.id)+'" aria-label="Aumentar quantidade">+</button>')+
@@ -82,7 +82,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
  const cash=method==='cash'||method==='mixed'?
   field('cash_received','Dinheiro recebido (MT)','','type="number" min="0" step="0.01" inputmode="decimal" placeholder="Introduza o valor entregue" autocomplete="off"'+(method==='cash'?' required':'')):'';
  return '<div id="shop-checkout-panel">'+
-  section('A sua venda','<div class="shop-cart-list">'+(cart.length?cart.map(x=>cartRow(x,products,valueModeProducts)).join(''):'<p class="shop-help">Seleccione um produto à esquerda.</p>')+'</div>'+
+  section('A sua venda','<div class="shop-cart-list">'+(cart.length?cart.map(x=>cartRow(x,products,valueModeProducts)).join(''):'<p class="shop-help shop-cart-empty">Pesquise ou leia o código de um produto para iniciar a venda.</p>')+'</div>'+
   '<div class="shop-totals"><span>Subtotal</span><strong>'+MONEY(subtotal)+'</strong></div>'+
   (fiscalTotals&&fiscal?.settings?.taxRegime==='vat_registered'?'<div class="shop-totals"><span>Valor sem IVA</span><strong>'+MONEY(fiscalTotals.netCents)+'</strong></div><div class="shop-totals"><span>IVA</span><strong>'+MONEY(fiscalTotals.vatCents)+'</strong></div>':'')+
   field('discount',role==='cashier'?'Desconto (requer gerente)':'Desconto (MT)',discount,'type="number" min="0" step="0.01" inputmode="decimal"'+(role==='cashier'?' disabled':''))+
@@ -323,7 +323,8 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  const alertLabel='Alertas'+(stockNotifications.total?' ('+stockNotifications.total+')':'');
  const badge=(count,attribute)=>'<span class="shop-alert-count" '+attribute+' aria-label="'+count+
   ' alerta(s)"'+(count?'':' hidden')+'>'+badgeText(count)+'</span>';
- const menu=nav.map(([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='operations'?'reports':key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge(stockNotifications.total,'data-shop-alert-count'):key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>').join('');
+ const menuButton=([key,name])=>'<button type="button" data-shop-view="'+key+'" aria-label="'+esc(key==='alerts'?alertLabel:name)+'" title="'+esc(name)+'" '+(view===key?'aria-current="page"':'')+'><span class="shop-nav-icon" aria-hidden="true">'+icon(key==='operations'?'reports':key==='trace'||key==='stock_check'||key==='restock'||key==='stock_usage'?'inventory':key)+'</span><span class="shop-nav-label">'+esc(name)+'</span>'+(key==='alerts'?badge(stockNotifications.total,'data-shop-alert-count'):key==='held'&&heldSales.length?'<span class="shop-held-menu-count">'+heldSales.length+'</span>':'')+'</button>';
+ const menu=groupShopNavigation(nav).map(([label,items])=>'<div class="shop-nav-group" role="group" aria-label="'+esc(label)+'"><div class="shop-nav-group-title" aria-hidden="true">'+esc(label)+'</div>'+items.map(menuButton).join('')+'</div>').join('');
  const quickKeys=['sell','products','cash','reports','inventory','history','alerts','customers','team','purchases'];
  // Five mobile slots: two secondary actions, central primary sale, one secondary action, More.
  // Roles without sale permission keep four authorised shortcuts; no forbidden action is introduced.
@@ -357,16 +358,18 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  let body='';
  if(view==='sell'){
   const cashierQty=cart.reduce((n,row)=>n+Number(row.quantity||0),0);
-  const cashierSubtotal=cart.reduce((n,row)=>n+Math.round((products.find(p=>p.id===row.productId)?.priceCents||0)*Number(row.quantity||0)),0);
+  let cashierTotal=null;
+  try{cashierTotal=cartTotal(cart,products,toCents(discount)).total;}catch{/* Checkout retains its validation and error message. */}
+  const cashierTotalLabel=cashierTotal===null?'—':MONEY(cashierTotal);
   const shortcuts=cashierMode?'<div class="shop-cashier-workspace">'+
    '<header class="shop-cashier-intro"><div><span>PRONTO POS · VENDA RÁPIDA</span><h2>Nova venda</h2>'+
    '<p>Leia o código ou toque num produto para adicionar.</p></div>'+
-   '<div class="shop-cashier-cart-pill"><span>'+esc(cashierQty)+' artigo(s)</span><strong>'+MONEY(cashierSubtotal)+'</strong></div></header>'+
+   '<div class="shop-cashier-cart-pill"><span>'+esc(cashierQty)+' artigo(s) · Total</span><strong>'+esc(cashierTotalLabel)+'</strong></div></header>'+
    '<div class="shop-cashier-quick-actions" role="group" aria-label="Acções rápidas do modo caixa">'+
     '<button type="button" class="shop-cashier-scan-primary" data-shop-scan aria-label="Abrir a câmara para ler códigos de barras e QR code">▣ Ler código</button>'+
     '<button type="button" data-shop-hold'+(holdEnabled?'':' disabled')+'>⏸ Em espera</button>'+
     '<button type="button" data-shop-held-tab>↩ Retomar ('+heldSales.length+')</button>'+
-    '<button type="button" data-shop-go-checkout class="shop-cashier-charge"'+(cart.length?'':' disabled')+'>Cobrar · '+MONEY(cashierSubtotal)+'</button>'+
+    '<button type="button" data-shop-go-checkout class="shop-cashier-charge"'+(cart.length?'':' disabled')+'>Cobrar · '+(cashierTotal===null?'Rever carrinho':esc(cashierTotalLabel))+'</button>'+
     '</div></div>':'';
   // No duplicated checkout, held-cart or payment controls above the catalog.
   const lowStockNotice=products.some(p=>p.minStock>0&&p.stock<p.minStock)?
@@ -442,13 +445,20 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
    incoming:incomingNotices?(transferNoticePage||incomingNotices):null,selected:incomingNotices?selectedTransfer:null});
  }else if(view==='branches'&&grant.role==='owner'){
   const items=branchManagement?.branches||[];
-  body=section('Gestão de filiais',
+  body=(branchManagement?stockSummary('Rede de filiais',[
+   ['Filiais activas',items.filter(b=>b.active).length,'success'],
+   ['Armazéns activos',items.filter(b=>b.active&&b.location_type==='warehouse').length],
+   ['Balcões activos',items.filter(b=>b.active&&b.location_type==='counter').length],
+   ['Filiais inactivas',items.filter(b=>!b.active).length]
+  ],'Organização da rede de locais da empresa. Cada filial mantém o seu stock.'):'')+section('Gestão de filiais',
    '<form data-shop-form="branch_create" class="shop-form">'+
    field('name','Nome da nova filial','','required minlength="2" maxlength="120"')+
    '<button class="shop-submit" type="submit">Criar filial</button></form>'+
-   '<div class="credit-list">'+items.map(b=>'<div class="credit-debt-item">'+
-    '<strong>'+esc(b.name)+'</strong><small> · '+(b.active?'Activa':'Inactiva')+
-    ' · '+esc(b.products)+' produto(s) · '+esc(b.open_cash)+' caixa(s) abertos</small>'+
+   '<div class="credit-list stock-branch-list">'+items.map(b=>'<div class="credit-debt-item stock-operation-card">'+
+    '<strong>'+esc(b.name)+'</strong> <span class="stock-state" data-tone="'+(b.active?'success':'neutral')+'">'+(b.active?'Activa':'Inactiva')+'</span>'+
+    '<p class="stock-branch-kind">'+esc(({warehouse:'Armazém',counter:'Balcão'})[b.location_type]||'Sem classificação')+'</p>'+
+    (b.location_type==='counter'?'<p class="shop-help">Armazém principal: '+esc(items.find(location=>location.id===b.primary_warehouse_id)?.name||'Não definido')+'</p>':'')+
+    '<small>'+esc(b.products)+' produto(s) · '+esc(b.open_cash)+' caixa(s) abertos</small>'+
     '<form data-shop-form="branch_rename" class="shop-form">'+
     '<input type="hidden" name="branch_id" value="'+esc(b.id)+'">'+
     field('name','Novo nome',b.name,'required minlength="2" maxlength="120"')+
@@ -469,7 +479,12 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
     (b.active?'Desactivar':'Reactivar')+'</button></div>').join('')+'</div>',
    'Só o proprietário altera filiais. Não é possível desactivar a última filial, uma filial com caixa aberto, stock ou vendas em espera.');
  }else if(view==='products'){
-  body='<div class="shop-two">'+section('Gerir produtos existentes',
+  body=stockSummary('Catálogo e entradas',[
+   ['Artigos no catálogo carregado',products.length],
+   ['Categorias',new Set(products.map(p=>p.category).filter(Boolean)).size],
+   ['Artigos sem stock',products.filter(p=>p.stock<=0).length,'danger'],
+   ['Artigos abaixo do mínimo',products.filter(p=>p.stock>0&&p.minStock>0&&p.stock<p.minStock).length,'warning']
+  ],'Resumo do catálogo disponível nesta filial.')+'<div class="shop-two stock-workspace">'+section('Gerir produtos existentes',
    '<button type="button" class="shop-submit" data-shop-open-inventory>Gerir produtos cadastrados</button>',
    'Editar, desactivar, reactivar ou eliminar produtos com segurança.')+
    section(grant.businessType==='pharmacy'?'Novo medicamento':'Novo produto','<form data-shop-form="product_create" class="shop-form">'+
@@ -539,10 +554,11 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
  '<button type="button" class="shop-sidebar-shade" data-shop-menu-toggle aria-label="Fechar menu" tabindex="-1"></button>'+
  '<aside id="shop-sidebar" class="shop-sidebar" aria-label="Menu principal">'+
  '<div class="shop-sidebar-top"><div class="shop-sidebar-title shop-nav-label">MENU DO NEGÓCIO</div>'+
- '<button type="button" class="shop-sidebar-collapse" data-shop-sidebar-collapse aria-label="Recolher ou expandir menu" title="Recolher ou expandir menu">⇤</button></div>'+
- '<nav class="shop-nav" aria-label="Áreas da loja">'+menu+'</nav>'+
+ '<button type="button" class="shop-sidebar-collapse" data-shop-sidebar-collapse aria-controls="shop-sidebar-nav" aria-expanded="'+(!sidebarCollapsed)+'" aria-label="'+(sidebarCollapsed?'Expandir menu':'Recolher menu')+'" title="'+(sidebarCollapsed?'Expandir menu':'Recolher menu')+'">'+(sidebarCollapsed?'→':'←')+'</button>'+
+ '<button type="button" class="shop-sidebar-close" data-shop-menu-toggle aria-label="Fechar menu">×</button></div>'+
+ '<nav id="shop-sidebar-nav" class="shop-nav" aria-label="Áreas da loja">'+menu+'</nav>'+
  '<div class="shop-sidebar-footer shop-nav-label">Ubuntu Service, Lda.</div></aside>'+
- '<div class="shop-workspace"><header class="shop-header"><div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="Abrir menu" aria-expanded="'+menuOpen+'">☰</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
+ '<div class="shop-workspace"><header class="shop-header"><div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="'+(menuOpen?'Fechar menu':'Abrir menu')+'" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'">☰</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
  '<div class="shop-account"><strong>'+esc(grant.name)+'</strong><small>'+esc(account.email)+' · '+esc(grant.role)+'</small></div>'+
  '<div class="shop-header-actions"><span data-shop-fullscreen></span>'+shopClockMarkup()+
  (nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
@@ -584,5 +600,5 @@ export function renderShopScreen({trialStatus=null,account,grants,grant,branches
   '<div><small>Venda actual</small><strong>'+holdLabel+'</strong></div>'+
   '<button type="button" data-shop-hold aria-label="Colocar venda actual em espera">⏸ Pôr em espera</button></div>':'')+
  '<nav class="shop-mobile-bottom'+(customKeys.length?(canSell?' shop-custom-sales-shortcuts':' shop-custom-shortcuts'):'')+'" aria-label="Navegação rápida">'+bottomNav+
- '<button type="button" data-shop-menu-toggle aria-label="Mais funcionalidades" aria-expanded="'+menuOpen+'"><span aria-hidden="true">☰</span><small>Mais</small></button></nav></div>';
+ '<button type="button" data-shop-menu-toggle aria-label="Mais funcionalidades" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'"><span aria-hidden="true">☰</span><small>Mais</small></button></nav></div>';
 }

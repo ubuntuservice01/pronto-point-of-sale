@@ -114,3 +114,21 @@ export function normalizeRoleNavigation(row){
  }
  return {role:row.role,startView:row.start_view,shortcutViews:[...new Set(row.shortcut_views)]};
 }
+
+/* Presentation only: group the already authorised navigation items. */
+const navigationGroups = [
+ ['Operações',['operations','sell','cash','history','held','returns']],
+ ['Clientes e atendimento',['customers','debts','restaurant','counter','kitchen','pharmacy']],
+ ['Produtos e stock',['products','inventory','stock_check','transfers','restock','stock_usage','trace','alerts']],
+ ['Compras e finanças',['suppliers','purchases','shopping_list','expenses','reports']],
+ ['Administração',['team','branches','settings','audit','assistant']]
+];
+export function groupShopNavigation(items){
+ const remaining=new Map(items);
+ const groups=navigationGroups.map(([label,keys])=>[label,keys.flatMap(key=>{
+  if(!remaining.has(key))return [];
+  const item=[key,remaining.get(key)];remaining.delete(key);return [item];
+ })]).filter(([,entries])=>entries.length);
+ if(remaining.size)groups.push(['Outras funcionalidades',[...remaining]]);
+ return groups;
+}

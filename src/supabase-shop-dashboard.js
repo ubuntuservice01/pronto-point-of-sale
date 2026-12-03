@@ -40,7 +40,7 @@ import {checkoutCashPreview} from './supabase-checkout-change.js';
 import {getPinKPIs,setPinKPIs,clearPinKPIs} from './pin-city-ui.js';
 import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './supabase-credit-core.js';
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
-import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts} from './supabase-inventory-ui.js';
+import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts,renderInventoryResults} from './supabase-inventory-ui.js';
 import {reportsCSV,reportDocumentData} from './supabase-reports-ui.js';
 import {parseFiscalSettingsForm,fiscalDocumentPrintHTML,parseFiscalNoteAdjustments,parseFiscalSaleIdentity,parseGLConfig,parseGLReport,glReportDocumentData,glReportPrintHTML,parseVATAssessment,vatDocumentData,parseInvoiceRegister,invoiceRegisterDocumentData,invoiceRegisterCSV,monthlyFiscalMapData,monthlyFiscalMapCSV,validateFiscalInterchangeSource} from './supabase-fiscal-ui.js';
 import {normalizeDocumentBranding,serializeDocumentBranding,brandedDocumentHTML,documentLogoIssue} from './supabase-document-branding.js';
@@ -51,7 +51,7 @@ import {makeShopDraft,saveShopDraft,restoreShopDraft,hasShopDraft,clearShopDraft
 import {parseProductCSV} from './product-import.js';
 
 const confirmShop=message=>{
- const danger=/suspender|bloquear|desactiv|cancelar|eliminar|apagar|descartar|retirada|encerramento excepcional|fechar sem conferência/i.test(String(message));
+ const danger=/suspender|bloquear|desactiv|cancelar|eliminar|apagar|descartar|retirada|encerrar|encerramento excepcional|fechar sem conferência|definitiv/i.test(String(message));
  return showConfirmModal({title:danger?'Confirmar intervenção':'Confirmar operação',message:String(message),
   danger,confirmText:danger?'Sim, continuar':'Confirmar',cancelText:'Voltar'});
 };
@@ -107,7 +107,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const initialOperations=()=>{
   const today=maputoDate();
   return {filters:{from:today,to:today,branchId:null,category:'all'},snapshot:null,branches:null,
-   page:0,cursors:[null],loading:false,error:''};
+   page:0,cursors:[null],loading:false,error:'',financialReport:null,financialError:''};
  };
  let operations=initialOperations(),operationsSequence=0;
  let counterSummary=null;
@@ -118,6 +118,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(productPhotoPreviewURL){URL.revokeObjectURL(productPhotoPreviewURL);productPhotoPreviewURL=null;}
  };
  const scope=()=>({userId:account.userId,businessId:grant.id,branchId});
+ const confirmFiscal=async(form,message,{alreadyBusy=false}={})=>{
+  const initial=scope(),before=fiscal;
+  const accepted=await showConfirmModal({title:'Confirmar operação fiscal',message,danger:true,confirmText:'Confirmar',cancelText:'Voltar'});
+  return accepted&&!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&
+   (alreadyBusy||!busy)&&grant.role==='owner'&&view==='settings'&&settingsSection==='fiscal'&&
+   initial.userId===account.userId&&initial.businessId===grant.id&&initial.branchId===branchId&&before===fiscal&&root.contains(form);
+ };
  const alertDaysKey=()=> 'pronto-alert-days:'+grant.id;
  const readAlertDays=()=>{
   try{
@@ -714,10 +721,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const loadOperations=async({page=0,quiet=false}={})=>{
   if(view!=='operations'||!authorizedView('operations')||accessBlocked||client.isScreenLocked?.())return;
   if(disconnected()){
-   if(!quiet){operations.error='Ligue-se à Internet para actualizar o painel.';updateOperationsResults();}
+   if(!quiet){operations.error='Ligue-se à Internet para actualizar o painel.';operations.financialReport=null;operations.financialError='Ligue-se à Internet para consultar os indicadores.';updateOperationsResults();}
    return;
   }
-  if(quiet&&operations.loading)return;
+  if(quiet&&(operations.loading||busy||document.hidden))return;
   const request=++operationsSequence,business=grant.id,filters=operations.filters;
   const isCurrent=()=>!signal.aborted&&request===operationsSequence&&business===grant.id&&view==='operations';
   operations.loading=true;
@@ -731,11 +738,37 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(snapshot.has_more&&next)operations.cursors.push({at:next.at,key:next.key});
    const select=root.querySelector('#shop-operations-form [name="branch_id"]');
    if(select){const options=operationsBranchOptions(snapshot.branches,select.value);if(select.innerHTML!==options)select.innerHTML=options;}
+   // The activity RPC confirms permitted branches before financial data is requested.
+   // Restricted managers must choose a single authorised branch, never the company aggregate.
+   const cached=operations.financialReport;
+   const sameScope=cached&&cached.branchId===filters.branchId&&cached.start===filters.from&&cached.end===filters.to;
+   const refreshFinance=!sameScope||(page===0&&(!quiet||Date.now()-(operations.financialFetchedAt||0)>=120000));
+   if(!filters.branchId&&grant.role!=='owner'&&data?.branchScopeLimited!==false){
+    operations.financialReport=null;
+    operations.financialError='Seleccione uma filial autorizada para consultar os indicadores financeiros.';
+   }else if(filters.branchId&&!snapshot.branches.some(b=>b.id===filters.branchId)){
+    operations.financialReport=null;
+    operations.financialError='Não tem acesso aos indicadores desta filial.';
+   }else if(refreshFinance){
+    operations.financialReport=null;operations.financialError='';
+    try{
+     const financeResult=await client.reportsSnapshot(business,filters.branchId,filters.from,filters.to);
+     if(!isCurrent()||client.isScreenLocked?.())return;
+     if(financeResult.branchId!==filters.branchId||financeResult.start!==filters.from||financeResult.end!==filters.to)
+      throw Error('dashboard_financial_scope');
+     operations.financialReport=financeResult;operations.financialFetchedAt=Date.now();
+    }catch{
+     if(!isCurrent()||client.isScreenLocked?.())return;
+     operations.financialError='Não foi possível consultar os indicadores financeiros para este período e filial.';
+    }
+   }
   }catch(error){
    if(!isCurrent())return;
    const denied=['operations_access_denied','operations_branch_denied'].includes(error.detail)||
     error.message==='supabase_unauthorized';
    if(denied)operations.snapshot=null;
+   operations.financialReport=null;
+   operations.financialError=denied?'Não tem acesso aos indicadores seleccionados.':'Não foi possível actualizar os indicadores financeiros.';
    operations.error=error.detail==='operations_invalid_period'?
     'Escolha um período de até 31 dias, com datas até hoje.':
     denied?'Não tem acesso aos dados seleccionados.':'Não foi possível actualizar o painel.';
@@ -1047,7 +1080,34 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   notificationsOpen=false;root.querySelector('.shop-notification-popover')?.remove();
   root.querySelector('[data-shop-notifications]')?.setAttribute('aria-expanded','false');
  },{signal});
+ let menuReturnFocus=null;
+ const setShopMenuOpen=(open,trigger)=>{
+  const shell=root.querySelector('.shop-layout');
+  if(!shell)return;
+  if(open)menuReturnFocus=trigger?.matches('[aria-controls="shop-sidebar"]')?trigger:null;
+  menuOpen=open;
+  shell.classList.toggle('shop-menu-open',open);
+  shell.querySelectorAll('[data-shop-menu-toggle][aria-expanded]').forEach(button=>button.setAttribute('aria-expanded',String(open)));
+  const headerTrigger=shell.querySelector('.shop-mobile-menu-trigger');
+  headerTrigger?.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
+  if(open)shell.querySelector('.shop-sidebar-close')?.focus({preventScroll:true});
+  else {
+   const target=menuReturnFocus?.isConnected?menuReturnFocus:headerTrigger;
+   target?.focus({preventScroll:true});menuReturnFocus=null;
+  }
+ };
  root.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&menuOpen&&window.matchMedia('(max-width:830px)').matches){
+   event.preventDefault();setShopMenuOpen(false);return;
+  }
+  if(event.key==='Tab'&&menuOpen&&window.matchMedia('(max-width:830px)').matches){
+   const buttons=[...root.querySelectorAll('.shop-sidebar button:not([disabled])')].filter(button=>button.getClientRects().length);
+   const first=buttons[0],last=buttons.at(-1);
+   if(first&&last&&(!root.querySelector('.shop-sidebar')?.contains(document.activeElement)||
+     (event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last))){
+    event.preventDefault();(event.shiftKey?last:first).focus();
+   }
+  }
   if(event.key!=='Escape'||!notificationsOpen)return;
   notificationsOpen=false;root.querySelector('.shop-notification-popover')?.remove();
   const trigger=root.querySelector('[data-shop-notifications]');
@@ -1063,6 +1123,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const form=event.target.closest('#pronto-ai-form');
   if(!form)return;
   event.preventDefault();
+  if(busy)return;
   if(view!=='assistant'||prontoAIBusy||!authorizedView('assistant')||accessBlocked)return;
   const question=String(new FormData(form).get('question')||'').trim();
   if(question.length<2)return;
@@ -1215,8 +1276,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!authorizedView('alerts'))return;
    notificationsOpen=false;view='alerts';menuOpen=false;render();return;
   }
-  if(el.hasAttribute('data-shop-menu-toggle')){menuOpen=!menuOpen;render();return;}
-  if(el.hasAttribute('data-shop-sidebar-collapse')){sidebarCollapsed=!sidebarCollapsed;render();return;}
+  if(el.hasAttribute('data-shop-menu-toggle')){setShopMenuOpen(!menuOpen,el);return;}
+  if(el.hasAttribute('data-shop-sidebar-collapse')){
+   sidebarCollapsed=!sidebarCollapsed;
+   root.querySelector('.shop-layout')?.classList.toggle('shop-menu-collapsed',sidebarCollapsed);
+   const label=sidebarCollapsed?'Expandir menu':'Recolher menu';
+   el.setAttribute('aria-expanded',String(!sidebarCollapsed));el.setAttribute('aria-label',label);
+   el.title=label;el.textContent=sidebarCollapsed?'→':'←';return;
+  }
   if(el.hasAttribute('data-shop-logout')){
    if(busy)return showMessage('Conclua a operação em curso antes de sair.',true);
    if(await confirmShop('Pretende terminar a sessão do Pronto POS?'))await leave();
@@ -1488,6 +1555,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const url=URL.createObjectURL(blob),a=document.createElement('a');
    a.href=url;a.download='relatorio-pronto-pos.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);return;
   }
+  if(el.hasAttribute('data-finance-jump')){
+   const id=el.dataset.financeJump;
+   const panel=[...root.querySelectorAll('.fiscal-workspace-panel')].find(node=>node.id===id);
+   if(panel){panel.scrollIntoView({block:'start',behavior:'auto'});panel.querySelector('h3')?.focus({preventScroll:true});}
+   return;
+  }
   if(el.hasAttribute('data-shop-open-inventory')){if(authorizedView('inventory')){view='inventory';render();}return;}
   if(el.hasAttribute('data-inventory-select')){selectedProductId=el.dataset.inventorySelect;render();return;}
   if(el.hasAttribute('data-inventory-xlsx')){
@@ -1728,11 +1801,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(container)container.innerHTML=renderFavoriteCandidates(data.products,catalogDraft||saleCatalogDraft(catalogPreferences,data.products),favoriteSearch);
   }else if(el.id==='shop-inventory-search'){
    inventoryQuery=el.value;
-   const term=inventoryQuery.toLocaleLowerCase();
-   root.querySelectorAll('[data-inventory-select]').forEach(button=>{
-    const p=inventory?.products.find(x=>x.id===button.dataset.inventorySelect);
-    button.hidden=!p||(p.name+' '+p.code).toLocaleLowerCase().includes(term);
-   });
+   const results=root.querySelector('#shop-inventory-results');
+   if(results)results.innerHTML=renderInventoryResults(inventory,inventoryQuery,selectedProductId);
   }else if(el.id==='shop-customer-search'){
    customerQuery=el.value;
    const visible=searchCustomers(credit?.customers||[],customerQuery).map(c=>c.id);
@@ -2022,7 +2092,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     }
     operations.filters={from,to,branchId:String(fields.get('branch_id')||'')||null,
      category:String(fields.get('category')||'all')};
-    operations.snapshot=null;operations.page=0;operations.cursors=[null];
+    operations.snapshot=null;operations.page=0;operations.cursors=[null];operations.financialReport=null;operations.financialError='';
     void loadOperations();return;
    }
    if(form.id==='shop-counter-summary-form'){
@@ -2177,7 +2247,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(form.id==='shop-vat-close'){
      const r=fiscal?.vatAssessment,f=new FormData(form);
      if(r?.business_id!==b||r.adjustment_preview||f.get('confirm_close')!=='on')return showMessage('Confirme o apuramento e a revisão documental.',true);
-     if(!globalThis.confirm('Encerrar este mês e bloquear novos lançamentos retroactivos?'))return;
+     if(!await confirmFiscal(form,'Encerrar este mês e bloquear novos lançamentos retroactivos?'))return;
      busy=true;showMessage('A encerrar período contabilístico…');
      try{await client.closeVATPeriod(b,r.from,String(f.get('prior_reference')||'').trim());const periods=await client.vatPeriods(b);if(grant.id!==b)return;fiscal={...fiscal,vatPeriods:periods};render();showMessage('Período encerrado.');}
      catch(e){showMessage('Encerramento não efectuado: '+String(e.message||e),true);}
@@ -2240,7 +2310,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(form.id==='shop-gl-config'){
       if(fiscal?.pgc?.businessId!==b||!fiscal.pgc.plan)throw Error('Inicialize o PGC primeiro.');
       const config=parseGLConfig(f.entries());
-      if(config.enabled&&!globalThis.confirm('Activar o motor contabilístico desta empresa? Confirme a classificação com o contabilista.'))return;
+      if(config.enabled&&!await confirmFiscal(form,'Activar o motor contabilístico desta empresa? Confirme a classificação com o contabilista.',{alreadyBusy:true}))return;
       await client.saveGLConfig(b,config);
      }else if(form.id==='shop-gl-post'){
       if(fiscal?.gl?.businessId!==b||!fiscal.gl.config?.enabled||f.get('confirmed')!=='on')throw Error('Confirme o documento e a configuração.');
@@ -2326,7 +2396,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(issuing){
       draft=fiscal?.noteDraft;
       if(!draft||fiscal?.preview?.business_id!==b||!fiscal?.workbench?.issuance_enabled)return;
-      if(!globalThis.confirm('Emitir nota rectificativa definitiva? Esta operação não pode ser eliminada.'))return;
+      if(!await confirmFiscal(form,'Emitir nota rectificativa definitiva? Esta operação não pode ser eliminada.'))return;
      }else{
       const originalId=String(f.get('original_id')||''),type=String(f.get('document_type')||''),reason=String(f.get('reason')||'').trim();
       if(fiscal?.preview?.id!==originalId||fiscal?.preview?.business_id!==b||!['NC','ND'].includes(type)||reason.length<5||reason.length>500)throw Error('Indique o documento original e o motivo.');
@@ -2368,7 +2438,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(disconnected())return showMessage('Ligue-se à Internet para consultar documentos fiscais.',true);
     const f=new FormData(form),type=String(f.get('document_type')||''),sourceId=String(f.get('source_id')||'');
     const b=grant.id,issuing=form.classList.contains('shop-fiscal-issue');
-    if(issuing&&(!fiscal?.workbench?.issuance_enabled||!globalThis.confirm('Emitir documento fiscal definitivo? A emissão não pode ser anulada por eliminação.')))return;
+    if(issuing&&(!fiscal?.workbench?.issuance_enabled||!await confirmFiscal(form,'Emitir documento fiscal definitivo? A emissão não pode ser anulada por eliminação.')))return;
     busy=true;showMessage('A consultar documentos fiscais…');
     try{
      let next={...fiscal,noteDraft:null,identityDraft:null};
@@ -2388,18 +2458,17 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     finally{finishBusy();}
     return;
    }
-   if(form.id==='shop-fiscal-series-create'||form.classList.contains('shop-fiscal-series-close')||form.classList.contains('shop-fiscal-series-activate')){
+   if(form.id==='shop-fiscal-series-create'||form.classList.contains('shop-fiscal-series-close')){
     if(grant.role!=='owner'||view!=='settings'||settingsSection!=='fiscal'||busy)return;
     if(disconnected())return showMessage('Ligue-se à Internet para gerir as séries fiscais.',true);
     const fields=new FormData(form);
     const closing=form.classList.contains('shop-fiscal-series-close');
-    const activating=form.classList.contains('shop-fiscal-series-activate');
-    const payload=closing||activating?{action:closing?'close':'activate',series_id:String(fields.get('series_id')||'')}:
+    const payload=closing?{action:'close',series_id:String(fields.get('series_id')||'')}:
      {action:'create',document_type:String(fields.get('document_type')||''),series_code:String(fields.get('series_code')||'').trim().toUpperCase(),fiscal_year:Number(fields.get('fiscal_year')),branch_id:null};
-    if(closing&&!globalThis.confirm('Encerrar esta série definitivamente? Não poderá ser reaberta.'))return;
-    if(!closing&&!activating&&(!['FT','FR','RC','NC','ND'].includes(payload.document_type)||!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(payload.series_code)||!Number.isInteger(payload.fiscal_year)))return showMessage('Dados da série inválidos.',true);
+    if(closing&&!await confirmFiscal(form,'Encerrar esta série definitivamente? Não poderá ser reaberta.'))return;
+    if(!closing&&(!['FT','FR','RC','NC','ND'].includes(payload.document_type)||!/^[A-Z0-9][A-Z0-9_-]{0,19}$/.test(payload.series_code)||!Number.isInteger(payload.fiscal_year)))return showMessage('Dados da série inválidos.',true);
     busy=true;showMessage('A guardar a série fiscal…');
-    try{await client.manageFiscalSeries(grant.id,payload);fiscal={...fiscal,series:await client.fiscalSeriesSnapshot(grant.id),seriesError:false};render();showMessage(closing?'Série encerrada.':activating?'Série activada.':'Série criada em preparação.');}
+    try{await client.manageFiscalSeries(grant.id,payload);fiscal={...fiscal,series:await client.fiscalSeriesSnapshot(grant.id),seriesError:false};render();showMessage(closing?'Série encerrada.':'Série criada em preparação.');}
     catch(error){showMessage('Não foi possível concluir a operação da série: '+String(error.message||error),true);}
     finally{finishBusy();}
     return;

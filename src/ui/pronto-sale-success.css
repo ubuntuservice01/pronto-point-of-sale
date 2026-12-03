@@ -84,3 +84,12 @@ dialog.pronto-sale-success-dialog{max-width:480px;text-align:center;padding:26px
 .shop-customer-preview h4{margin:6px 0;color:inherit}
 .shop-customer-preview>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .shop-customer-preview-total{color:#aeffcd;background:#123f35;border-radius:8px;padding:10px;font-size:1.15rem}
+
+/* Only the on-screen success dialog changes; thermal receipt styles are untouched. */
+@media screen{
+ dialog.pronto-sale-success-dialog{border-radius:14px}
+ .pronto-sale-success-dialog h2{font-size:24px;color:#203345}
+ .pronto-sale-success-dialog .pronto-sale-success-total{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ .pronto-sale-success-dialog .pronto-sale-success-ref{color:#52666c;overflow-wrap:anywhere}
+ .pronto-sale-success-dialog .pronto-sale-success-actions button{min-height:50px;border-radius:8px}
+}

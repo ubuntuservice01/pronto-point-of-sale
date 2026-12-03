@@ -48,6 +48,8 @@ test('Database mutation history shows only safe before/after values and a unique
  const csv=auditCSV(normalized);
  assert.match(csv,/100,00 MT/);
  assert.ok(!csv.includes('987 6543'));
+ assert.ok(!csv.includes('phone'));
+ assert.deepEqual(normalized.events[0].changedFields,['price_cents','stock']);
 });
 test('CSV output prevents spreadsheet formula injection and excludes raw payload',()=>{
  const csv=auditCSV(normalizeAuditSnapshot(raw));

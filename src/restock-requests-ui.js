@@ -1,4 +1,5 @@
 import {esc} from './supabase-shop-core.js';
+import {stockSummary} from './supabase-inventory-ui.js';
 
 const labels={
  pending:'A aguardar aprovação',in_transit:'Em trânsito',received:'Recebido',
@@ -22,8 +23,8 @@ function renderRestockCard(r){
   '<input type="hidden" name="request_id" value="'+esc(r.id)+'">'+
   '<label>Motivo<input name="reason" required minlength="3" maxlength="250"></label>'+
   '<button type="submit">Confirmar recusa</button></form></details>':'';
- return '<article class="credit-debt-item"><strong>'+esc(r.product_name)+' · '+esc(r.quantity)+' '+esc(r.unit)+'</strong>'+
-  '<span class="credit-tag">'+esc(labels[r.status]||r.status)+'</span>'+
+ return '<article class="credit-debt-item stock-operation-card"><strong>'+esc(r.product_name)+' · '+esc(r.quantity)+' '+esc(r.unit)+'</strong>'+
+  '<span class="credit-tag stock-state" data-tone="'+(['pending','in_transit'].includes(r.status)?'warning':r.status==='received'?'success':r.status==='rejected'?'danger':'neutral')+'">'+esc(labels[r.status]||r.status)+'</span>'+
   '<p>'+esc(r.source_name)+' → '+esc(r.target_name)+' · '+esc(requestTime.format(new Date(r.created_at)))+'</p>'+
   (r.rejection_reason?'<p>Motivo da recusa · '+esc(r.rejection_reason)+'</p>':'')+
   (r.transfer_id?'<p>Transferência '+esc(r.transfer_id.slice(0,8))+'</p>':'')+
@@ -77,7 +78,12 @@ export function renderRestockRequests({snapshot,products,role,incoming=null,deci
   '<button class="shop-submit" type="submit">Enviar pedido</button></form>':
   '<p class="shop-help">Para pedir reposição, este balcão precisa de ter produtos cadastrados e outra filial activa na empresa.</p>';
  const history=requests.filter(r=>r.id!==decision?.id).map(renderRestockCard).join('');
- return header+decisions+alerts+'<div class="shop-two"><section class="shop-box"><h3>Pedir reposição</h3>'+requestForm+
+ return header+stockSummary('Reposição do balcão',[
+  ['Produtos abaixo do mínimo',lowStock.length,'warning'],
+  ['Pedidos em aprovação',requests.filter(r=>r.status==='pending').length,'warning'],
+  ['Pedidos em trânsito',requests.filter(r=>r.status==='in_transit').length],
+  ['Pedidos recebidos',requests.filter(r=>r.status==='received').length,'success']
+ ],'Resumo dos registos carregados deste balcão.')+decisions+alerts+'<div class="shop-two stock-workspace"><section class="shop-box"><h3>Pedir reposição</h3>'+requestForm+
   '</section><section class="shop-box"><h3>Pedidos deste balcão</h3>'+
   (history||'<p class="shop-help">Ainda não há pedidos de reposição.</p>')+'</section></div>';
 }
