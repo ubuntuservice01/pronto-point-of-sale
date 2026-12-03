@@ -5,7 +5,7 @@ import {mountWindowsReceiptSettings,readWindowsReceiptLayout,windowsReceiptPrint
 import {cashNoticeLabels,canReceiveCashNotice,renderCashNoticeQueue} from './cash-notices-ui.js';
 import {renderRestockDecisions} from './restock-requests-ui.js';
 import {canReceiveTransfer,renderIncomingTransfers} from './supabase-transfers-ui.js';
-import {operationsBranchOptions,renderOperationsResults} from './operations-dashboard.js';
+import {operationsBranchOptions,renderOperationsResults,operationsPeriod,operationsTrendRanges} from './operations-dashboard.js';
 import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js';
 import {createShopRouteHistory} from './shop-route-history.js';
 import {receiptSettingsFromForm,renderReceiptSettingsPreview,sampleSaleReceipt} from './sale-receipt-settings-ui.js';
@@ -106,8 +106,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  let restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false;
  const initialOperations=()=>{
   const today=maputoDate();
-  return {filters:{from:today,to:today,branchId:null,category:'all'},snapshot:null,branches:null,
-   page:0,cursors:[null],loading:false,error:'',financialReport:null,financialError:''};
+  return {filters:{...operationsPeriod('week',today),branchId:null,category:'all'},snapshot:null,branches:null,
+   page:0,cursors:[null],loading:false,error:'',financialReport:null,financialError:'',trend:[],trendError:'',trendFetchedAt:null};
  };
  let operations=initialOperations(),operationsSequence=0;
  let counterSummary=null;
@@ -743,12 +743,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const cached=operations.financialReport;
    const sameScope=cached&&cached.branchId===filters.branchId&&cached.start===filters.from&&cached.end===filters.to;
    const refreshFinance=!sameScope||(page===0&&(!quiet||Date.now()-(operations.financialFetchedAt||0)>=120000));
+   const clearTrend=()=>{operations.trend=[];operations.trendError='';operations.trendFetchedAt=null;};
    if(!filters.branchId&&grant.role!=='owner'&&data?.branchScopeLimited!==false){
     operations.financialReport=null;
-    operations.financialError='Seleccione uma filial autorizada para consultar os indicadores financeiros.';
+    operations.financialError='Seleccione uma filial autorizada para consultar os indicadores financeiros.';clearTrend();
    }else if(filters.branchId&&!snapshot.branches.some(b=>b.id===filters.branchId)){
     operations.financialReport=null;
-    operations.financialError='Não tem acesso aos indicadores desta filial.';
+    operations.financialError='Não tem acesso aos indicadores desta filial.';clearTrend();
    }else if(refreshFinance){
     operations.financialReport=null;operations.financialError='';
     try{
@@ -757,9 +758,27 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      if(financeResult.branchId!==filters.branchId||financeResult.start!==filters.from||financeResult.end!==filters.to)
       throw Error('dashboard_financial_scope');
      operations.financialReport=financeResult;operations.financialFetchedAt=Date.now();
+     // At most seven bounded subqueries, two concurrent. Refresh manually or every five minutes.
+     if(!sameScope||!operations.trendFetchedAt||(!quiet&&page===0)||Date.now()-operations.trendFetchedAt>=300000){
+      const ranges=operationsTrendRanges(filters.from,filters.to);
+      const trend=[];
+      for(let i=0;i<ranges.length;i+=2){
+       if(!isCurrent()||client.isScreenLocked?.()||accessBlocked)return;
+       const batch=await Promise.allSettled(ranges.slice(i,i+2).map(async range=>{
+        const row=ranges.length===1?financeResult:await client.reportsSnapshot(business,filters.branchId,range.from,range.to);
+        if(row.branchId!==filters.branchId||row.start!==range.from||row.end!==range.to)throw Error('dashboard_trend_scope');
+        return {...range,net:row.totals.net,expenses:row.totals.expenses};
+       }));
+       if(!isCurrent()||client.isScreenLocked?.()||accessBlocked)return;
+       batch.forEach((r,j)=>trend.push(r.status==='fulfilled'?r.value:{...ranges[i+j],net:null,expenses:null}));
+      }
+      operations.trend=trend;
+      operations.trendFetchedAt=Date.now();
+      operations.trendError=trend.some(r=>r.net===null||r.expenses===null)?'Alguns intervalos estão indisponíveis; não representam vendas a zero.':'';
+     }
     }catch{
      if(!isCurrent()||client.isScreenLocked?.())return;
-     operations.financialError='Não foi possível consultar os indicadores financeiros para este período e filial.';
+     operations.financialError='Não foi possível consultar os indicadores financeiros para este período e filial.';clearTrend();
     }
    }
   }catch(error){
@@ -769,6 +788,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(denied)operations.snapshot=null;
    operations.financialReport=null;
    operations.financialError=denied?'Não tem acesso aos indicadores seleccionados.':'Não foi possível actualizar os indicadores financeiros.';
+   operations.trend=[];operations.trendError='';operations.trendFetchedAt=null;
    operations.error=error.detail==='operations_invalid_period'?
     'Escolha um período de até 31 dias, com datas até hoje.':
     denied?'Não tem acesso aos dados seleccionados.':'Não foi possível actualizar o painel.';
@@ -1718,6 +1738,16 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    return;
   }
   if(el.hasAttribute('data-shop-view')){openShopView(el.dataset.shopView);return;}
+  if(el.hasAttribute('data-operations-period')){
+   if(view!=='operations'||!authorizedView('operations')||accessBlocked)return;
+   const range=operationsPeriod(el.dataset.operationsPeriod,maputoDate());
+   const form=root.querySelector('#shop-operations-form');
+   if(!range||!form)return;
+   form.elements.namedItem('from').value=range.from;
+   form.elements.namedItem('to').value=range.to;
+   form.requestSubmit();
+   return;
+  }
   if(el.hasAttribute('data-operations-page')){
    const page=operations.page+(el.dataset.operationsPage==='next'?1:-1);
    if(view==='operations'&&!operations.loading&&page>=0&&page<operations.cursors.length)void loadOperations({page});
@@ -2093,6 +2123,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     operations.filters={from,to,branchId:String(fields.get('branch_id')||'')||null,
      category:String(fields.get('category')||'all')};
     operations.snapshot=null;operations.page=0;operations.cursors=[null];operations.financialReport=null;operations.financialError='';
+    operations.trend=[];operations.trendError='';operations.trendFetchedAt=null;
+    root.querySelectorAll('[data-operations-period]').forEach(button=>{
+     const range=operationsPeriod(button.dataset.operationsPeriod,maputoDate());
+     button.setAttribute('aria-pressed',String(Boolean(range&&range.from===from&&range.to===to)));
+    });
     void loadOperations();return;
    }
    if(form.id==='shop-counter-summary-form'){

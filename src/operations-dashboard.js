@@ -1,5 +1,6 @@
 import {esc,MONEY} from './supabase-shop-core.js';
 import {showBusinessMenuItem} from './business-modules.js';
+import {icon} from './icons.js';
 
 const operationsCategories=[
  ['all','Todos os tipos'],['sales','Vendas e devoluções'],['cash','Caixa e turnos'],
@@ -40,10 +41,65 @@ const paymentColors=['#087f68','#466b9d','#a36c35','#765da6','#537f8a','#64748b'
 const validAmount=value=>typeof value==='number'&&Number.isFinite(value);
 const money=value=>validAmount(value)?MONEY(value):'Indisponível';
 const numeric=value=>Number.isFinite(value)?new Intl.NumberFormat('pt-MZ').format(value):'Indisponível';
-function executiveCard(label,value,detail){
- return '<article class="executive-kpi"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><span>'+esc(detail)+'</span></article>';
+const DAY=86400000;
+const isoDay=ms=>new Date(ms).toISOString().slice(0,10);
+const dayValue=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&Number.isFinite(Date.parse(s))&&isoDay(Date.parse(s))===s?Date.parse(s):NaN;
+export function operationsPeriod(preset,today){
+ const end=dayValue(today);if(!Number.isFinite(end))return null;
+ const date=new Date(end);
+ const start=preset==='today'?end:preset==='week'?end-((date.getUTCDay()+6)%7)*DAY:
+  preset==='month'?Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),1):NaN;
+ return Number.isFinite(start)?{from:isoDay(start),to:today}:null;
 }
-export function renderExecutiveDashboard({report,financialError='',loading=false,filters}){
+// A bounded series of complete, non-overlapping ranges. No sampling of paginated history.
+export function operationsTrendRanges(from,to){
+ const start=dayValue(from),end=dayValue(to),days=(end-start)/DAY+1;
+ if(!Number.isInteger(days)||days<1||days>31)return [];
+ const count=Math.min(days,7);
+ return Array.from({length:count},(_,i)=>({
+  from:isoDay(start+Math.floor(i*days/count)*DAY),
+  to:isoDay(start+(Math.floor((i+1)*days/count)-1)*DAY)
+ }));
+}
+const shortDay=s=>s.slice(8,10)+'/'+s.slice(5,7);
+const rangeLabel=r=>shortDay(r.from)+(r.from===r.to?'':'–'+shortDay(r.to));
+function executiveCard(label,value,detail,i=0){
+ const glyph=['reports','cash','expenses','reports','history','debts','sell','returns'][i%8];
+ return '<article class="executive-kpi"><div class="executive-kpi-top"><small>'+esc(label)+'</small><span class="executive-kpi-icon">'+icon(glyph)+'</span></div><strong>'+esc(value)+'</strong><span>'+esc(detail)+'</span></article>';
+}
+function signedBars(items){
+ const usable=items.filter(p=>validAmount(p.value));
+ if(!usable.length)return '<p class="shop-help">Sem valores disponíveis para esta consulta.</p>';
+ const max=Math.max(1,...usable.map(p=>Math.abs(p.value)));
+ return '<ol class="executive-bars executive-compare">'+items.map(p=>'<li><div class="executive-bar-label"><span>'+esc(p.label)+'</span><strong>'+esc(money(p.value))+'</strong></div>'+
+  (validAmount(p.value)?'<div class="executive-bar-track" aria-hidden="true"><span class="'+(p.value<0?'negative':p.tone==='expense'?'expense':'')+'" style="width:'+Math.min(100,Math.abs(p.value)/max*100).toFixed(2)+'%"></span></div>':'')+'</li>').join('')+'</ol>';
+}
+export function renderOperationsTrend(trend=[],trendError='',loading=false){
+ if(!trend.length)return '<p class="shop-help" role="status">'+esc(trendError||(loading?'A preparar evolução…':'Seleccione um período e actualize o painel para consultar a evolução.'))+'</p>';
+ const series=[{key:'net',label:'Vendas líquidas',color:'#087f68'},{key:'expenses',label:'Despesas',color:'#c66b35'}];
+ const points=trend.flatMap(r=>series.map(s=>r[s.key])).filter(validAmount);
+ if(!points.length)return '<p class="shop-help">Evolução indisponível neste período.</p>';
+ const min=Math.min(0,...points),max=Math.max(1,...points),width=640,height=220,left=58,right=22,top=16,bottom=36;
+ const x=i=>trend.length===1?(left+width-right)/2:left+i*(width-left-right)/(trend.length-1);
+ const y=n=>top+(max-n)/(max-min)*(height-top-bottom);
+ const grid=Array.from({length:5},(_,i)=>{
+  const val=min+(max-min)*i/4,at=y(val);
+  return '<line x1="'+left+'" x2="'+(width-right)+'" y1="'+at+'" y2="'+at+'" class="executive-gridline"/><text x="'+(left-8)+'" y="'+(at+4)+'" text-anchor="end">'+esc(new Intl.NumberFormat('pt-MZ',{notation:'compact',maximumFractionDigits:1}).format(val/100))+'</text>';
+ }).join('');
+ const lines=series.map(s=>{
+  let segments=[],segment=[];
+  trend.forEach((r,i)=>{if(validAmount(r[s.key]))segment.push([x(i),y(r[s.key])]);else if(segment.length){segments.push(segment);segment=[];}});
+  if(segment.length)segments.push(segment);
+  return segments.map(seg=>'<polyline points="'+seg.map(p=>p.map(n=>n.toFixed(2)).join(',')).join(' ')+'" fill="none" stroke="'+s.color+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+
+    seg.map(([px,py])=>'<circle cx="'+px.toFixed(2)+'" cy="'+py.toFixed(2)+'" r="4" fill="#fff" stroke="'+s.color+'" stroke-width="2"/>').join('')).join('');
+ }).join('');
+ const labels=trend.map((r,i)=>'<text x="'+x(i)+'" y="'+(height-12)+'" text-anchor="middle">'+esc(shortDay(r.from))+'</text>').join('');
+ return '<div class="executive-series-legend">'+series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.label)+'</span>').join('')+'</div>'+
+  '<div class="executive-trend-scroll"><svg class="executive-trend" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Evolução de vendas líquidas e despesas em meticais. Valores exactos na tabela abaixo.">'+grid+lines+labels+'</svg></div>'+
+  (trendError?'<p class="shop-help" role="status">'+esc(trendError)+'</p>':'')+
+  '<details class="executive-chart-data"><summary>Ver valores por intervalo</summary><div class="executive-chart-table"><table class="shop-table"><thead><tr><th>Período</th><th>Vendas líquidas</th><th>Despesas</th></tr></thead><tbody>'+trend.map(r=>'<tr><td>'+esc(rangeLabel(r))+'</td><td>'+esc(money(r.net))+'</td><td>'+esc(money(r.expenses))+'</td></tr>').join('')+'</tbody></table></div></details>';
+}
+export function renderExecutiveDashboard({report,financialError='',loading=false,filters,trend=[],trendError='',trendFetchedAt=null}){
  const heading='<div class="executive-heading"><div><h3>Visão executiva</h3><p class="shop-help">Resumo financeiro do período e filial seleccionados. O filtro de tipo aplica-se apenas ao histórico.</p></div></div>';
  if(!report)return '<section class="shop-box executive-dashboard">'+heading+
   '<p class="shop-help" role="status">'+esc(financialError||(loading?'A consultar indicadores financeiros…':'Indicadores financeiros ainda não disponíveis.'))+'</p></section>';
@@ -84,16 +140,25 @@ export function renderExecutiveDashboard({report,financialError='',loading=false
  return '<section class="executive-dashboard" aria-label="Visão executiva">'+heading+
   '<p class="executive-period">'+dateLabel+(report.generatedAt?' · Dados actualizados em '+esc(dateTime.format(new Date(report.generatedAt))):'')+'</p>'+
   (financialError?'<p class="shop-help" role="status">'+esc(financialError)+'</p>':'')+
-  '<div class="executive-kpis">'+cards.map(c=>executiveCard(...c)).join('')+'</div>'+
+  '<div class="executive-kpis">'+cards.map((c,i)=>executiveCard(...c,i)).join('')+'</div>'+
   (t.unknownCosts>0?'<p class="credit-warning">Existem vendas sem custo registado. Não é possível apresentar lucro estimado com rigor.</p>':'')+
+  '<div class="executive-charts executive-primary-charts"><article class="shop-box executive-chart"><div class="executive-chart-heading"><h3>Evolução das vendas</h3><span>MT</span></div><p class="shop-help">Valores por dia ou por intervalos do período seleccionado.</p>'+
+  (trendFetchedAt?'<p class="executive-chart-time">Evolução actualizada em '+esc(dateTime.format(new Date(trendFetchedAt)))+'</p>':'')+
+  renderOperationsTrend(trend,trendError,loading)+'</article>'+
+  '<article class="shop-box executive-chart"><h3>Comparação financeira</h3><p class="shop-help">Valores do período; lucro estimado não equivale a saldo de caixa.</p>'+
+  signedBars([{label:'Vendas líquidas',value:t.net},{label:'Recebimentos líquidos',value:t.received},{label:'Despesas',value:t.expenses,tone:'expense'},{label:'Lucro líquido estimado',value:t.unknownCosts>0?null:t.netProfit}])+'</article></div>'+
   '<div class="executive-charts"><article class="shop-box executive-chart"><h3>Vendas por produto</h3><p class="shop-help">Até seis produtos com maior valor de vendas no relatório.</p>'+productChart+'</article>'+
   '<article class="shop-box executive-chart"><h3>Recebimentos por meio</h3><p class="shop-help">Valores líquidos por meio de pagamento.</p>'+donut+legend+
   (!pieAllowed&&methods.some(p=>p.amount<0)?'<p class="shop-help">Existem valores negativos; a distribuição é apresentada em lista, sem percentagens.</p>':'')+'</article></div>'+
-  '<div class="executive-kpis executive-kpis-secondary">'+more.map(c=>executiveCard(...c)).join('')+'</div>'+
+  '<div class="executive-charts executive-secondary-charts"><article class="shop-box executive-chart"><h3>Desempenho por filial</h3><p class="shop-help">Vendas brutas por filial na consulta (até seis).</p>'+
+  signedBars((report.branches||[]).filter(p=>validAmount(p.amount)).sort((a,b)=>b.amount-a.amount).slice(0,6).map(p=>({label:p.name,value:p.amount})))+'</article>'+
+  '<article class="shop-box executive-chart"><h3>Despesas por categoria</h3><p class="shop-help">Categorias com maior valor registado (até seis).</p>'+
+  signedBars((report.categories||[]).filter(p=>validAmount(p.amount)).sort((a,b)=>b.amount-a.amount).slice(0,6).map(p=>({label:p.name,value:p.amount,tone:'expense'})))+'</article></div>'+
+  '<div class="executive-kpis executive-kpis-secondary">'+more.map((c,i)=>executiveCard(...c,i+4)).join('')+'</div>'+
   '<p class="shop-help">Indicadores de gestão, não documentos fiscais. Os recebimentos podem incluir pagamentos de dívidas anteriores.</p></section>';
 }
 
-export function renderOperationsResults({snapshot,page=0,loading=false,error='',restaurantEnabled=false,modules,filters,activeBranchId,financialReport=null,financialError=''}){
+export function renderOperationsResults({snapshot,page=0,loading=false,error='',restaurantEnabled=false,modules,filters,activeBranchId,financialReport=null,financialError='',trend=[],trendError='',trendFetchedAt=null}){
  const pending=snapshot?.pending;
  const cards=pending?pendingCards.filter(([id,,view])=>
   (!['kitchen','bills','counter'].includes(id)||restaurantEnabled||pending[id]>0)&&
@@ -111,7 +176,7 @@ export function renderOperationsResults({snapshot,page=0,loading=false,error='',
   '<div class="operations-event-time">'+(event.amount_cents===null?'':'<strong>'+MONEY(event.amount_cents)+'</strong>')+
   '<time'+attr('datetime',event.at)+'>'+esc(dateTime.format(new Date(event.at)))+'</time></div></li>').join('')||'';
  const disabled=loading?' disabled':'';
- return renderExecutiveDashboard({report:financialReport,financialError,loading,filters})+
+ return renderExecutiveDashboard({report:financialReport,financialError,loading,filters,trend,trendError,trendFetchedAt})+
   (loading&&!snapshot?'<p class="shop-help" role="status">A consultar operações…</p>':'')+
   (error?'<p class="shop-help" role="status">'+esc(error)+'</p>':'')+
   (snapshot?'<section class="shop-box"><div class="operations-heading"><div><h3>Pendentes agora</h3>'+
@@ -140,6 +205,11 @@ export function renderOperationsDashboard({state,branches,role,today,restaurantE
   .map(([key,label])=>'<option'+attr('value',key)+(key===filters.category?' selected':'')+'>'+esc(label)+'</option>').join('');
  return '<section class="shop-box operations-dashboard executive-filter-panel"><div class="operations-heading"><div><h2>Painel de operações</h2><p class="shop-help">Acompanhe o desempenho e a actividade do seu negócio.</p></div>'+
   (role==='owner'?'<button type="button" class="operations-link" data-shop-view="audit">Abrir auditoria</button>':'')+'</div>'+
+  '<div class="executive-period-presets" role="group" aria-label="Períodos rápidos">'+[['today','Hoje'],['week','Esta semana'],['month','Este mês']].map(([key,label])=>{
+   const range=operationsPeriod(key,today);
+   const selected=range&&filters.from===range.from&&filters.to===range.to;
+   return '<button type="button" data-operations-period="'+key+'" aria-pressed="'+Boolean(selected)+'">'+label+'</button>';
+  }).join('')+'</div>'+
   '<form class="shop-form operations-filter" id="shop-operations-form">'+
   '<label>Filial<select name="branch_id">'+options+'</select></label>'+
   '<label>De<input type="date" name="from" required min="2000-01-01"'+attr('max',today)+attr('value',filters.from)+'></label>'+
