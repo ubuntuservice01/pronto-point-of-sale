@@ -108,6 +108,7 @@ function sessionCard(s,{owner,blind,userId}){
    '<p class="shop-help">Quando não houver Internet, o movimento será guardado de forma encriptada, mas só afectará o saldo depois da sincronização confirmada. Guarde a frase.</p>'+
    '<label><input name="physical_confirmed" type="checkbox" required> Confirmo que o dinheiro foi efectivamente movimentado</label>'+
    '<button type="submit" class="shop-submit">Registar movimento</button></form>':'')+
+  (owner?'<button type="button" class="secondary" data-cash-xz="'+(s.status==='closed'?'Z':'X')+'" data-session-id="'+esc(s.id)+'">'+(s.status==='closed'?'Consultar relatório Z':'Consultar relatório X')+' (preparação)</button>':'')+
   (owner&&canOperate?cashInterventionForm(s):'')+
   '</article>';
 }
