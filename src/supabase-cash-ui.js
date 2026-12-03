@@ -1,4 +1,5 @@
 import {esc,MONEY} from './supabase-shop-core.js';
+import {prontoKPIGroup} from './ui/pronto-components.js';
 const cents=x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0;
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(x);
 const stateLabels={open:'Aberto',blocked:'Bloqueado',pending:'Pendente de fecho',closed:'Encerrado'};
@@ -118,7 +119,20 @@ export function renderCashManagement({cash,account,role='cashier',pendingOffline
  const mine=cash.sessions.filter(s=>s.operatorId===account.userId);
  const activeMine=mine.find(s=>['pending','blocked'].includes(s.status));
  const selected=cash.sessions.filter(s=>s.id!==selectedSessionId&&(canReview||s.operatorId===account.userId));
+ const visible=cash.sessions.filter(s=>canReview||s.operatorId===account.userId);
+ const active=selected.filter(s=>s.status!=='closed');
+ const history=selected.filter(s=>s.status==='closed');
+ const summary=prontoKPIGroup({items:[
+  ['Abertos',visible.filter(s=>s.status==='open').length,'success'],
+  ['Pendentes de fecho',visible.filter(s=>s.status==='pending').length,'warning'],
+  ['Bloqueados',visible.filter(s=>s.status==='blocked').length,'danger'],
+  ['Encerrados',visible.filter(s=>s.status==='closed').length]
+ ]});
+ const cards=list=>list.map(s=>sessionCard(s,{owner,blind:cash.policy.blindClose,userId:account.userId})).join('');
  return '<div class="cash-control">'+
+  '<section class="shop-box cash-workspace-summary"><h3>Controlo de caixa</h3>'+
+  '<p class="shop-help">'+(canReview?'Sessões disponíveis nesta filial':'Sessões da sua conta')+'</p>'+
+  summary+'</section>'+
   (pendingOffline?'<section class="shop-box"><h3>Movimentos offline por confirmar ('+pendingOffline+')</h3>'+
    '<p class="cash-warning">Estes movimentos foram guardados de forma encriptada. Ainda não alteraram o saldo. Não feche o caixa antes de os enviar e confirmar.</p>'+
    '<form data-shop-form="cash_offline_sync" class="shop-form">'+
@@ -139,7 +153,10 @@ export function renderCashManagement({cash,account,role='cashier',pendingOffline
   (!cash.policy.openingRequired?'<p class="shop-help">Abertura opcional: pode vender sem caixa aberto; os pagamentos ficam no histórico financeiro da loja.</p>':'')+
   '<section class="shop-box"><h3>'+(owner?'Supervisão e histórico de sessões':'As minhas sessões')+'</h3>'+
   (canReview?'<button type="button" data-cash-export class="secondary">Exportar histórico CSV</button>':'')+
-  (selected.length?selected.map(s=>sessionCard(s,{owner,blind:cash.policy.blindClose,userId:account.userId})).join(''):
+  (selected.length?'<div class="cash-session-group"><h4>Sessões activas</h4>'+
+   (active.length?'<div class="cash-session-grid">'+cards(active)+'</div>':'<p class="shop-help">Não há sessões activas para apresentar.</p>')+
+   '</div><div class="cash-session-group"><h4>Histórico de sessões encerradas</h4>'+
+   (history.length?'<div class="cash-session-grid">'+cards(history)+'</div>':'<p class="shop-help">Ainda não há sessões encerradas.</p>')+'</div>':
    selectedSessionId?'':'<p class="shop-help">Ainda não existem sessões de caixa nesta filial.</p>')+
   '</section></div>';
 }

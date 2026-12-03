@@ -40,7 +40,7 @@ export function renderUbuntuAdminShell(account){
   '<nav class="pronto-admin-nav" aria-label="Administração Ubuntu">'+menu+'</nav>'+
   '<div class="pronto-admin-sidebar-bottom"><span class="pronto-admin-secure">Acesso protegido</span>'+
   '<button type="button" class="secondary" id="pronto-admin-logout">Terminar sessão</button></div></aside>'+
-  '<div class="pronto-admin-workspace"><header class="pronto-admin-topbar"><div><span>UBUNTU SERVICE</span><h1>Administração Pronto POS</h1></div>'+
+  '<div class="pronto-admin-workspace"><header class="pronto-admin-topbar"><div><span>UBUNTU SERVICE</span><h1>Administração Pronto POS</h1><p class="pronto-admin-scope">Gestão central da plataforma · Super Admin</p></div>'+
   '<div class="pronto-admin-top-actions"><label class="pronto-admin-search" id="pronto-admin-search-wrap" hidden><span class="pronto-admin-sr-only">Pesquisar comerciantes</span><input id="pronto-admin-search" autocomplete="off" placeholder="Pesquisar comerciante ou contacto"></label><span class="pronto-admin-live" id="pronto-admin-connection" role="status" data-state="waiting">A consultar dados</span>'+
   '<button type="button" class="secondary" id="pronto-admin-refresh">Actualizar dados</button></div></header>'+
   '<main class="pronto-admin-main"><div id="pronto-admin-message" role="status" aria-live="polite"></div>'+
@@ -48,7 +48,7 @@ export function renderUbuntuAdminShell(account){
 }
 
 const title=(name,description)=>'<div class="pronto-admin-page-title"><h2>'+esc(name)+'</h2><p>'+esc(description)+'</p></div>';
-const stats=(value,label,info='')=>'<article class="pronto-admin-stat"><small>'+esc(label)+'</small><strong>'+value+'</strong>'+(info?'<span>'+esc(info)+'</span>':'')+'</article>';
+const stats=(value,label,info='')=>'<article class="pronto-admin-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong>'+(info?'<span>'+esc(info)+'</span>':'')+'</article>';
 export function renderUbuntuAdminTab(key,data,{query='',now=new Date(),insights={},trials=[],businessFilter='all'}={}){
  if(key==='trials'){
   const safe=Array.isArray(trials)?trials:[];

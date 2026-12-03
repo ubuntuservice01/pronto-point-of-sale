@@ -742,3 +742,23 @@ body>.pronto-fullscreen-toggle{position:fixed;top:8px;right:8px;z-index:21474830
 
 /* Dedicated glyphs remain centred and visible in the collapsed rail. */
 @media screen and (min-width:831px){.shop-layout.shop-menu-collapsed .shop-nav-group button{justify-content:center}.shop-layout.shop-menu-collapsed .shop-nav-group button .shop-nav-icon{flex:0 0 24px;display:grid;place-items:center}.shop-layout.shop-menu-collapsed .shop-nav-group button .shop-nav-icon svg{display:block;flex:none}}
+
+/* Fase 5 — gestão de caixa, sem modificar regras de sessão ou fecho cego. */
+@media screen {
+ .cash-control{display:grid;gap:var(--pronto-card-gap);min-width:0}
+ .cash-control .cash-workspace-summary .pronto-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}
+ .cash-control .cash-workspace-summary .pronto-kpi{box-shadow:none;padding:var(--pronto-space-3)}
+ .cash-control .cash-session-group{margin-top:var(--pronto-space-4)}
+ .cash-control .cash-session-group>h4{margin:0 0 var(--pronto-space-3);font-size:var(--pronto-font-card-title-small);color:var(--pronto-text)}
+ .cash-control .cash-session-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:var(--pronto-space-3);align-items:start}
+ .cash-control .cash-session-card{min-width:0;margin:0;background:var(--pronto-surface);border:1px solid var(--pronto-border);border-radius:var(--pronto-card-radius);padding:var(--pronto-card-padding);box-shadow:var(--pronto-shadow-card);overflow-wrap:anywhere}
+ .cash-control .cash-session-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--pronto-space-2)}
+ .cash-control .cash-session-card>p{font-variant-numeric:tabular-nums}
+ .cash-control .cash-session-card form{margin-top:var(--pronto-space-3);padding-top:var(--pronto-space-3);border-top:1px solid var(--pronto-border)}
+ .cash-control :is(button,input:not([type=checkbox]),select){min-height:var(--pronto-touch-height);border-radius:var(--pronto-control-radius)}
+ .cash-control :is(button,input,select,textarea):focus-visible{outline:2px solid var(--pronto-focus);outline-offset:2px}
+ .cash-control .cash-state.cash-open{color:var(--pronto-success);background:var(--pronto-success-bg)}
+ .cash-control .cash-state.cash-blocked{color:var(--pronto-danger);background:var(--pronto-danger-bg)}
+ .cash-control .cash-state.cash-pending{color:var(--pronto-warning);background:var(--pronto-warning-bg)}
+ .cash-control .cash-state.cash-closed{color:var(--pronto-text-muted);background:var(--pronto-page)}
+}

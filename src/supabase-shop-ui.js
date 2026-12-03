@@ -151,6 +151,7 @@ function renderShopNavigationSettings({businessType,enabledModules,navigationPre
 }
 export function renderOwnerSettings({selected='personalizacao',branding=null,logoUrl='',businessName='',businessType='general',email='',branchName='',cashState=null,staffManagement=null,branches=[],alertDays=30,pendingOffline=0,enabledModules,navigationPreferences,navigationRole='cashier',catalogSettings,receiptPreferences,fiscal=null}={}){
  const active=OWNER_SETTINGS_TABS.some(([key])=>key===selected)?selected:'personalizacao';
+ const activeTab=OWNER_SETTINGS_TABS.find(([key])=>key===active);
  const choose=(key,label)=>'<button type="button" data-shop-settings-section="'+key+'">'+esc(label)+' →</button>';
  const linked=(title,description,target,label)=>showBusinessMenuItem(target,enabledModules)?'<div class="owner-settings-link"><div><strong>'+esc(title)+'</strong><p>'+esc(description)+'</p></div>'+
   '<button type="button" data-shop-view="'+target+'">'+esc(label)+' →</button></div>':'';
@@ -245,9 +246,12 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
    (pendingOffline?'<p class="owner-settings-caution">Existem '+esc(String(pendingOffline))+' movimentos de caixa offline por sincronizar. Verifique-os antes de fechar o caixa.</p>':'')+'</section>';
  }
  return '<div class="owner-settings"><div class="owner-settings-heading"><span class="owner-settings-eyebrow">ADMINISTRAÇÃO DO NEGÓCIO</span><h2>Definições</h2>'+
-  '<p>Um único lugar para configurar e controlar o seu estabelecimento.</p></div>'+
+  '<p>Um único lugar para configurar e controlar o seu estabelecimento.</p>'+
+  '<dl class="pronto-settings-context"><div><dt>Negócio</dt><dd>'+esc(businessName||'Não indicado')+'</dd></div>'+
+  '<div><dt>Filial actual</dt><dd>'+esc(branchName||'Não indicada')+'</dd></div>'+
+  '<div><dt>Perfil de gestão</dt><dd>Proprietário</dd></div></dl></div>'+
   '<div class="owner-settings-layout"><nav class="owner-settings-tabs" role="tablist" aria-label="Secções das definições">'+tabButtons+'</nav>'+
-  '<div class="owner-settings-body" id="owner-settings-panel" role="tabpanel" aria-labelledby="owner-settings-tab-'+active+'">'+body+'</div></div></div>';
+  '<div class="owner-settings-body" id="owner-settings-panel" role="tabpanel" aria-labelledby="owner-settings-tab-'+active+'"><header class="pronto-settings-section-heading"><h3>'+esc(activeTab[1])+'</h3><p>'+esc(activeTab[2])+'</p></header>'+body+'</div></div></div>';
 }
 
 // Render only a small window of the matching catalog, not thousands of image
@@ -309,7 +313,7 @@ export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,
    (stock.total>5?' ('+stock.total+')':'')+'</button>':'')+'</div>';
 }
 
-export function renderShopScreen({announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
+export function renderShopScreen({announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,restaurantSelection='',transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -439,7 +443,7 @@ export function renderShopScreen({announcements=[],trialStatus=null,account,gran
   body=renderCounterQueue({snapshot:restaurant,role:grant.role});
  }else if(['restaurant','kitchen'].includes(view)){
   body=renderRestaurantTabs({snapshot:restaurant,products,role:grant.role,session,
-   openingRequired:cashState?.policy.openingRequired!==false,view});
+   openingRequired:cashState?.policy.openingRequired!==false,view,tableMap:view==='restaurant',selection:restaurantSelection});
  }else if(view==='stock_usage'){
   body=renderStockUsage({snapshot:stockUsage,products,session,shiftId:stockUsageShift,businessType:grant.businessType});
  }else if(view==='restock'){
