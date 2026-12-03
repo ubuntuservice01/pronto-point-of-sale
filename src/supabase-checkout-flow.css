@@ -72,3 +72,10 @@
  .shop-layout .shop-held-mini-item small{color:#52666c}
  .shop-layout .shop-hold-mobile-bar{border-radius:10px;box-shadow:0 4px 16px #10252f26}
 }
+
+@media screen {
+ .shop-layout :is(.shop-held-in-sales,.shop-mobile-payment-shortcut){border-color:var(--pronto-border);border-radius:var(--pronto-card-radius);background:var(--pronto-surface)}
+ .shop-layout :is(.shop-sales-tab,.shop-held-heading>button,.shop-held-mini-item button,.shop-hold-mobile-bar button){border-radius:var(--pronto-control-radius)}
+ .shop-layout .shop-held-mini-item small{color:var(--pronto-text-muted)}
+ .shop-layout :is(.shop-sales-tab,.shop-hold-trigger,.shop-held-mini-item button):focus-visible{outline:2px solid var(--pronto-focus);outline-offset:2px}
+}
