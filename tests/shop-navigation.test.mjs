@@ -1,3 +1,4 @@
+import {icon,hasIcon} from '../src/icons.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeRoleNavigation,shopStartView,shopNavigation,groupShopNavigation} from '../src/shop-navigation.js';
@@ -70,3 +71,17 @@ test('Tabler-style navigation retains authorised labels and icon rail in both st
   assert.doesNotMatch(sidebar,/data-shop-view="(?:counter|expenses)"/);
  }
 });
+
+ test('Every authorised sidebar destination has a dedicated SVG, not the generic fallback',()=>{
+ const fallback=icon('unknown_module');assert.equal(fallback,icon('module'));assert.equal(icon('toString'),fallback);
+ for(const type of ['general','pharmacy']){
+ const owner={...grant,role:'owner',businessType:type};const nav=shopNavigation('owner',type,null);
+ for(const [key] of nav){assert.ok(hasIcon(key),'Missing '+key);assert.notEqual(icon(key),fallback,key);assert.notEqual(icon(key),icon('more'),key);}
+ for(const sidebarCollapsed of [false,true]){
+ const html=renderShopScreen({account:{userId:'operator',email:'operator@example.test'},grants:[owner],grant:owner,branches:[{id:'branch',name:'Principal'}],branchId:'branch',data:{sessions:[],products:[],sales:[]},cart:[],view:'cash',method:'cash',sidebarCollapsed});
+ const sidebar=html.match(/<aside id="shop-sidebar"[\s\S]*?<\/aside>/)[0];
+ for(const [key] of nav){const button=sidebar.match(new RegExp('<button[^>]*data-shop-view="'+key+'"[^>]*>[\\s\\S]*?<\\/button>'))?.[0];assert.ok(button?.includes(icon(key)),key);}
+ }
+ }
+ assert.equal(new Set(['restaurant','counter','kitchen','pharmacy'].map(icon)).size,4);
+ });
