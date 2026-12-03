@@ -1,3 +1,4 @@
+import {renderRegulatoryModelGallery,renderTaxBreakdown} from './fiscal-regulatory-models.js';
 import {vatCatalogSummary,vatCatalogRate} from './central-vat.js';
 import {SOFTWARE_BUILD,softwareVersionLabel} from './software-version.js';
 import {validateJournalLedger} from './fiscal-export-integrity.js';
@@ -34,6 +35,7 @@ export function fiscalDocumentBody(d){
  const preview=d.preview===true||!d.document_number,receipt=d.document_type==='RC',note=['NC','ND'].includes(d.document_type);
  return '<article class="fiscal-document">'+
  '<h2>'+esc(fiscalLabel(d.document_type))+'</h2>'+
+ '<p><strong>CONSULTA / PREPARAÇÃO — SEM VALOR FISCAL DE IMPRESSÃO</strong></p>'+
  '<p><strong>'+esc(preview?'PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL':d.document_number)+'</strong></p>'+
  '<p>Data de emissão: '+esc(d.document_date||'')+' · Moeda: '+esc(d.currency||'MZN')+'</p>'+
  (!preview?'<p>Série: '+esc(d.series_code||'—')+' · Número: '+esc(d.sequence_number||'—')+'</p>':'')+
@@ -45,11 +47,13 @@ export function fiscalDocumentBody(d){
  '<table><thead><tr><th>Descrição</th><th>Qtd.</th><th>Unit. s/ IVA</th><th>Desconto</th><th>Base s/ IVA</th><th>Taxa / IVA</th><th>Total</th></tr></thead><tbody>'+
  d.lines_snapshot.map(l=>'<tr><td>'+esc(l.description||'')+(l.exemption_reason?'<br><small>Motivo: '+esc(l.exemption_reason)+'</small>':'')+'</td><td>'+esc(l.qty)+'</td><td>'+esc(receipt?'—':fiscalUnitNet(l.unit_net_price_cents??(Number(l.qty)>0?Number(l.net_cents)/Number(l.qty):null)))+'</td><td>'+esc(l.discount_cents==null?'—':fiscalMoney(l.discount_cents))+'</td><td>'+esc(receipt?'—':fiscalMoney(l.net_cents))+'</td><td>'+esc(receipt?'—':(Number(l.rate_bps||0)/100)+'% / '+fiscalMoney(l.vat_cents))+'</td><td>'+esc(fiscalMoney(l.total_cents))+'</td></tr>').join('')+
  '</tbody></table>'+
+ (!receipt?renderTaxBreakdown(d):'')+
  (receipt?'<p>Liquidação de factura. Não representa uma nova venda nem novo IVA.</p>':'<p>Total sem IVA: '+esc(fiscalMoney(d.net_cents))+'<br>IVA: '+esc(fiscalMoney(d.vat_cents))+(pay.discount_cents!=null?'<br>Desconto total: '+esc(fiscalMoney(pay.discount_cents)):'')+(pay.tax_regime?'<br>Regime fiscal: '+esc(Object.fromEntries(regimes)[pay.tax_regime]||pay.tax_regime):'')+'</p>')+
  '<h3>'+(note?'Total a rectificar':'Total')+': '+esc(fiscalMoney(d.total_cents))+'</h3>'+(note?'<p>Rectificação fiscal; não constitui por si só um pagamento ou reembolso.</p>':'<p>Pagamento: '+esc(fiscalMethod(pay.method))+' | '+esc(fiscalMoney(pay.amount_cents))+'</p>')+
  (preview?'<p>Documento de preparação. Não constitui factura ou recibo emitido.</p>':'')+'</article>';
 }
 export function fiscalDocumentPrintHTML(d){
+ if(!d||d.preview!==true||d.document_number)throw Error('fiscal_print_requires_authorized_device');
  return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(fiscalLabel(d.document_type))+'</title><style>@page{size:A4;margin:16mm}body{font:12px Arial,sans-serif;color:#18232d;margin:24px}h2,h3{margin:16px 0 8px}p{line-height:1.5}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:5px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Imprimir / Guardar PDF</button>'+fiscalDocumentBody(d)+'</body></html>';
 }
 
@@ -124,6 +128,7 @@ export function renderFiscalWorkbench(fiscal,role='owner'){
  if(role!=='owner')return '';
  const w=fiscal?.workbench;
  let html='<section class="shop-box fiscal-workspace-panel" id="fiscal-documents"><h3 tabindex="-1">Facturas, recibos e notas rectificativas</h3><p class="shop-help">Consulte vendas elegíveis, pagamentos e documentos emitidos. A pré-visualização não consome números fiscais.</p><form id="shop-fiscal-refresh"><button type="submit">Actualizar documentos</button></form>';
+ html+=renderRegulatoryModelGallery();
  if(!w)return html+'<p>Carregue os documentos com ligação à Internet.</p></section>';
  html+='<p class="fiscal-status" data-tone="'+(w.issuance_enabled===true?'success':'warning')+'"><strong>'+ (w.issuance_enabled===true?'Emissão autorizada':'Emissão oficial bloqueada — preparação para a AT')+'</strong></p>'+
  financeSummary('Documentos e pendências',[
@@ -144,7 +149,7 @@ export function renderFiscalWorkbench(fiscal,role='owner'){
  html+='<h4>Pagamentos por emitir recibo (até 100 recentes)</h4>'+sources(Array.isArray(w.payments)?w.payments:[]);
  html+='<h4>Histórico fiscal (até 100 recentes)</h4>'+((w.documents||[]).length?w.documents.map(d=>'<div class="shop-box"><strong>'+esc(d.document_number)+'</strong><p>'+esc(d.customer||'')+' | '+esc(fiscalMoney(d.total_cents))+'</p><form class="shop-fiscal-history">'+hidden('document_id',d.id)+'<button type="submit">'+(['FT','FR'].includes(d.document_type)?'Consultar / rectificar':'Consultar / imprimir')+'</button></form></div>').join(''):'<p>Nenhum documento emitido.</p>');
  html+=renderFiscalIdentityForm(fiscal);
- if(fiscal.preview)html+='<section class="shop-box">'+fiscalDocumentBody(fiscal.preview)+'<form id="shop-fiscal-print"><button class="shop-submit" type="submit">Imprimir / Guardar PDF</button></form>'+renderFiscalNoteForm(fiscal)+renderFiscalInvoiceConfirmation(fiscal)+'</section>';
+ if(fiscal.preview)html+='<section class="shop-box">'+fiscalDocumentBody(fiscal.preview)+(fiscal.preview.preview===true&&!fiscal.preview.document_number?'<form id="shop-fiscal-print"><button class="shop-submit" type="submit">Imprimir preparação / Guardar PDF</button></form>':'<p class="shop-help">Consulta apenas. A saída fiscal requer dispositivo autorizado.</p>')+renderFiscalNoteForm(fiscal)+renderFiscalInvoiceConfirmation(fiscal)+'</section>';
  return html+'</section>';
 }
 
