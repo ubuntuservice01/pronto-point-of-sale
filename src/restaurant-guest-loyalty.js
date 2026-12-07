@@ -1,0 +1,78 @@
+const allowedKinds=new Set(['grant','refund_reversal']);
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const validDate=v=>typeof v==='string'&&!Number.isNaN(Date.parse(v));
+export function normalizeGuestLoyalty(value){
+ if(!value||typeof value!=='object'||typeof value.enabled!=='boolean'||typeof value.verified!=='boolean')throw Error('loyalty_response');
+ if(!value.enabled||!value.verified)return {enabled:value.enabled,verified:false};
+ if(!Number.isSafeInteger(value.points)||value.points<0||!Number.isSafeInteger(value.points_debt)||value.points_debt<0||
+  value.reserved!==0||typeof value.marketing_consent!=='boolean'||!validDate(value.generated_at)||
+  !Array.isArray(value.history)||value.history.length>20||!Array.isArray(value.rewards)||value.rewards.length>100)throw Error('loyalty_response');
+ const history=value.history.map(x=>{
+  if(!allowedKinds.has(x?.kind)||!Number.isSafeInteger(x.points)||x.points===0||
+   !validDate(x.at))throw Error('loyalty_response');
+  return {kind:x.kind,points:x.points,at:x.at};
+ });
+ const rewards=value.rewards.map(x=>{
+  if(!uuid.test(x?.id||'')||typeof x.name!=='string'||x.name.length>120||
+   typeof x.description!=='string'||x.description.length>1000||
+   !Number.isSafeInteger(x.points_cost)||x.points_cost<1||
+   !['fixed_discount','percent_discount','free_product','benefit'].includes(x.kind))throw Error('loyalty_response');
+  return {id:x.id,name:x.name,description:x.description,pointsCost:x.points_cost,kind:x.kind};
+ });
+ return {enabled:true,verified:true,points:value.points,pointsDebt:value.points_debt,
+  reserved:0,marketingConsent:value.marketing_consent,history,rewards,generatedAt:value.generated_at};
+}
+export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=window,documentObject=document}={}){
+ let sessionId='',stopped=false,seq=0,loading=false,snapshot=null,error='',authorized=false;
+ const controller=new AbortController(),signal=controller.signal;
+ const make=(tag,value)=>{const el=documentObject.createElement(tag);if(value!=null)el.textContent=String(value);return el;};
+ const online=()=>windowObject.navigator?.onLine!==false&&!documentObject.hidden;
+ const invalidate=()=>{seq++;snapshot=null;error='';};
+ const render=()=>{
+  root.replaceChildren();root.hidden=!authorized;
+  if(!authorized)return;
+  const heading=make('h2','Pronto Rewards · Os meus pontos');root.append(heading);
+  const text=make('p',loading?'A consultar pontos…':error||!snapshot?'Escolha actualizar para consultar os seus pontos.':
+   !snapshot.enabled?'Programa de fidelização indisponível nesta visita.':
+   !snapshot.verified?'Peça ao balcão para confirmar presencialmente a sua identidade.':
+   'Saldo: '+snapshot.points+' ponto(s) disponível(is).');
+  text.setAttribute('role','status');root.append(text);
+  if(snapshot?.verified){
+   if(snapshot.pointsDebt>0)root.append(make('p','Existem '+snapshot.pointsDebt+' pontos de compensação pendentes. Não é possível resgatar benefícios até regularização.'));
+   const marketing=make('label');const check=make('input');check.type='checkbox';check.checked=snapshot.marketingConsent;check.dataset.loyaltyConsent='';marketing.append(check,documentObject.createTextNode(' Aceito receber comunicações promocionais deste restaurante (opcional).'));root.append(marketing);
+   root.append(make('p','Pode retirar o consentimento a qualquer momento. A fidelização continua a funcionar sem marketing.'));
+   if(snapshot.rewards.length){const heading=make('h3','Benefícios disponíveis no catálogo');root.append(heading);
+    const ul=make('ul');for(const r of snapshot.rewards){const li=make('li',r.name+' · '+r.pointsCost+' pontos');ul.append(li);}root.append(ul);
+    root.append(make('p','Para resgatar um benefício, consulte o balcão. O resgate digital ainda não está disponível.'));}
+   const entries=make('ul');for(const h of snapshot.history){entries.append(make('li',(h.points>0?'+':'')+h.points+' pontos · '+new Date(h.at).toLocaleDateString('pt-MZ',{timeZone:'Africa/Maputo'})));}root.append(make('h3','Histórico recente'),entries);
+  }
+  const button=make('button',loading?'A consultar…':'Actualizar pontos');button.type='button';button.disabled=loading||!online();button.dataset.loyaltyRefresh='';root.append(button);
+ };
+ const current=token=>!stopped&&authorized&&sessionId&&seq===token;
+ const refresh=async()=>{
+  if(!authorized||loading||!online())return;
+  loading=true;error='';const token=++seq;render();
+  try{const result=normalizeGuestLoyalty(await client.loyalty(slug,'snapshot',{}, {signal}));if(current(token)){snapshot=result;error='';}}
+  catch{if(current(token)){snapshot=null;error='Não foi possível confirmar o saldo. Actualize com ligação à internet.';}}
+  finally{if(current(token)){loading=false;render();}}
+ };
+ root.addEventListener('click',event=>{if(event.target.closest?.('[data-loyalty-refresh]'))void refresh();},{signal});
+ root.addEventListener('change',async event=>{
+  if(!event.target.matches?.('[data-loyalty-consent]')||!authorized||loading||!online())return;
+  const enabled=event.target.checked;loading=true;const token=++seq;render();
+  try{
+   const result=normalizeGuestLoyalty(await client.loyalty(slug,'consent',{marketing:enabled},{signal}));
+   if(current(token)){snapshot=result;error='';}
+  }catch{if(current(token)){snapshot=null;error='Não foi possível confirmar a preferência. Actualize antes de tentar novamente.';}}
+  finally{if(current(token)){loading=false;render();}}
+ },{signal});
+ const leave=()=>{invalidate();authorized=false;loading=false;render();};
+ windowObject.addEventListener('offline',()=>{error='Sem ligação. O saldo não será actualizado.';render();},{signal});
+ windowObject.addEventListener('online',()=>{if(authorized)void refresh();},{signal});
+ documentObject.addEventListener('visibilitychange',()=>{if(documentObject.hidden){invalidate();loading=false;render();}else if(authorized)void refresh();},{signal});
+ return {updateSession(state){
+  const s=state?.session,ready=!!(s?.status==='authorized'&&s.credential_rotated===true&&uuid.test(s.id||''));
+  if(!ready){leave();sessionId='';return;}
+  if(sessionId!==s.id||!authorized){invalidate();sessionId=s.id;authorized=true;loading=false;render();void refresh();}
+ },stop(){stopped=true;leave();controller.abort();root.replaceChildren();}};
+}
