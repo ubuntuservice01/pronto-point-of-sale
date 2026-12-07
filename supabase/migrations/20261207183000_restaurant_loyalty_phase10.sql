@@ -186,8 +186,9 @@ begin
  select array_agg(id order by paid_at,id) into qualifying from (
   select v.id,v.paid_at from pronto_private.loyalty_visits v
   where v.business_id=new.business_id and v.member_id=member and v.branch_id=new.branch_id
-   and v.paid_at>window_start and v.paid_at<=new.closed_at
+   and (v.paid_at>window_start or v.id=visit_id) and v.paid_at<=new.closed_at
    and v.eligible_cents>=rule_row.min_spend_cents
+   and (rule_row.kind<>'visit' or v.id=visit_id)
   order by v.paid_at desc,v.id desc limit rule_row.visits_required
  ) v;
  if coalesce(cardinality(qualifying),0)<rule_row.visits_required then return new; end if;
