@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {restaurantQrUrl,RESTAURANT_QR_PUBLIC_ORIGIN} from '../src/restaurant-qr.js';
 import {renderRestaurantGuestAdmin,renderRestaurantGuestBadge} from '../src/restaurant-guest-admin-ui.js';
 
@@ -8,12 +9,19 @@ const table={table_id:'f0761224-4636-4071-b2de-b7ef1cae4387',table_name:'Mesa 1'
 const pending={id:'99206d8f-5fa0-4c23-9dcf-4c8854bda4ce',table_id:table.table_id,table_name:table.table_name,reference:'A1B2C3',status:'pending',created_at:'2026-12-07T10:00:00Z',expires_at:'2026-12-07T10:05:00Z',revision:0,device:'Safari · iOS'};
 
 test('Permanent QR contains only the public table slug on a stable HTTPS origin',()=>{
- assert.equal(restaurantQrUrl(slug.toUpperCase()),RESTAURANT_QR_PUBLIC_ORIGIN+'/mesa/?mesa='+slug);
+ assert.equal(restaurantQrUrl(slug.toUpperCase()),RESTAURANT_QR_PUBLIC_ORIGIN+'/mesa/index.html?mesa='+slug);
  assert.equal(restaurantQrUrl(slug,'https://restaurante.ubuntuservice.digital'),
-  'https://restaurante.ubuntuservice.digital/mesa/?mesa='+slug);
+  'https://restaurante.ubuntuservice.digital/mesa/index.html?mesa='+slug);
  for(const invalid of ['',slug+'?secret=a','javascript:alert(1)',null])assert.throws(()=>restaurantQrUrl(invalid),/restaurant_qr_invalid/);
  for(const origin of ['http://pronto-pos-ubuntu.lovable.app','https://localhost','https://localhost.','https://127.0.0.1','https://127.0.0.1.','https://192.168.1.1','https://[::1]','https://caixa.local','https://example.com','https://restaurante.test','https://user:pass@pronto-pos-ubuntu.lovable.app','https://pronto-pos-ubuntu.lovable.app/?access_token=secret','https://pronto-pos-ubuntu.lovable.app/#secret','https://pronto-pos-ubuntu.lovable.app/admin','https://pronto-pos-ubuntu.lovable.app:5173'])
   assert.throws(()=>restaurantQrUrl(slug,origin),/restaurant_qr_origin_invalid/,origin);
+});
+
+test('Generated QR points directly to a shipped guest HTML file without directory-index routing',()=>{
+ const pathname=new URL(restaurantQrUrl(slug)).pathname;
+ const document=readFileSync(new URL('../public'+pathname,import.meta.url),'utf8');
+ assert.match(document,/id="guest-access"/);
+ assert.match(document,/<script type="module" src="\/src\/restaurant-guest\.js"><\/script>/);
 });
 
 test('Counter controls require a physical confirmation for each pending session',()=>{
