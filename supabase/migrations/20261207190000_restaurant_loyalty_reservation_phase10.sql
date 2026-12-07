@@ -3,7 +3,9 @@
 -- The programme and all rewards remain disabled by default.
 alter table pronto_private.loyalty_redemptions
  add column sale_id uuid references public.pronto_sales(id),
- add column completed_at timestamptz;
+ add column completed_at timestamptz,
+ add column fulfilled_at timestamptz,
+ add column fulfilled_by uuid references auth.users(id);
 alter table pronto_private.loyalty_ledger
  drop constraint loyalty_ledger_kind_check,
  drop constraint loyalty_ledger_points_delta_check,
@@ -66,7 +68,7 @@ begin
  role_name:=pronto_private.restaurant_role(p_business,p_branch);
  if actor is null or coalesce(role_name,'') not in ('owner','manager','cashier')
   or (select business_type from public.pronto_businesses where id=p_business)<>'restaurant'
-  or p_action not in ('reserve','release','lookup')
+  or p_action not in ('reserve','release','lookup','fulfill')
   or jsonb_typeof(p_data) is distinct from 'object' or pg_column_size(p_data)>1024
  then raise exception 'loyalty_access_denied' using errcode='42501'; end if;
  if coalesce(p_data->>'request_key','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
@@ -81,7 +83,29 @@ begin
   raise exception 'loyalty_access_denied' using errcode='42501'; end if;
  if p_action='lookup' then
   return jsonb_build_object('matched',hold.id is not null,'status',hold.status,
-   'redemption_id',hold.id,'points_cost',hold.points_cost,'expires_at',hold.expires_at);
+   'redemption_id',hold.id,'points_cost',hold.points_cost,'expires_at',hold.expires_at,
+   'fulfilled',hold.fulfilled_at is not null);
+ end if;
+ if p_action='fulfill' then
+  if hold.id is null or p_data->'confirmed' is distinct from 'true'::jsonb
+   or p_data-array['request_key','confirmed']<>'{}'::jsonb then
+    raise exception 'loyalty_fulfillment_invalid' using errcode='22023'; end if;
+  perform 1 from pronto_private.loyalty_members where business_id=p_business
+   and id=hold.member_id for update;
+  select * into hold from pronto_private.loyalty_redemptions where id=hold.id for update;
+  if hold.status='reserved' and hold.expires_at>now() and
+   exists(select 1 from pronto_private.restaurant_tabs t where t.id=hold.tab_id
+    and t.business_id=p_business and t.branch_id=p_branch and t.state='open') then
+   if hold.fulfilled_at is null then
+    update pronto_private.loyalty_redemptions set fulfilled_at=now(),
+     fulfilled_by=actor where id=hold.id;
+    insert into public.pronto_audit_events(business_id,actor_id,event,payload)
+    values(p_business,actor,'restaurant.loyalty_benefit_delivered',
+      jsonb_build_object('redemption_id',hold.id,'tab_id',hold.tab_id));
+   end if;
+   return jsonb_build_object('matched',true,'status','reserved','fulfilled',true);
+  end if;
+  raise exception 'loyalty_fulfillment_unavailable' using errcode='42501';
  end if;
  if p_action='release' then
   if hold.id is null then return jsonb_build_object('matched',false); end if;
@@ -182,7 +206,7 @@ begin
      where tab_id=new.id and business_id=new.business_id and member_id=m and status='reserved'
      order by created_at,id for update
   loop
-   if h.expires_at<=new.closed_at then
+   if h.expires_at<=new.closed_at or h.fulfilled_at is null then
     update pronto_private.loyalty_redemptions set status='released' where id=h.id;
     insert into pronto_private.loyalty_ledger(business_id,member_id,kind,points_delta,redemption_id)
      values(new.business_id,m,'release',0,h.id) on conflict do nothing;
@@ -316,7 +340,9 @@ begin
  into entries from (
   select r.request_key,r.reward_id,r.created_at,w.name as reward_name,w.points_cost,
    case when r.status='reserved' then
-    coalesce((select l.status from pronto_private.loyalty_redemptions l
+    coalesce((select case when l.status='reserved' and l.fulfilled_at is not null
+      then 'fulfilled' else l.status end
+     from pronto_private.loyalty_redemptions l
      where l.id=r.redemption_id),'reserved') else r.status end as public_status
   from pronto_private.loyalty_reward_requests r
   join pronto_private.loyalty_rewards w on w.id=r.reward_id and w.business_id=r.business_id
@@ -340,7 +366,7 @@ begin
  role_name:=pronto_private.restaurant_role(p_business,p_branch);
  if actor is null or coalesce(role_name,'') not in ('owner','manager','cashier')
   or (select business_type from public.pronto_businesses where id=p_business)<>'restaurant'
-  or p_action not in ('queue','approve','reject')
+  or p_action not in ('queue','approve','reject','fulfill')
   or jsonb_typeof(p_data) is distinct from 'object' or pg_column_size(p_data)>512
  then raise exception 'loyalty_decision_denied' using errcode='42501'; end if;
  if p_action='queue' then
@@ -373,6 +399,11 @@ begin
    values(p_business,actor,'restaurant.loyalty_reward_'||p_action,
     jsonb_build_object('branch_id',p_branch,'request_id',req.id,
      'tab_id',req.tab_id,'reward_id',req.reward_id));
+  elsif p_action='fulfill' and req.status='reserved' then
+   hold:=public.pronto_restaurant_loyalty_reservation(p_business,p_branch,'fulfill',
+    jsonb_build_object('request_key',req.request_key,'confirmed',true));
+   if hold->>'fulfilled'<>'true' then
+    raise exception 'loyalty_fulfillment_failed' using errcode='22023'; end if;
   elsif p_action='approve' and req.status<>'reserved' then
    raise exception 'loyalty_decision_already_closed' using errcode='40001';
   end if;
@@ -391,7 +422,19 @@ begin
   where r.business_id=p_business and r.branch_id=p_branch and r.status='pending'
   order by r.created_at,r.id limit 50
  ) a;
- return jsonb_build_object('pending',entries);
+ return jsonb_build_object('pending',entries,
+  'to_fulfill',coalesce((
+   select jsonb_agg(jsonb_build_object('id',r.id,'request_key',r.request_key,
+    'reward_name',w.name,'points_cost',w.points_cost,'session_reference',g.reference)
+    order by r.created_at,r.id)
+   from pronto_private.loyalty_reward_requests r
+   join pronto_private.loyalty_redemptions d on d.id=r.redemption_id
+   join pronto_private.loyalty_rewards w on w.id=r.reward_id
+   join pronto_private.restaurant_guest_sessions g on g.id=r.session_id
+   where r.business_id=p_business and r.branch_id=p_branch
+    and r.status='reserved' and d.status='reserved'
+    and d.expires_at>now() and d.fulfilled_at is null
+  ),'[]'::jsonb));
 end $$;
 revoke all on function public.pronto_restaurant_loyalty_reward_decision(uuid,uuid,text,jsonb)
  from public,anon,authenticated;
