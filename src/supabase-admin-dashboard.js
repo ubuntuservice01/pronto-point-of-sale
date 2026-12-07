@@ -1,3 +1,4 @@
+import {renderRestaurantPremiumAdmin,premiumAdminInput} from './restaurant-premium-admin.js';
 import {renderAdminHrActivation} from './human-resources.js';
 import {renderAdminAnnouncementForm} from './header-announcements.js';
 import {renderAdminFiscalControl,fiscalControlInput} from './central-fiscal-control.js';
@@ -87,14 +88,14 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
    button.disabled=!Number.isSafeInteger(page)||page===compliance.page||page<0||page*50>=compliance.totals.businesses;
   });
  };
- let globalAnnouncement=null,hrSettings=null;
+ let globalAnnouncement=null,hrSettings=null,premiumLicenses=null;
  const render=()=>{
   if(!data)return;
   searchWrap.hidden=tab!=='businesses'&&tab!=='members';
   search.placeholder=tab==='members'?'Pesquisar nome, email ou loja':'Pesquisar comerciante ou contacto';
   search.setAttribute('aria-label',tab==='members'?'Pesquisar utilizadores':'Pesquisar comerciantes');
   const query=tab==='businesses'||tab==='members'?search.value:'';
-  content.innerHTML=tab==='fiscal_control'?renderAdminFiscalControl(fiscalControl,fiscalControlFilter):tab==='pgc_catalog'?renderAdminPGCCatalog(pgcCatalog):tab==='vat_catalog'?renderAdminVATCatalog(vatCatalog):tab==='compliance'?renderFiscalCompliance(compliance):tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button> <button type="button" data-documentation-view="fiscal" aria-pressed="'+(documentationView==='fiscal')+'">Procedimentos fiscais e contabilísticos</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey,documentationView==='fiscal'?'fiscal':'general')):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
+  content.innerHTML=tab==='restaurant_premium'?renderRestaurantPremiumAdmin(premiumLicenses):tab==='fiscal_control'?renderAdminFiscalControl(fiscalControl,fiscalControlFilter):tab==='pgc_catalog'?renderAdminPGCCatalog(pgcCatalog):tab==='vat_catalog'?renderAdminVATCatalog(vatCatalog):tab==='compliance'?renderFiscalCompliance(compliance):tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button> <button type="button" data-documentation-view="fiscal" aria-pressed="'+(documentationView==='fiscal')+'">Procedimentos fiscais e contabilísticos</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey,documentationView==='fiscal'?'fiscal':'general')):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
   if(tab==='businesses')content.insertAdjacentHTML('afterbegin',renderAdminAnnouncementForm(globalAnnouncement)+renderAdminHrActivation(data.businesses,hrSettings));
   tabs.forEach(button=>{
    const selected=button.dataset.adminTab===tab;
@@ -122,7 +123,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   let succeeded=false;
   toggleBusy(true);message.textContent='';setConnection('waiting','A consultar dados');
   try{
-   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='compliance')compliance=await client.adminFiscalCompliance(compliancePage);if(nextTab==='vat_catalog')vatCatalog=await client.vatCatalog(true);if(nextTab==='pgc_catalog')pgcCatalog=await client.adminPGCCatalog();if(nextTab==='fiscal_control')fiscalControl=await client.adminFiscalControl(fiscalControlPage,fiscalControlFilter);if(nextTab==='documentation')[memory,manual]=await Promise.all([client.softwareMemory(true),client.softwareManual(true)]);tab=nextTab;
+   [data,insights,trials]=await Promise.all([client.adminOverview(),client.adminInsights(),client.trialOverview()]);if(nextTab==='compliance')compliance=await client.adminFiscalCompliance(compliancePage);if(nextTab==='vat_catalog')vatCatalog=await client.vatCatalog(true);if(nextTab==='pgc_catalog')pgcCatalog=await client.adminPGCCatalog();if(nextTab==='fiscal_control')fiscalControl=await client.adminFiscalControl(fiscalControlPage,fiscalControlFilter);if(nextTab==='documentation')[memory,manual]=await Promise.all([client.softwareMemory(true),client.softwareManual(true)]);if(nextTab==='restaurant_premium')premiumLicenses=await client.adminRestaurantPremium();tab=nextTab;
    if(tab==='businesses'){try{globalAnnouncement=(await client.headerAnnouncements()).find(r=>r.scope_key==='global')||null;}catch{globalAnnouncement=null;}try{hrSettings=await client.adminHrSettings();}catch{hrSettings=null;}}
    message.textContent='';render();succeeded=true;
    setConnection('ready','Consulta actualizada às '+new Date().toLocaleTimeString('pt-PT',{timeZone:'Africa/Maputo',hour:'2-digit',minute:'2-digit'}));
@@ -510,6 +511,18 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
    hrSettings=await client.adminSetHrEnabled(business.id,value==='true');
    render();message.textContent='Disponibilidade do módulo RH actualizada.';
   }catch(e){hrSettings=null;render();await failure(e);}finally{toggleBusy(false);}
+ });
+ content.addEventListener('submit',async event=>{
+  const form=event.target.closest('form[data-restaurant-premium]');if(!form)return;
+  event.preventDefault();if(busy||tab!=='restaurant_premium'||client.isScreenLocked?.())return;
+  let input;try{input=premiumAdminInput(new FormData(form));}catch{message.textContent='Confira a validade e o motivo.';return;}
+  toggleBusy(true);let saved=false;
+  try{
+   if(!await showConfirmModal({title:'Alterar Restaurante Premium',message:'Confirmar a alteração da licença desta filial?',confirmText:'Confirmar'}))return;
+   await client.adminSetRestaurantPremium(input);saved=true;
+   premiumLicenses=await client.adminRestaurantPremium();render();message.textContent='Licença Premium actualizada.';
+  }catch(e){if(saved||e.detail==='premium_conflict'){premiumLicenses=null;render();message.textContent='Actualize os dados antes de repetir a operação.';}else await failure(e);}
+  finally{toggleBusy(false);}
  });
  content.addEventListener('submit',submit);
  search.addEventListener('input',()=>{if((tab==='businesses'||tab==='members')&&data&&!busy)render();});
