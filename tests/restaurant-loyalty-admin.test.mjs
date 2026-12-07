@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {renderRestaurantLoyaltyAdmin,loyaltyFormData} from '../src/restaurant-loyalty-admin.js';
+
+const fake=(data)=>{
+ const original=globalThis.FormData;
+ globalThis.FormData=class {get(k){return data[k]??null;}has(k){return Object.hasOwn(data,k);}};
+ return {restore:()=>{globalThis.FormData=original;}};
+};
+function parse(data,action){const s=fake(data);try{return loyaltyFormData({},action);}finally{s.restore();}}
+
+test('challenge rule follows the three visits in 30 days example',()=>{
+ assert.deepEqual(parse({kind:'frequency',points:'5',min_spend:'1000',visits_required:'3',window_days:'30',priority:'2'},'rule'),
+  {kind:'frequency',points:5,min_spend_cents:100000,visits_required:3,window_days:30,priority:2});
+});
+test('rejects invalid and financially unsafe rules',()=>{
+ for(const v of [
+  {kind:'visit',visits_required:'3'}, {kind:'frequency',visits_required:'1'},
+  {points:'-1'}, {points:'0'}, {min_spend:'0'}, {min_spend:'12.345'},
+  {window_days:'366'},{priority:'-1'}
+ ])assert.throws(()=>parse({kind:'frequency',points:'5',min_spend:'1000',visits_required:'3',window_days:'30',priority:'0',...v},'rule'));
+});
+test('in-person verification requires authorised session and explicit presence',()=>{
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ assert.deepEqual(parse({session_id:id,present:'on'},'verify'),{session_id:id,present:true});
+ assert.throws(()=>parse({session_id:id},'verify'));
+ assert.throws(()=>parse({session_id:'fake',present:'on'},'verify'));
+});
+test('reward admin defaults to unavailable without a loaded snapshot',()=>{
+ assert.match(renderRestaurantLoyaltyAdmin(null),/indisponível/);
+ assert.equal(renderRestaurantLoyaltyAdmin({}, {role:'kitchen'}),'');
+});
+test('escapes user-supplied labels and hides management from cashier',()=>{
+ const value={enabled:true,total_members:1,total_visits:1,points_issued:5,rules:[{
+  kind:'frequency',visits_required:3,window_days:30,min_spend_cents:100000,points:5,version:1}]};
+ const html=renderRestaurantLoyaltyAdmin(value,{role:'cashier',guestQueue:{sessions:[{
+  id:'aaaabbbb-cccc-4ddd-8eee-ffffffffffff',status:'authorized',table_name:'<img src=x onerror=alert(1)>',reference:'ABC123'}]}});
+ assert.match(html,/ABC123/);
+ assert.ok(!html.includes('<img src=x'));
+ assert.ok(!html.includes('Nova regra de fidelização'));
+});

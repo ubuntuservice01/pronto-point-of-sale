@@ -1,0 +1,47 @@
+import {esc} from './supabase-shop-core.js';
+const money=cents=>(Number(cents||0)/100).toLocaleString('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' MT';
+const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+export function loyaltyFormData(form,action){
+ const f=new FormData(form),get=k=>String(f.get(k)||'').trim();
+ if(action==='configure')return {enabled:f.has('enabled')};
+ if(action==='verify'){
+  if(!uuid.test(get('session_id'))||!f.has('present'))throw Error('Seleccione uma sessão autorizada e confirme presencialmente a identidade.');
+  return {session_id:get('session_id'),present:true};
+ }
+ if(action==='rule'){
+  const kind=get('kind'),points=Number(get('points')),min=Number(get('min_spend')),
+   visits=Number(get('visits_required')),window=Number(get('window_days')),priority=Number(get('priority'));
+  if(!['visit','frequency'].includes(kind)||!Number.isSafeInteger(points)||points<1||points>100000||
+   !Number.isFinite(min)||min<0.01||min>1000000||Math.round(min*100)!==min*100||
+   !Number.isInteger(visits)||visits<1||visits>100||!Number.isInteger(window)||window<1||window>365||
+   !Number.isInteger(priority)||priority<0||priority>1000||kind==='visit'&&visits!==1||
+   kind==='frequency'&&visits<2)throw Error('Verifique pontos, valor mínimo, número de visitas e validade.');
+  return {kind,points,min_spend_cents:Math.round(min*100),visits_required:visits,window_days:window,priority};
+ }
+ throw Error('Operação inválida.');
+}
+export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=null}={}){
+ if(!['owner','manager','cashier'].includes(role))return '';
+ if(!snapshot)return '<section class="shop-box"><h3>Pronto Rewards</h3><p>Consulta de fidelização indisponível. A cobrança convencional continua disponível.</p></section>';
+ const rules=Array.isArray(snapshot.rules)?snapshot.rules:[];
+ const sessions=(guestQueue?.sessions||[]).filter(s=>s.status==='authorized'&&uuid.test(s.id));
+ const formStart=(action)=>'<form class="shop-form" data-shop-form="restaurant_loyalty" data-loyalty-action="'+action+'">';
+ const points=Number.isSafeInteger(snapshot.points_issued)?snapshot.points_issued:0;
+ const info='<p class="shop-help">Só contam visitas pagas com identidade validada presencialmente. O nome e o WhatsApp declarados no QR não são uma verificação. Uma mesa partilhada com vários clientes verificados não recebe pontos automaticamente.</p>';
+ const ruleRows=rules.map(r=>'<tr><td>'+esc(r.kind==='frequency'?'Frequência':'Por visita')+'</td><td>'+esc(r.visits_required)+' visita(s) em '+esc(r.window_days)+' dias</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.points)+'</td><td>v'+esc(r.version)+'</td></tr>').join('');
+ const verify=sessions.length?formStart('verify')+'<h4>Validar cliente presencialmente</h4><label>Sessão autorizada<select name="session_id" required>'+sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.table_name)+' · '+esc(s.reference)+'</option>').join('')+'</select></label><label><input type="checkbox" name="present" required> Comparei a referência no telemóvel e confirmei o contacto do cliente pessoalmente.</label><button type="submit">Confirmar identidade</button></form>':'<p>Sem sessões autorizadas nesta filial para verificação.</p>';
+ const management=['owner','manager'].includes(role)?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>'+
+  '<details><summary>Nova regra de fidelização</summary>'+formStart('rule')+
+  '<label>Tipo<select name="kind"><option value="visit">Pontos por visita</option><option value="frequency" selected>Desafio de frequência</option></select></label>'+
+  '<label>Consumo mínimo por visita (MT)<input name="min_spend" type="number" value="1000" min="0.01" max="1000000" step="0.01" required></label>'+
+  '<label>Visitas necessárias<input name="visits_required" type="number" value="3" min="1" max="100" required></label>'+
+  '<label>Prazo em dias<input name="window_days" type="number" value="30" min="1" max="365" required></label>'+
+  '<label>Pontos atribuídos<input name="points" type="number" value="5" min="1" max="100000" required></label>'+
+  '<label>Prioridade<input name="priority" type="number" value="0" min="0" max="1000" required></label>'+
+  '<button type="submit">Guardar nova regra</button></form></details>':'';
+ return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
+ '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
+ info+management+verify+
+ '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
+ '<p class="shop-help">Catálogo e resgates ainda não estão activos. Os benefícios financeiros precisam de validação da cobrança e do tratamento fiscal antes de serem oferecidos ao cliente.</p></section>';
+}
