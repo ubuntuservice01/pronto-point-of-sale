@@ -159,34 +159,45 @@ integrada e a comparação do manifesto e ficheiros publicados. O acompanhamento
 completo, chamadas, conta e a previsão por capacidade continuam nas fases
 seguintes do PRD; esta entrega não inventa uma hora estimada de conclusão.
 
-### Estado desta revisão — 7 de Dezembro de 2026
+### Instalação definitiva e validação — 7 de Dezembro de 2026
 
-A validação local completa passou: **770 testes, 770 aprovados, zero falhas e
-zero ignorados**, incluindo Chromium. Sintaxe, compilação e integridade dos
-192 ficheiros da publicação também passaram. O detector final de foco foi
+A validação local completa e o CI do PR passaram: **770 testes, 770 aprovados,
+zero falhas e zero ignorados**, incluindo Chromium. Sintaxe, compilação e
+integridade dos 192 ficheiros também passaram. O detector final de foco foi
 verificado novamente no teste de serviço com os dashboards reais.
 
-As duas suites novas de SQL e a regressão convencional de comanda passaram com
-as migrações numa transacção revertida. A revisão independente alinhou depois
-a aquisição do bloqueio do caixa antes dos produtos nas devoluções em dinheiro,
-para coincidir com a ordem da cobrança. Essa alteração final deve integrar a
-reexecução das suites SQL na instalação autorizada.
+Após autorização, as duas migrações foram instaladas definitivamente no projecto
+`prontopos` (`xgtpvszwzvkwysrswkek`), pela ferramenta de migrações e por esta ordem:
 
-**Migrações ainda não instaladas em produção:**
+- `20261207121428_restaurant_guest_order_decisions.sql`
+- `20261207121444_restaurant_guest_snapshot_checkout.sql`
 
-- `20261207114403_restaurant_guest_order_decisions.sql`
-- `20261207114835_restaurant_guest_snapshot_checkout.sql`
+As versões acima foram lidas de `supabase_migrations.schema_migrations`; os
+ficheiros locais foram alinhados com esses registos, conservando o conteúdo
+validado. A capacidade `restaurant_guest_checkout_ready()` devolve `true`.
 
-A revisão automática rejeitou um pacote posterior de ensaio com DDL, por
-considerar insuficientemente explícita a autorização de produção para mudanças
-de cobrança/devoluções e exigir o fluxo próprio de migrações. A chamada não foi
-repetida. Uma leitura posterior confirmou ausência das novas colunas/RPCs e de
-empresas/produtos sintéticos persistentes. A regressão clássica
-`tests/sql/restaurant-tabs-kitchen.sql` permanece por executar nesse estado.
+As quatro suites SQL passaram **depois da instalação**, sem concatenar DDL:
+`phase06-restaurant-decisions.sql`, `phase06-restaurant-checkout.sql`,
+`restaurant-tabs-kitchen.sql` e `comanda-counter-service.sql`. Incluem a ordem
+final de bloqueios do caixa/produtos nas devoluções e as dependências fiscais
+cumulativas. Todos os ensaios terminaram com `ROLLBACK`; a leitura posterior
+confirmou zero empresas/produtos sintéticos persistentes.
 
-A integração e a publicação dependem da autorização das duas migrações e da
-validação final da instalação. Não publicar a interface nova sobre o contrato
-anterior da base de dados.
+A verificação independente confirmou 13 funções com as permissões previstas e
+`search_path` vazio, cinco tabelas operacionais com RLS e sem acesso directo dos
+papéis `anon`/`authenticated`, trigger digital activo e zero índices/constraints
+inválidos. As verificações HTTP também exigem negação das RPCs internas sem
+sessão e da consulta de pedidos com credencial inválida.
+
+Os advisors foram comparados com o estado anterior. Os três novos avisos de
+[execução autenticada de SECURITY DEFINER](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+correspondem às RPCs intencionais de decisão, lookup e entrega, protegidas por
+função, empresa e filial. Dois índices novos ainda sem utilização registada são
+mantidos para cobrir relações. Não surgiram chaves estrangeiras sem índice nem
+índices duplicados adicionais.
+
+O PR regista o CI da revisão final, a integração por merge commit e a confirmação
+da versão e dos ficheiros efectivamente publicados no Lovable.
 
 ## Recuperação operacional
 
