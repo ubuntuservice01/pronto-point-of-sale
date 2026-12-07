@@ -1399,7 +1399,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    method:'POST',signal,payload:{p_business:businessId,p_branch:branchId,p_request:requestId,p_key:key}}),{requestId});
  }
  async function restaurantLoyaltyDecision(businessId,branchId,action,data={}, {signal}={}){
-  if(!uuid(businessId)||!uuid(branchId)||!['queue','approve','reject'].includes(action)||
+  if(!uuid(businessId)||!uuid(branchId)||!['queue','approve','reject','fulfill'].includes(action)||
    !data||typeof data!=='object'||Array.isArray(data))throw Error('loyalty_decision_invalid');
   if(action!=='queue'&&!uuid(data.request_id))throw Error('loyalty_decision_invalid');
   const userId=session?.user?.id,generation=checkoutContextGeneration;
@@ -1408,7 +1408,8 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    method:'POST',signal,payload:{p_business:businessId,p_branch:branchId,p_action:action,p_data:data}});
   if(signal?.aborted||sessionLocked||session?.user?.id!==userId||generation!==checkoutContextGeneration)
    throw Error('loyalty_decision_context');
-  if(!value||!Array.isArray(value.pending)||value.pending.length>50)throw Error('loyalty_decision_response');
+  if(!value||!Array.isArray(value.pending)||value.pending.length>50||
+   !Array.isArray(value.to_fulfill)||value.to_fulfill.length>50)throw Error('loyalty_decision_response');
   return value;
  }
  async function restaurantLoyalty(businessId,branchId,action,data={}, {signal}={}){

@@ -1,5 +1,5 @@
 const allowedKinds=new Set(['grant','refund_reversal']);
-const requestStatuses=new Set(['pending','reserved','rejected','cancelled','consumed','released','reversed']);
+const requestStatuses=new Set(['pending','reserved','fulfilled','rejected','cancelled','consumed','released','reversed']);
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const validDate=v=>typeof v==='string'&&!Number.isNaN(Date.parse(v));
 export function normalizeGuestLoyalty(value){
@@ -62,7 +62,7 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
      const li=make('li',r.name+' · '+r.pointsCost+' pontos');
      if(r.kind==='benefit'&&allowConsent){
       const active=Array.isArray(requests)?requests.find(q=>q.rewardId===r.id&&q.status==='pending'):null;
-      const held=Array.isArray(requests)?requests.find(q=>q.rewardId===r.id&&['reserved','consumed'].includes(q.status)):null;
+      const held=Array.isArray(requests)?requests.find(q=>q.rewardId===r.id&&['reserved','fulfilled','consumed'].includes(q.status)):null;
       const btn=make('button',active?'Pedido enviado ao balcão':held?'Benefício confirmado':'Pedir benefício ao balcão');
       btn.type='button';btn.dataset.loyaltyReward=r.id;
       btn.disabled=loading||!online()||Boolean(active||held)||snapshot.points<r.pointsCost||snapshot.pointsDebt>0;
@@ -71,7 +71,7 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
     root.append(make('p','O balcão precisa de confirmar cada pedido. Os pontos só são debitados depois do pagamento confirmado.'));}
    if(Array.isArray(requests)&&requests.length){
     const h=make('h3','Pedidos de recompensa');root.append(h);const list=make('ul');
-    const labels={pending:'Pendente de autorização',reserved:'Confirmado pelo balcão',rejected:'Recusado',cancelled:'Cancelado',consumed:'Pontos utilizados',released:'Reserva libertada',reversed:'Revertido'};
+    const labels={pending:'Pendente de autorização',reserved:'A aguardar a entrega do benefício',fulfilled:'Benefício entregue',rejected:'Recusado',cancelled:'Cancelado',consumed:'Pontos utilizados',released:'Reserva libertada',reversed:'Revertido'};
     for(const req of requests){const item=make('li',req.name+' · '+(labels[req.status]||req.status));
      if(req.status==='pending'&&allowConsent){const btn=make('button','Cancelar pedido');btn.type='button';btn.dataset.loyaltyCancel=req.key;btn.disabled=loading||!online();item.append(btn);}
      list.append(item);}root.append(list);
@@ -101,7 +101,7 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
   if(rewardId&&uuid.test(rewardId)){
    const reward=snapshot.rewards.find(x=>x.id===rewardId&&x.kind==='benefit');
    if(!reward||snapshot.points<reward.pointsCost||snapshot.pointsDebt>0||
-     requests?.some(q=>q.rewardId===rewardId&&['pending','reserved','consumed'].includes(q.status)))return;
+     requests?.some(q=>q.rewardId===rewardId&&['pending','reserved','fulfilled','consumed'].includes(q.status)))return;
    if(!requestKeys.has(rewardId))requestKeys.set(rewardId,windowObject.crypto.randomUUID());
    action='request';data={request_key:requestKeys.get(rewardId),reward_id:rewardId};
   }else if(cancelKey&&uuid.test(cancelKey)){action='cancel';data={request_key:cancelKey};}
