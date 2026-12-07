@@ -266,7 +266,7 @@ declare actor uuid:=auth.uid(); role_name text; member uuid; sess pronto_private
 begin
  perform pronto_private.restaurant_guest_require_post();
  role_name:=pronto_private.restaurant_role(p_business,p_branch);
- if role_name not in ('owner','manager','cashier') or
+ if coalesce(role_name,'') not in ('owner','manager','cashier') or
   (select business_type from public.pronto_businesses where id=p_business)<>'restaurant'
   then raise exception 'loyalty_access_denied' using errcode='42501'; end if;
  if jsonb_typeof(p_data) is distinct from 'object' or pg_column_size(p_data)>4096
@@ -320,7 +320,7 @@ begin
    values(p_business,actor,'restaurant.loyalty_verified',jsonb_build_object('branch_id',p_branch,'session_id',sess.id));
   return jsonb_build_object('verified',true,'member_id',member);
  end if;
- if role_name not in ('owner','manager') then raise exception 'loyalty_admin_only' using errcode='42501'; end if;
+ if coalesce(role_name,'') not in ('owner','manager') then raise exception 'loyalty_admin_only' using errcode='42501'; end if;
  if p_action='configure' then
   if jsonb_typeof(p_data->'enabled')<>'boolean' then raise exception 'loyalty_invalid' using errcode='22023'; end if;
   insert into pronto_private.loyalty_programs(business_id,enabled,updated_by)
