@@ -16,6 +16,8 @@ reward uuid:='aaaa1111-dddd-4aaa-8aaa-aaaaaaaaaaaa';
 key1 uuid:='aaaa1111-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key2 uuid:='aaaa2222-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key3 uuid:='aaaa3333-eeee-4aaa-8aaa-aaaaaaaaaaaa';
+key4 uuid:='aaaa4444-eeee-4aaa-8aaa-aaaaaaaaaaaa';
+key5 uuid:='aaaa5555-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 request_id uuid;
 member uuid; response jsonb; response2 jsonb; slug2 uuid;
 begin
@@ -89,6 +91,43 @@ begin
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'release',
   jsonb_build_object('request_key',key3));
  if response->>'status'<>'released' then raise exception 'approved release failed'; end if;
+ -- A customer can cancel their own unapproved request.
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'request',
+  jsonb_build_object('request_key',key4,'reward_id',reward));
+ if response->'requests'->0->>'status'<>'pending' then
+  raise exception 'second request not pending'; end if;
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'cancel',
+  jsonb_build_object('request_key',key4));
+ if response->'requests'->0->>'status'<>'cancelled' then
+  raise exception 'guest cancellation failed'; end if;
+ -- Cashier can reject, and a rejected request cannot be approved afterwards.
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'request',
+  jsonb_build_object('request_key',key5,'reward_id',reward));
+ response:=public.pronto_restaurant_loyalty_reward_decision(b,f,'queue','{}'::jsonb);
+ if jsonb_array_length(response->'pending')<>1 then
+  raise exception 'unexpected staff request count'; end if;
+ request_id:=(response->'pending'->0->>'id')::uuid;
+ perform public.pronto_restaurant_loyalty_reward_decision(b,f,'reject',
+  jsonb_build_object('request_id',request_id));
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'list','{}'::jsonb);
+ if response->'requests'->0->>'status'<>'rejected' then
+  raise exception 'guest did not see rejection'; end if;
+ begin
+  perform public.pronto_restaurant_loyalty_reward_decision(b,f,'approve',
+   jsonb_build_object('request_id',request_id));
+  raise exception 'allowed approval of rejected request';
+ exception when others then
+  if SQLSTATE <> '40001' then raise; end if;
+ end;
+ -- An unauthorised staff role must not consult other guests' requests.
+ perform set_config('pronto.test_role','kitchen',true);
+ begin
+  perform public.pronto_restaurant_loyalty_reward_decision(b,f,'queue','{}'::jsonb);
+  raise exception 'kitchen accessed rewards queue';
+ exception when others then
+  if SQLSTATE <> '42501' then raise; end if;
+ end;
+ perform set_config('pronto.test_role','owner',true);
  -- The released hold restores availability for the checkout test below.
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'reserve',
   jsonb_build_object('request_key',key1,'tab_id',tab2,'reward_id',reward));
