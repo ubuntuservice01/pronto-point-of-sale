@@ -36,16 +36,22 @@ begin
  insert into pronto_private.restaurant_guest_profiles(session_id,name,phone)
  values(guest,'Cliente teste','+258841234567');
  -- Owner/cashier validates in person; no trusting declared contact without it.
+ raise notice 'LOYTEST: guest snapshot';
  r:=public.pronto_restaurant_guest_loyalty(slug,secret,'snapshot','{}'::jsonb);
  if r->>'verified'<>'false' then raise exception 'anonymous identity leaked'; end if;
+ raise notice 'LOYTEST: verification';
  perform public.pronto_restaurant_loyalty(b,f,'verify',
   jsonb_build_object('session_id',guest,'present',true));
+ raise notice 'LOYTEST: guest snapshot';
  r:=public.pronto_restaurant_guest_loyalty(slug,secret,'snapshot','{}'::jsonb);
  if r->>'verified'<>'true' or r->>'points'<>'0' then raise exception 'incorrect initial balance'; end if;
+ raise notice 'LOYTEST: consent true';
  r:=public.pronto_restaurant_guest_loyalty(slug,secret,'consent','{"marketing":true}'::jsonb);
  if r->>'marketing_consent'<>'true' then raise exception 'marketing grant'; end if;
+ raise notice 'LOYTEST: consent false';
  r:=public.pronto_restaurant_guest_loyalty(slug,secret,'consent','{"marketing":false}'::jsonb);
  if r->>'marketing_consent'<>'false' then raise exception 'marketing revocation'; end if;
+ raise notice 'LOYTEST: payment';
  update pronto_private.restaurant_tabs set state='paid',sale_id=sale,closed_at=now() where id=tab;
  if (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger
      where business_id=b)<>5 then raise exception 'paid sale should grant exactly 5 points'; end if;
@@ -78,6 +84,7 @@ begin
   raise exception 'cross-tenant branch allowed';
  exception when insufficient_privilege then null; end;
  -- No arbitrary credential can view the member balance.
+ raise notice 'LOYTEST: wrong secret';
  begin
   perform public.pronto_restaurant_guest_loyalty(slug,repeat('b',64),'snapshot','{}'::jsonb);
   raise exception 'wrong guest credential allowed';
