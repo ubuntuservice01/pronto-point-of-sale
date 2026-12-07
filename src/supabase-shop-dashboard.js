@@ -2215,7 +2215,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    try{
     if(['reward_approve','reward_reject'].includes(action))
      await client.restaurantLoyaltyDecision(business,branch,action==='reward_approve'?'approve':'reject',payload);
-    else await client.restaurantLoyalty(business,branch,action,payload);
+    else if(action!=='reward_refresh')await client.restaurantLoyalty(business,branch,action,payload);
     if(!same())return;
     const [snapshot,decisions]=await Promise.all([
      client.restaurantLoyalty(business,branch,'snapshot'),

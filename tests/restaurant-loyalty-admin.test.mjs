@@ -69,3 +69,15 @@ test('merchant sees only benefit names escaped and catalog activation controls',
  assert.match(html,/Activar/);
  assert.doesNotMatch(renderRestaurantLoyaltyAdmin(state,{role:'cashier'}),/Criar benefício/);
 });
+
+test('cashier can refresh and approve requests, without owner-only controls',()=>{
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ assert.deepEqual(parse({},'reward_refresh'),{});
+ assert.deepEqual(parse({request_id:id},'reward_approve'),{request_id:id});
+ assert.throws(()=>parse({request_id:'bad'},'reward_reject'));
+ const html=renderRestaurantLoyaltyAdmin({enabled:true,total_members:1,total_visits:1,points_issued:5,rules:[],rewards:[],
+  pendingRewards:[{id,session_reference:'AB123456',reward_name:'<script>alert(1)</script>',points_cost:3}]},{role:'cashier'});
+ assert.match(html,/Actualizar pedidos/);assert.match(html,/Autorizar benefício/);
+ assert.match(html,/Recusar pedido/);assert.match(html,/AB123456/);
+ assert.ok(!html.includes('<script>'));assert.ok(!html.includes('Criar benefício'));
+});
