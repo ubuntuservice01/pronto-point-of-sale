@@ -46,3 +46,51 @@ PRD Pronto Restaurante Premium v1.0, secções LOY-01 a LOY-11 e DB-01/DB-02.
 - Suspensão individual de campanha: cria versão nova inactiva; preserva créditos históricos e exige a versão esperada para evitar decisões concorrentes.
 - Uma falha interna do módulo opcional de pontos gera evento de auditoria para conciliação, sem impedir a venda ou devolução confirmada.
 - **Permanecem pendentes:** resgates operacionais/financeiros e respectiva reserva até ao pagamento, expiracão FIFO por lote, testes SQL isolados, investigação de concorrência, ferramentas de conciliação e publicação autorizada. O CI de navegador não comprova essas condições.
+
+
+## Reserva controlada de benefícios não monetários (entrega em desenvolvimento)
+
+A segunda migração \`20261207190000_restaurant_loyalty_reservation_phase10.sql\`
+prepara uma operação **exclusiva da equipa autenticada** que:
+
+1. Exige restaurante Premium activo, programa de pontos ligado, comanda aberta e
+   cliente identificado presencialmente.
+2. Aceita apenas recompensas de tipo \`benefit\` (sem desconto, produto,
+   alteração de stock ou documento fiscal) enquanto o motor fiscal não
+   estiver integrado. As recompensas começam desactivadas e não existe
+   ainda interface para activar benefícios financeiros.
+3. Reserva pontos com bloqueio da linha do membro e chave de idempotência.
+   O saldo disponível subtrai reservas válidas, mas a reserva regista
+   apenas um movimento informativo de zero pontos no livro imutável.
+4. Permite recuperar o estado pela mesma referência e libertar uma reserva,
+   preservando um movimento de auditoria. Uma reserva expirada deixa
+   de reduzir a disponibilidade e é reconciliada antes da próxima reserva.
+5. Ao pagar a comanda, regista o consumo único e o débito de pontos,
+   sem mexer na venda, pagamento, recibo ou stock.
+6. Em caso de devolução, a atribuição de pontos recebida na visita é
+   revertida por lançamento compensatório. Se o saldo ficar negativo,
+   uma nova reserva é bloqueada até haver pontos suficientes.
+
+**Não é uma função publicada para comerciantes.** Ainda falta o catálogo
+operacional, a escolha do cliente, confirmação do benefício, integração
+da prestação efectiva, FIFO de lotes, expiração dos pontos ganhos e
+regulamentação de descontos e brindes. A utilização de benefícios financeiros
+na cobrança permanece expressamente bloqueada nesta entrega.
+
+### Evidências reprodutíveis sem custo de branch Supabase
+
+O workflow \`Pronto Rewards PostgreSQL Isolated\` usa PostgreSQL 16
+num contentor temporário do GitHub Actions. Instala os dois ficheiros SQL
+contra um conjunto mínimo de contratos das tabelas já existentes e executa:
+
+- \`tests/sql/loyalty-phase10-tests.sql\`: isolamento de empresas,
+  consentimento e revogação, visita paga única, atribuição, devolução,
+  auditoria e livro imutável;
+- \`tests/sql/loyalty-phase10-reservation-tests.sql\`: saldo suficiente,
+  reserva repetida, bloqueio de saldo negativo, libertação, recuperação,
+  consumo apenas após pagamento e devolução subsequente.
+
+Os testes são **descartáveis** e usam \`BEGIN … ROLLBACK\`. Não substituem
+testes de integração no esquema integral de produção, concorrência
+com duas transacções reais e validação da cobrança/IVA. O PR continua
+em rascunho até essas lacunas estarem resolvidas.
