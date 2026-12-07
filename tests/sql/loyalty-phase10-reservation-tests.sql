@@ -19,6 +19,10 @@ key3 uuid:='aaaa3333-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key4 uuid:='aaaa4444-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key5 uuid:='aaaa5555-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key6 uuid:='aaaa6666-eeee-4aaa-8aaa-aaaaaaaaaaaa';
+key7 uuid:='aaaa7777-eeee-4aaa-8aaa-aaaaaaaaaaaa';
+tab3 uuid:='aaaa3333-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+guest3 uuid:='aaaa3333-cccc-4aaa-8aaa-aaaaaaaaaaaa';
+slug3 uuid:='aaaa3333-dddd-4aaa-8aaa-aaaaaaaaaaaa';
 request_id uuid;
 member uuid; response jsonb; response2 jsonb; slug2 uuid;
 begin
@@ -137,6 +141,36 @@ begin
   if SQLSTATE <> '42501' then raise; end if;
  end;
  perform set_config('pronto.test_role','owner',true);
+ -- A completely cancelled visit must free its approved hold immediately,
+ -- without ever creating a consumption entry.
+ insert into pronto_private.restaurant_tabs(id,business_id,branch_id,table_id)
+ values(tab3,b,f,gen_random_uuid());
+ insert into pronto_private.restaurant_table_qr(table_id,business_id,branch_id,slug)
+ select t.table_id,b,f,slug3 from pronto_private.restaurant_tabs t where t.id=tab3;
+ insert into pronto_private.restaurant_guest_sessions
+ (id,business_id,branch_id,table_id,tab_id,qr_slug,token_hash,credential_rotated,reference,status,expires_at)
+ select guest3,b,f,t.table_id,tab3,slug3,extensions.digest(repeat('c',64),'sha256'),
+ true,'AAA33333','authorized',now()+interval '1 hour'
+ from pronto_private.restaurant_tabs t where t.id=tab3;
+ insert into pronto_private.restaurant_guest_profiles(session_id,name,phone)
+ values(guest3,'Cliente Fidelizado','+258841234567');
+ perform public.pronto_restaurant_loyalty(b,f,'verify',
+  jsonb_build_object('session_id',guest3,'present',true));
+ response:=public.pronto_restaurant_guest_reward_request(slug3,repeat('c',64),'request',
+  jsonb_build_object('request_key',key7,'reward_id',reward));
+ response:=public.pronto_restaurant_loyalty_reward_decision(b,f,'queue','{}'::jsonb);
+ if jsonb_array_length(response->'pending')<>1 then
+  raise exception 'cancel test had unexpected pending count'; end if;
+ request_id:=(response->'pending'->0->>'id')::uuid;
+ perform public.pronto_restaurant_loyalty_reward_decision(b,f,'approve',
+  jsonb_build_object('request_id',request_id));
+ update pronto_private.restaurant_tabs set state='cancelled' where id=tab3;
+ if (select status from pronto_private.loyalty_redemptions
+  where business_id=b and request_key=key7)<>'released' then
+  raise exception 'cancelled tab retained its reserved points'; end if;
+ if (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger
+  where business_id=b and member_id=member)<>5 then
+  raise exception 'cancelled tab changed posted points'; end if;
  -- The released hold restores availability for the checkout test below.
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'reserve',
   jsonb_build_object('request_key',key1,'tab_id',tab2,'reward_id',reward));
