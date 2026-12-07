@@ -12,7 +12,8 @@ export function restaurantQrUrl(slug,origin=RESTAURANT_QR_PUBLIC_ORIGIN){
   !host.includes('.')||host.endsWith('.')||host.includes(':')||/^\d+(?:\.\d+){3}$/.test(host)||
   /(?:^|\.)(?:localhost|local|internal|test|invalid|example)$/.test(host)||
   /(?:^|\.)example\.(?:com|net|org)$/.test(host))throw Error('restaurant_qr_origin_invalid');
- return new URL('/mesa/?mesa='+String(slug).toLowerCase(),base.origin).href;
+ // The published static host serves explicit files, without directory indexes.
+ return new URL('/mesa/index.html?mesa='+String(slug).toLowerCase(),base.origin).href;
 }
 
 function validateQrUrl(value){

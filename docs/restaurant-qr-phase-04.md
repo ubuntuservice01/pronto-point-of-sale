@@ -42,7 +42,10 @@ quando há falhas. As decisões ficam bloqueadas sem confirmação actual do ser
 
 ## QR e apresentação pública
 
-- Endereço público fixo: `https://pronto-pos-ubuntu.lovable.app/mesa/?mesa=<uuid>`.
+- Endereço público fixo: `https://pronto-pos-ubuntu.lovable.app/mesa/index.html?mesa=<uuid>`.
+- O caminho inclui `index.html`: o alojamento publicado serve esse ficheiro,
+  mas não resolve automaticamente `/mesa/` para o índice da pasta. A geração
+  e a descodificação dos QR são verificadas com o endereço publicado completo.
 - O UUID opaco identifica a mesa; não contém conta, contacto ou credenciais.
 - O nome, preço, fotografia e vídeos vêm da publicação da ementa da mesma filial.
 - A página usa CSP, `no-referrer`, conteúdo textual escapado e fotografias
@@ -171,7 +174,7 @@ desactivar o QR ou suspender o complemento; conservar sessões e auditoria.
 Não remover estas tabelas nem restaurar dados sobre vendas novas para recuar.
 
 A integração em `main` sincroniza código com o projecto Lovable. A publicação
-do site é uma etapa própria: verificar o `build-manifest.json`, a rota `/mesa/`
+do site é uma etapa própria: verificar o `build-manifest.json`, a rota `/mesa/index.html`
 e o acesso ao balcão na versão publicada. Não activar entitlements comerciais
 nem publicar ementas reais durante testes. A disponibilidade em produção só
 deve ser anunciada depois da verificação do alojamento.

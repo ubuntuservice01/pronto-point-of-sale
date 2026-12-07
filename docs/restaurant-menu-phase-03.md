@@ -10,7 +10,7 @@ are scoped to the branch, with owner/manager permissions, an active commercial
 entitlement and optimistic revision control. Extras remain descriptive/priced
 proposals until mapped to products in the ordering phase.
 
-The responsive public route `/ementa/?menu=<uuid>` reads only the current
+The responsive public route `/ementa/index.html?menu=<uuid>` reads only the current
 publication. Published photo delivery is restricted to the current permitted
 product path. Images are fetched with a publishable key and validated before
 display. YouTube IDs are allowlisted; the embedded player is created after a

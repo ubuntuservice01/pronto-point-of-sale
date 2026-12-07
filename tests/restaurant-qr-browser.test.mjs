@@ -46,7 +46,7 @@ test('QR PNG decodes to the exact table URL; batch print and mobile counter cont
    globalThis.qrPrintWindow=printed.window;
    return {decoded:result.getText(),width:image.width,height:image.height,type:blob.type,bytes:blob.size,quietModules:quiet/module,...printInfo};
   })()`);
-  assert.equal(qrResult.decoded,'https://pronto-pos-ubuntu.lovable.app/mesa/?mesa=ac7ed418-33d4-470f-bd7b-17175b7b3c77');
+  assert.equal(qrResult.decoded,'https://pronto-pos-ubuntu.lovable.app/mesa/index.html?mesa=ac7ed418-33d4-470f-bd7b-17175b7b3c77');
   assert.equal(qrResult.type,'image/png');assert.equal(qrResult.width,1400);assert.equal(qrResult.height,1800);assert.ok(qrResult.bytes>1000);assert.ok(qrResult.quietModules>=4);
   assert.equal(qrResult.cards,5);assert.equal(qrResult.svgs,5);assert.equal(qrResult.count,5);assert.equal(qrResult.ready,true);assert.equal(qrResult.printCount,1);assert.equal(qrResult.scripts,0);assert.match(qrResult.csp,/default-src 'none'/);
   const pages=await(await fetch('http://127.0.0.1:'+debugPort+'/json/list')).json(),printPage=pages.find(page=>page.type==='page'&&page.url==='about:blank');
