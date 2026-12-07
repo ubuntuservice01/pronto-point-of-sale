@@ -35,4 +35,4 @@ export function renderPublicMenu(root,data){
 async function start(){const root=document.querySelector('#menu'),slug=menuSlug(location.search);
  if(!slug){root.textContent='Ligação de ementa inválida.';return;}
  try{const r=await fetch(config.url+'/rest/v1/rpc/pronto_public_restaurant_menu',{method:'POST',headers:{apikey:config.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({p_slug:slug}),cache:'no-store',credentials:'omit',redirect:'error'});if(!r.ok)throw Error('menu_unavailable');const data=await r.json();if(!data||!Array.isArray(data.items)){root.textContent='Esta ementa não está disponível.';return;}renderPublicMenu(root,data);}catch{root.textContent='Não foi possível consultar a ementa. Verifique a internet.';const retry=el('button','Tentar novamente');retry.addEventListener('click',start);root.append(retry);}}
-if(typeof document!=='undefined')void start();
+if(typeof document!=='undefined'&&document.querySelector('#menu'))void start();
