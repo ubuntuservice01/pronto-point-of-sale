@@ -32,7 +32,8 @@ test('Digital counter queue discards old branch reads, clears inaccessible data 
   proc=spawn(chrome,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--user-data-dir='+profile,'--remote-debugging-port='+port,'about:blank'],{stdio:'ignore'});
   let page;for(let i=0;i<80;i++){try{page=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(p=>p.type==='page');if(page?.webSocketDebuggerUrl)break;}catch{}await sleep(100);}
   assert.ok(page?.webSocketDebuggerUrl);client=await connect(page.webSocketDebuggerUrl);
-  await client.send('Page.enable');await client.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await client.send('Page.enable');await client.send('Emulation.setFocusEmulationEnabled',{enabled:true});
+  await client.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await client.send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/__order_counter_test'});await waitFor(client,'!!document.querySelector("#fixture")');
   await evaluate(client,`(async()=>{
    const {createRestaurantGuestAdmin}=await import('/src/restaurant-guest-admin.js');
@@ -63,8 +64,9 @@ test('Digital counter queue discards old branch reads, clears inaccessible data 
    accessRows=[{id:'access-b',table_id:'table-b',table_name:'Mesa B',reference:'ACCESS-B',status:'pending',created_at:new Date().toISOString(),expires_at:new Date(Date.now()+300000).toISOString(),device:'Android',tab_id:null,revision:0,table_occupied:true}];
    context.online=true;await admin.refresh({interactive:true});context.online=false;
    const field=document.querySelector('[data-guest-form] [name=reason]');field.value='Motivo ainda a escrever';field.focus();
-   context.online=true;failRead=true;await admin.refresh({force:true});context.online=false;
   })()`);
+  assert.equal(await evaluate(client,'document.activeElement===document.querySelector("[data-guest-form] [name=reason]")'),true);
+  await evaluate(client,'(async()=>{context.online=true;failRead=true;await admin.refresh({force:true});context.online=false;})()');
   assert.equal(await evaluate(client,'document.querySelector("[data-guest-form] [name=reason]").value'),'Motivo ainda a escrever');
   assert.equal(await evaluate(client,'admin.getOrders()'),null);
   assert.equal(await evaluate(client,'document.querySelector("#count").textContent'),'0');

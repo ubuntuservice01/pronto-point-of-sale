@@ -49,7 +49,10 @@ export function createRestaurantGuestAdmin({root,client,getContext,signal,onChan
   // Polls must not erase a physical-confirmation checkbox or a reason being typed.
   // Order reads have their own region so a failed/stale order list is still
   // cleared while the cashier is completing an access-confirmation form.
-  if(!force&&slot===renderedSlot&&slot.querySelector('form :focus')){
+  // activeElement remains the editing control when the browser window loses
+  // focus; the CSS :focus pseudo-class is not consistent in that situation.
+  const active=documentImpl.activeElement;
+  if(!force&&slot===renderedSlot&&active&&slot.contains(active)&&active.closest('form')){
    const panel=slot.querySelector('[data-restaurant-order-panel]');
    if(panel&&panel.innerHTML!==orderHTML){panel.innerHTML=orderHTML;renderedHTML='';}
    return;
