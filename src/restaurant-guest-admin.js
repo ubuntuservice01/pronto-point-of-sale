@@ -1,6 +1,7 @@
 import {renderRestaurantGuestAdmin} from './restaurant-guest-admin-ui.js';
 import {restaurantGuestDecision,restaurantGuestTableLabel} from './restaurant-guest-admin-model.js';
 import {downloadRestaurantQrPng,printRestaurantQrs} from './restaurant-qr.js';
+import {renderRestaurantOrderQueue,restaurantOrderTableLabel} from './restaurant-order-admin.js';
 
 const errorMessage=error=>{
  const code=error?.detail||error?.message||'';
@@ -20,7 +21,7 @@ const printErrorMessage=error=>({
 // operations remain in the existing dashboard and are never replayed here.
 export function createRestaurantGuestAdmin({root,client,getContext,signal,onChange=()=>{},onMutation=()=>{},
  showMessage=()=>{},confirm=async()=>false,windowImpl=globalThis.window,documentImpl=globalThis.document}){
- let scopeKey='',generation=0,qr=null,queue=null,healthy=false,error='',working=false,pulling=false;
+ let scopeKey='',generation=0,qr=null,queue=null,orders=null,ordersError='',healthy=false,error='',working=false,pulling=false;
  let lastQrRead=0,failures=0,nextPoll=0,soundEnabled=false,audio=null,renderedSlot=null,renderedHTML='';
  const announced=new Set(),selectedTables=new Set();
  const context=()=>getContext();
@@ -28,23 +29,32 @@ export function createRestaurantGuestAdmin({root,client,getContext,signal,onChan
   ['owner','manager','cashier'].includes(c.role)&&typeof client.restaurantGuestQueue==='function'&&typeof client.restaurantTableQr==='function');
  const key=c=>eligible(c)?[c.userId,c.businessId,c.branchId,c.role].join(':'):'';
  function reset(){
-  generation++;scopeKey='';qr=null;queue=null;healthy=false;error='';working=false;pulling=false;
+  generation++;scopeKey='';qr=null;queue=null;orders=null;ordersError='';healthy=false;error='';working=false;pulling=false;
   lastQrRead=0;nextPoll=0;failures=0;announced.clear();selectedTables.clear();renderedSlot=null;renderedHTML='';
  }
  function scoped(){const c=context(),k=key(c);if(k!==scopeKey){reset();scopeKey=k;}return c;}
  const current=(k,g)=>!signal.aborted&&key(context())===k&&scopeKey===k&&generation===g;
  const getQueue=()=>{const c=scoped();return eligible(c)?queue:null;};
+ const getOrders=()=>{const c=scoped();return eligible(c)?orders:null;};
  function render({force=false}={}){
   const c=scoped(),slot=root.querySelector('[data-restaurant-guest-admin]');
   root.querySelectorAll('[data-restaurant-guest-counts]').forEach(node=>{
-   node.textContent=restaurantGuestTableLabel(eligible(c)?queue:null,node.dataset.restaurantGuestCounts);
+   node.textContent=[restaurantGuestTableLabel(eligible(c)?queue:null,node.dataset.restaurantGuestCounts),
+    restaurantOrderTableLabel(eligible(c)?orders:null,node.dataset.restaurantGuestCounts)].filter(Boolean).join(' · ');
    node.hidden=!node.textContent;
   });
   if(!slot)return;
   if(!eligible(c)){slot.replaceChildren();return;}
+  const orderHTML=typeof client.restaurantGuestOrderQueue==='function'?renderRestaurantOrderQueue({queue:orders,role:c.role,error:ordersError}):'';
   // Polls must not erase a physical-confirmation checkbox or a reason being typed.
-  if(!force&&slot===renderedSlot&&slot.querySelector('form :focus'))return;
-  const html=renderRestaurantGuestAdmin({qr,queue,role:c.role,soundEnabled,
+  // Order reads have their own region so a failed/stale order list is still
+  // cleared while the cashier is completing an access-confirmation form.
+  if(!force&&slot===renderedSlot&&slot.querySelector('form :focus')){
+   const panel=slot.querySelector('[data-restaurant-order-panel]');
+   if(panel&&panel.innerHTML!==orderHTML){panel.innerHTML=orderHTML;renderedHTML='';}
+   return;
+  }
+  const html='<div data-restaurant-order-panel>'+orderHTML+'</div>'+renderRestaurantGuestAdmin({qr,queue,role:c.role,soundEnabled,
    businessName:qr?.business_name||c.businessName,branchName:qr?.branch_name||c.branchName,
    premiumActive:queue?.premium_active===true,busy:working});
   const fingerprint=html+'|'+healthy;
@@ -79,16 +89,21 @@ export function createRestaurantGuestAdmin({root,client,getContext,signal,onChan
   const readQrs=includeQrs||!qr||Date.now()-lastQrRead>30000;
   try{
    const results=await Promise.allSettled([client.restaurantGuestQueue(c.businessId,c.branchId),
-    readQrs?client.restaurantTableQr(c.businessId,c.branchId):Promise.resolve(qr)]);
+    readQrs?client.restaurantTableQr(c.businessId,c.branchId):Promise.resolve(qr),
+    typeof client.restaurantGuestOrderQueue==='function'?client.restaurantGuestOrderQueue(c.businessId,c.branchId):Promise.resolve(null)]);
    if(!current(k,g))return;
    if(results[0].status==='rejected')throw results[0].reason;
    queue=results[0].value;
    if(results[1].status==='fulfilled'){qr=results[1].value;if(readQrs)lastQrRead=Date.now();}
    else{qr=null;lastQrRead=0;}
+   orders=results[2].status==='fulfilled'?results[2].value:null;
+   ordersError=results[2].status==='rejected'?'Não foi possível confirmar os pedidos recebidos. Actualize a fila.':'';
    const unseen=queue.sessions.filter(s=>s.status==='pending'&&!announced.has(s.id));
+   const unseenOrders=(orders?.orders||[]).filter(order=>order.status==='pending'&&!announced.has('order:'+order.id));
    queue.sessions.forEach(s=>announced.add(s.id));
-   if(announced.size>2000){const keep=new Set(queue.sessions.map(s=>s.id));for(const id of announced)if(!keep.has(id))announced.delete(id);}
-   if(unseen.length)beep();
+   (orders?.orders||[]).forEach(order=>announced.add('order:'+order.id));
+   if(announced.size>3000){const keep=new Set([...queue.sessions.map(s=>s.id),...(orders?.orders||[]).map(order=>'order:'+order.id)]);for(const id of announced)if(!keep.has(id))announced.delete(id);}
+   if(unseen.length||unseenOrders.length)beep();
    healthy=true;failures=0;nextPoll=Date.now()+3000;
    error=results[1].status==='rejected'?'A fila está actualizada. Não foi possível carregar os QR; actualize para imprimir.':'';
    onChange(queue);render({force:interactive});
@@ -96,7 +111,9 @@ export function createRestaurantGuestAdmin({root,client,getContext,signal,onChan
    if(!current(k,g))return;
    healthy=false;failures++;nextPoll=Date.now()+Math.min(30000,3000*2**Math.min(failures,3));
    error='Sem confirmação actual do servidor. As decisões ficam bloqueadas até actualizar.';
+   orders=null;ordersError='Não foi possível confirmar os pedidos recebidos. Actualize a fila.';
    if(/forbidden|denied|unauthorized|locked/.test(e?.detail||e?.message||'')){queue=null;qr=null;onChange(null);}
+   else onChange(queue);
    render({force:true});if(interactive)showMessage(error,true);
   }finally{if(current(k,g))pulling=false;}
  }
@@ -180,5 +197,5 @@ export function createRestaurantGuestAdmin({root,client,getContext,signal,onChan
  documentImpl.addEventListener('visibilitychange',()=>{if(!documentImpl.hidden)void refresh({includeQrs:true});},{signal});
  windowImpl.addEventListener('online',()=>void refresh({includeQrs:true}),{signal});
  signal.addEventListener('abort',()=>{clearInterval(timer);reset();soundEnabled=false;void audio?.close().catch(()=>{});},{once:true});
- return {refresh,render,reset,getQueue};
+ return {refresh,render,reset,getQueue,getOrders};
 }

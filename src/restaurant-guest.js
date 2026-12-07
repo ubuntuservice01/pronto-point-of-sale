@@ -1,5 +1,6 @@
 import {prontoSupabaseConfig as config} from './pronto-supabase-config.js';
 import {renderPublicMenu} from './restaurant-menu-public.js';
+import {mountRestaurantOrder} from './restaurant-order.js';
 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const secretPattern=/^[a-f0-9]{64}$/;
@@ -57,9 +58,8 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
   const response=await fetchImpl(baseUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
   if(!response.ok){
    let detail='';try{detail=String((await response.json())?.message||'').slice(0,160);}catch{}
-   if(response.status===429||/rate_limit|too_many|cooldown/.test(detail))throw Error('guest_rate_limited');
-   if(response.status===401||response.status===403||/premium|unavailable|disabled/.test(detail))throw Error('guest_unavailable');
-   throw Error('guest_request_failed');
+   const code=response.status===429||/rate_limit|too_many|cooldown/.test(detail)?'guest_rate_limited':response.status===401||response.status===403||/premium|unavailable|disabled/.test(detail)?'guest_unavailable':'guest_request_failed';
+   const error=Error(code);if(/^restaurant_[a-z_]+$/.test(detail))error.detail=detail;throw error;
   }
   return response.json();
  }
@@ -96,6 +96,11 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
   const session=await callGuest(slug,saved.secret,'status',{signal});
   return rotate(slug,saved,session,signal);
  }
+ async function capability(name,slug,payload,{signal}={}){
+  const saved=readSaved(slug);
+  if(!saved||saved.claimSecret)throw Error('guest_unavailable');
+  return rpc(name,{p_slug:checkedSlug(slug),p_secret:saved.secret,...payload},signal);
+ }
  return {
   hasSession(slug){return !!readSaved(slug);},
   async table(slug,{signal}={}){
@@ -105,6 +110,10 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
    return {table_name:value.table_name.slice(0,120),business_name:value.business_name.slice(0,180),available:value.available,menu:value.menu&&Array.isArray(value.menu.items)?value.menu:null};
   },
   resume,
+  orderCatalog(slug,options={}){return capability('pronto_restaurant_guest_catalog',slug,{},options);},
+  orderIdentify(slug,identity,options={}){return capability('pronto_restaurant_guest_identify',slug,{p_name:identity.name,p_phone:identity.phone_normalized,p_notice_version:identity.notice_version,p_accepted:identity.privacy_accepted===true},options);},
+  orderSubmit(slug,key,payload,options={}){return capability('pronto_restaurant_guest_submit',slug,{p_key:key,p_menu_revision:payload.menu_revision,p_expected_total_cents:payload.expected_total_cents,p_items:payload.items},options);},
+  orders(slug,key=null,options={}){return capability('pronto_restaurant_guest_orders',slug,{p_key:key},options);},
   async request(slug,{newSession=false,signal}={}){
    let saved=newSession?null:readSaved(slug);
    if(!saved){saved={version:1,secret:createGuestSecret(cryptoObject)};save(slug,saved);}
@@ -124,7 +133,7 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
 const labels={pending:'A aguardar autorização',authorized:'Acesso autorizado',rejected:'Solicitação rejeitada',blocked:'Acesso bloqueado',expired:'Sessão expirada',revoked:'Acesso terminado',closed:'Sessão encerrada'};
 const messages={
  pending:'Mostre esta referência ao balcão. O colaborador irá confirmar presencialmente o seu acesso a esta mesa.',
- authorized:'O balcão confirmou a sua presença. Nesta fase, faça os seus pedidos junto do empregado.',
+ authorized:'O balcão confirmou a sua presença. Pode preparar o seu pedido na ementa abaixo; cada envio aguarda confirmação do balcão.',
  rejected:'O balcão não autorizou esta solicitação. Fale com um colaborador antes de voltar a pedir acesso.',
  blocked:'Esta sessão foi bloqueada pelo balcão. Peça ajuda a um colaborador para continuar o atendimento.',
  expired:'O prazo desta sessão terminou. Para voltar a entrar, peça uma nova autorização presencial.',
@@ -132,7 +141,7 @@ const messages={
  closed:'Esta sessão já terminou. Uma nova visita necessita de nova confirmação no balcão.'
 };
 
-export function mountRestaurantGuest({root,menuRoot,slug,client,windowObject=globalThis.window,documentObject=globalThis.document,pollInterval=3000}={}){
+export function mountRestaurantGuest({root,menuRoot,slug,client,onState=()=>{},windowObject=globalThis.window,documentObject=globalThis.document,pollInterval=3000}={}){
  if(!root||!menuRoot)throw Error('guest_missing_root');
  const controller=new AbortController(),signal=controller.signal;
  let table=null,session=null,loading=true,busy=false,refreshing=false,refreshDone=null,feedback='',timer=null,stopped=false,paused=false,failures=0,loadSequence=0,lastMenuSignature='',hasSaved=false;
@@ -140,6 +149,7 @@ export function mountRestaurantGuest({root,menuRoot,slug,client,windowObject=glo
  function button(text,action,primary=false){const node=make('button',text,primary?'primary':'');node.type='button';node.dataset.guestAction=action;node.disabled=busy;return node;}
  function render(){
   if(stopped)return;
+  onState({table,session,loading,busy,healthy:!feedback});
   const nodes=[];
   if(table?.business_name)nodes.push(make('p',table.business_name,'guest-restaurant'));
   const heading=make('h1',table?.table_name||'Acesso à mesa');heading.id='guest-heading';nodes.push(heading);
@@ -231,5 +241,7 @@ export function mountRestaurantGuest({root,menuRoot,slug,client,windowObject=glo
 
 if(typeof document!=='undefined'&&document.querySelector('#guest-access')){
  const client=createRestaurantGuestClient({deviceLabel:guestDeviceLabel(navigator.userAgent)});
- mountRestaurantGuest({root:document.querySelector('#guest-access'),menuRoot:document.querySelector('#table-menu'),slug:tableSlug(location.search),client});
+ const slug=tableSlug(location.search),menuRoot=document.querySelector('#table-menu'),orderRoot=document.querySelector('#guest-order');
+ const order=orderRoot?mountRestaurantOrder({root:orderRoot,menuRoot,slug,client}):null;
+ mountRestaurantGuest({root:document.querySelector('#guest-access'),menuRoot,slug,client,onState:state=>order?.updateSession(state)});
 }

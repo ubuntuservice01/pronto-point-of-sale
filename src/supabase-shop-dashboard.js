@@ -346,7 +346,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
-  root.innerHTML=renderShopScreen({guestNotices:guestAdmin?.getQueue(),menuSnapshot:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.snapshot:null,menuPhotos:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.photos:{},premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
+  root.innerHTML=renderShopScreen({orderNotices:guestAdmin?.getOrders(),guestNotices:guestAdmin?.getQueue(),menuSnapshot:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.snapshot:null,menuPhotos:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.photos:{},premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
@@ -595,7 +595,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const stock=canViewAlerts?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays,grant.businessType):
    {total:0,items:[]};
   const template=document.createElement('template');
-  template.innerHTML=renderShopNotificationPanel({stock,canViewAlerts,guests:guestAdmin?.getQueue(),
+  template.innerHTML=renderShopNotificationPanel({stock,canViewAlerts,guests:guestAdmin?.getQueue(),orders:guestAdmin?.getOrders(),
    cash:canViewBranchNotices('cash')?branchNotices.cash.head:null,
    shift:canViewBranchNotices('shift_handover')?branchNotices.shift_handover.head:null,
    transfers:canViewBranchNotices('transfers')?branchNotices.transfers.head:null,
@@ -615,7 +615,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const refreshAlertBadges=()=>{
   const count=authorizedView('alerts')?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays,grant.businessType).total:0;
-  const total=count+(guestAdmin?.getQueue()?.pending_count||0)+Object.keys(noticeViews).reduce((sum,target)=>
+  const total=count+(guestAdmin?.getQueue()?.pending_count||0)+(guestAdmin?.getOrders()?.pending_count||0)+Object.keys(noticeViews).reduce((sum,target)=>
    sum+(canViewBranchNotices(target)?branchNotices[target].head?.total||0:0),0);
   for(const [selector,value] of [['[data-shop-alert-count]',count],['[data-shop-bell-count]',total]]){
    root.querySelectorAll(selector).forEach(badge=>{
@@ -1262,7 +1262,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  root.addEventListener('click',async event=>{
   const el=event.target.closest('button');
   if(!el||busy||signal.aborted)return;
-  if(el.hasAttribute('data-guest-notice')){
+  if(el.hasAttribute('data-guest-notice')||el.hasAttribute('data-order-notice')){
    notificationsOpen=false;updateNoticePopover();openShopView('counter');return;
   }
   if(el.hasAttribute('data-shop-reprint-sale')){

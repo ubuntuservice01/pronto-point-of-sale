@@ -279,10 +279,13 @@ export function renderShopProductResults(products=[],query='',{fast=false,cart=[
  return cards+(matching.length>80?'<p class="shop-help" role="status">A mostrar 80 de '+matching.length+' produtos. Pesquise pelo nome ou código para encontrar os restantes.</p>':'');
 }
 
-export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,guests,canViewAlerts}){
+export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,guests,orders,canViewAlerts}){
  const guestItems=(guests?.sessions||[]).filter(item=>item.status==='pending').slice(0,3).map(item=>
   '<li class="shop-notification-item shop-notification-guest"><button type="button" data-guest-notice="'+esc(item.id)+'">'+
   '<strong>Cliente a aguardar autorização</strong><span>'+esc(item.table_name)+' · '+esc(item.reference)+'</span></button></li>').join('');
+ const orderItems=(orders?.orders||[]).filter(item=>item.status==='pending').slice(0,3).map(item=>
+  '<li class="shop-notification-item shop-notification-guest"><button type="button" data-order-notice="'+esc(item.id)+'">'+
+  '<strong>Pedido digital recebido</strong><span>'+esc(item.table_name)+' · '+esc(item.reference)+'</span></button></li>').join('');
  const transferItems=(transfers?.items||[]).slice(0,3).map(item=>
   '<li class="shop-notification-item shop-notification-transfer">'+
   '<button type="button" data-incoming-transfer="'+esc(item.id)+'"><strong>Transferência à espera de recepção</strong>'+
@@ -304,16 +307,17 @@ export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,
   cashNoticeLabels[target].list.toLowerCase()+' ('+notices.total+')</button>').join('');
  const stockItems=stock.items.slice(0,5).map(item=>
   '<li class="shop-notification-item shop-notification-'+item.kind+'"><strong>'+esc(item.title)+'</strong><span>'+esc(item.detail)+'</span></li>').join('');
- const total=stock.total+(transfers?.total||0)+(restock?.total||0)+(cash?.total||0)+(shift?.total||0)+(guests?.pending_count||0);
+ const total=stock.total+(transfers?.total||0)+(restock?.total||0)+(cash?.total||0)+(shift?.total||0)+(guests?.pending_count||0)+(orders?.pending_count||0);
  return '<div class="shop-notification-popover" id="shop-notification-panel" role="region" aria-label="Alertas da loja">'+
   '<div class="shop-notification-heading"><strong>Notificações</strong><small>'+total+' alerta(s)</small></div>'+
-  (total?'<ul class="shop-notification-list">'+guestItems+cashItems+transferItems+restockItems+stockItems+'</ul>':
+  (total?'<ul class="shop-notification-list">'+guestItems+orderItems+cashItems+transferItems+restockItems+stockItems+'</ul>':
    '<p class="shop-notification-empty">Não existem alertas para esta filial neste momento.</p>')+
   (transfers?.total>3?'<button type="button" data-incoming-all class="shop-notification-all">Ver transferências a receber ('+
    transfers.total+')</button>':'')+
   (restock?.total>3?'<button type="button" data-restock-notice-all class="shop-notification-all">Ver reposições por decidir ('+
    restock.total+')</button>':'')+
   (guests?.pending_count>3?'<button type="button" data-guest-notice class="shop-notification-all">Ver autorizações de clientes ('+guests.pending_count+')</button>':'')+
+  (orders?.pending_count>3?'<button type="button" data-order-notice class="shop-notification-all">Ver pedidos digitais ('+orders.pending_count+')</button>':'')+
   cashLinks+(canViewAlerts?'<button type="button" data-shop-notifications-all class="shop-notification-all">Ver todos os alertas de stock'+
    (stock.total>5?' ('+stock.total+')':'')+'</button>':'')+'</div>';
 }
@@ -323,7 +327,7 @@ export function renderRestaurantPremiumStatus(value){
  const label=value?.eligible===true?labels[value.status]:'Consulta indisponível ou filial não elegível';
  return '<section class="shop-box"><h3>Restaurante Premium</h3><p class="shop-help">'+esc(label||'Estado indisponível')+'</p><p>O atendimento convencional continua disponível.</p></section>';
 }
-export function renderShopScreen({guestNotices=null,menuSnapshot=null,menuPhotos={},premiumStatus=null,hrEnabled=false,announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,restaurantSelection='',transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
+export function renderShopScreen({orderNotices=null,guestNotices=null,menuSnapshot=null,menuPhotos={},premiumStatus=null,hrEnabled=false,announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,restaurantSelection='',transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -336,7 +340,8 @@ export function renderShopScreen({guestNotices=null,menuSnapshot=null,menuPhotos
  const cashNotices=canReceiveCashNotice(grant.role)?cashNoticeState:null;
  const shiftNotices=canReceiveCashNotice(grant.role)?shiftNoticeState:null;
  const guestQueue=grant.businessType==='restaurant'&&['owner','manager','cashier'].includes(grant.role)&&nav.some(([key])=>['restaurant','counter'].includes(key))?guestNotices:null;
- const notificationCount=stockNotifications.total+(guestQueue?.pending_count||0)+(incomingNotices?.total||0)+(pendingRestockNotices?.total||0)+
+ const orderQueue=grant.businessType==='restaurant'&&['owner','manager','cashier'].includes(grant.role)&&nav.some(([key])=>['restaurant','counter'].includes(key))?orderNotices:null;
+ const notificationCount=stockNotifications.total+(guestQueue?.pending_count||0)+(orderQueue?.pending_count||0)+(incomingNotices?.total||0)+(pendingRestockNotices?.total||0)+
   (cashNotices?.head?.total||0)+(shiftNotices?.head?.total||0);
  const cashQueue=(target,state)=>state?'<div id="shop-'+target+'-notices">'+renderCashNoticeQueue({
   target,incoming:state.page||state.head,selected:state.selected,role:grant.role,userId:account.userId})+'</div>':'';
@@ -372,7 +377,7 @@ export function renderShopScreen({guestNotices=null,menuSnapshot=null,menuPhotos
    shortcutIcon(key)+'</span><small>'+name+'</small></button>';
  }).join('');
  const notificationPopover=notificationsOpen?renderShopNotificationPanel({
-  stock:stockNotifications,guests:guestQueue,transfers:incomingNotices,restock:pendingRestockNotices,cash:cashNotices?.head,shift:shiftNotices?.head,canViewAlerts}):'';
+  stock:stockNotifications,guests:guestQueue,orders:orderQueue,transfers:incomingNotices,restock:pendingRestockNotices,cash:cashNotices?.head,shift:shiftNotices?.head,canViewAlerts}):'';
  const prodCards=view==='sell'?renderShopProductResults(products,query,{fast:cashierMode,cart,saleFilter,catalogPreferences}):'';
  const holdLabel=cart.length+' artigo'+(cart.length===1?'':'s');
  const holdEnabled=cart.length>0&&!pending;
