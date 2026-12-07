@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPendingRestaurantOrderStore,normalizeRestaurantGuestOrder,restaurantOrderError} from '../src/restaurant-order.js';
+import {createPendingRestaurantOrderStore,normalizeRestaurantGuestOrder,restaurantOrderError,restaurantGuestConsumption} from '../src/restaurant-order.js';
 import {createRestaurantGuestClient} from '../src/restaurant-guest.js';
 
 const slug='11111111-1111-4111-8111-111111111111',session='22222222-2222-4222-8222-222222222222',other='33333333-3333-4333-8333-333333333333';
@@ -54,6 +54,17 @@ test('service progress is server supplied and later cancellation preserves the o
  const invalid=structuredClone(order);invalid.items[0].service_status='paid';assert.throws(()=>normalizeRestaurantGuestOrder(invalid),/response/);
  invalid.items[0].service_status='preparing';invalid.items[0].preparing_at='not a date';assert.throws(()=>normalizeRestaurantGuestOrder(invalid),/response/);
  const rejected=decidedOrder(pendingOrder(),[],'Sem disponibilidade');rejected.items[0].service_status='queued';assert.throws(()=>normalizeRestaurantGuestOrder(rejected),/response/);
+});
+test('own consumption separates pending requests and excludes rejected or subsequently cancelled lines',()=>{
+ const input=pendingOrder();input.items.push({...input.items[0],name:'Bebida',line_index:1,line_total_cents:5000});input.total_cents=30000;
+ const confirmed=decidedOrder(input,[0,1]);confirmed.items[0].service_status='cancelled';confirmed.items[0].cancelled_at='2026-12-07T12:03:00Z';confirmed.items[0].cancel_reason='Produto indisponível <script>seguro</script>';
+ const clean=normalizeRestaurantGuestOrder(confirmed),pending=normalizeRestaurantGuestOrder(pendingOrder()),rejected=normalizeRestaurantGuestOrder(decidedOrder(pendingOrder(),[],'Sem disponibilidade'));
+ const cancelled=normalizeRestaurantGuestOrder({...pendingOrder(),status:'cancelled',actionable:false});
+ assert.equal(clean.accepted_total_cents,30000,'the original decision amount is retained');
+ assert.equal(clean.items[0].cancel_reason,confirmed.items[0].cancel_reason);
+ assert.deepEqual(restaurantGuestConsumption([clean,pending,rejected,cancelled]),{confirmed_cents:5000,pending_cents:25000});
+ const tooLong=structuredClone(confirmed);tooLong.items[0].cancel_reason='x'.repeat(181);assert.throws(()=>normalizeRestaurantGuestOrder(tooLong),/response/);
+ const hidden=structuredClone(confirmed);hidden.items[1].cancel_reason='NOT A CANCELLATION';assert.equal(normalizeRestaurantGuestOrder(hidden).items[1].cancel_reason,null);
 });
 test('order API keeps the capability in a no-store POST body and sends only approved RPC parameters',async()=>{
  const storage=memory(),calls=[];storage.setItem('pronto.restaurant.guest.v1:'+slug,JSON.stringify({version:1,secret:'ab'.repeat(32)}));

@@ -1,6 +1,8 @@
 import {prontoSupabaseConfig as config} from './pronto-supabase-config.js';
 import {renderPublicMenu} from './restaurant-menu-public.js';
 import {mountRestaurantOrder} from './restaurant-order.js';
+import {mountRestaurantGuestService} from './restaurant-guest-service.js';
+import {normalizeGuestServiceResponse,RESTAURANT_SERVICE_KINDS} from './restaurant-service-model.js';
 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const secretPattern=/^[a-f0-9]{64}$/;
@@ -114,6 +116,21 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
   orderIdentify(slug,identity,options={}){return capability('pronto_restaurant_guest_identify',slug,{p_name:identity.name,p_phone:identity.phone_normalized,p_notice_version:identity.notice_version,p_accepted:identity.privacy_accepted===true},options);},
   orderSubmit(slug,key,payload,options={}){return capability('pronto_restaurant_guest_submit',slug,{p_key:key,p_menu_revision:payload.menu_revision,p_expected_total_cents:payload.expected_total_cents,p_items:payload.items},options);},
   orders(slug,key=null,options={}){return capability('pronto_restaurant_guest_orders',slug,{p_key:key},options);},
+  async service(slug,action='snapshot',data={},options={}){
+   if(!['snapshot','request','lookup'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('restaurant_service_invalid');
+   let payload={};
+   if(action==='request'||action==='lookup'){
+    if(typeof data.key!=='string'||!uuid.test(data.key))throw Error('restaurant_service_invalid');
+    payload.key=data.key.toLowerCase();
+   }
+   if(action==='request'){
+    if(!RESTAURANT_SERVICE_KINDS.includes(data.kind)||(data.confirmed!==undefined&&typeof data.confirmed!=='boolean')||
+     data.kind==='bill'&&data.confirmed!==true)throw Error('restaurant_service_invalid');
+    payload.kind=data.kind;payload.confirmed=data.confirmed===true;
+   }
+   return normalizeGuestServiceResponse(action,await capability('pronto_restaurant_guest_service',slug,
+    {p_action:action,p_data:payload},options),{key:payload.key??null,kind:payload.kind??null});
+  },
   orderEta(slug,{menu_revision=null,items=[]}={},options={}){
    if(!Array.isArray(items)||items.length>20||items.length&&(!Number.isSafeInteger(menu_revision)||menu_revision<1))throw Error('restaurant_eta_request');
    const lines=items.map(item=>{
@@ -249,7 +266,11 @@ export function mountRestaurantGuest({root,menuRoot,slug,client,onState=()=>{},w
 
 if(typeof document!=='undefined'&&document.querySelector('#guest-access')){
  const client=createRestaurantGuestClient({deviceLabel:guestDeviceLabel(navigator.userAgent)});
- const slug=tableSlug(location.search),menuRoot=document.querySelector('#table-menu'),orderRoot=document.querySelector('#guest-order');
+ const slug=tableSlug(location.search),menuRoot=document.querySelector('#table-menu'),orderRoot=document.querySelector('#guest-order'),serviceRoot=document.querySelector('#guest-service');
  const order=orderRoot?mountRestaurantOrder({root:orderRoot,menuRoot,slug,client}):null;
- mountRestaurantGuest({root:document.querySelector('#guest-access'),menuRoot,slug,client,onState:state=>order?.updateSession(state)});
+ let guest;
+ const service=serviceRoot?mountRestaurantGuestService({root:serviceRoot,slug,client,onChange:()=>void guest?.refresh()}):null;
+ guest=mountRestaurantGuest({root:document.querySelector('#guest-access'),menuRoot,slug,client,onState:state=>{
+  order?.updateSession(state);service?.updateSession(state);
+ }});
 }

@@ -2,6 +2,8 @@ import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js
 import {esc} from './supabase-shop-core.js';
 import {renderRestaurantTabs,restaurantServicePayload} from './restaurant-tabs-ui.js';
 import {mergeRestaurantEtaSnapshot} from './restaurant-eta-admin.js';
+import {createRestaurantServiceAdmin} from './restaurant-service-admin.js';
+import {restaurantServiceNoticeCount} from './restaurant-service-notices.js';
 
 const messages={
  tab_open:'Atendimento aberto.',item_add:'Pedido registado.',bill_request:'O caixa foi avisado.',
@@ -13,7 +15,8 @@ export function mountComandaDashboard({root,client,account,onLogout}){
  const controller=new AbortController();
  const {signal}=controller;
  let businessId=account.grants[0].id,branchId='',branches=[],activeTabId='',snapshot=null;
- let notice='',busy=false,polling=false,sequence=0,pending=null;
+ let notice='',busy=false,polling=false,sequence=0,pending=null,serviceAdmin=null;
+ const updateServiceCount=()=>{const count=restaurantServiceNoticeCount(serviceAdmin?.getQueue());root.querySelectorAll('[data-comanda-service-count]').forEach(node=>{node.textContent=String(count);});};
  const render=()=>{
   if(signal.aborted)return;
   const focused=root.contains(document.activeElement)?document.activeElement?.id:null;
@@ -23,9 +26,12 @@ export function mountComandaDashboard({root,client,account,onLogout}){
    '<div class="shop-form">'+(account.grants.length>1?'<label>Empresa<select id="comanda-company">'+
    options(account.grants,businessId)+'</select></label>':'<p>'+esc(account.grants[0].name)+'</p>')+
    '<label>Balcão<select id="comanda-branch">'+options(branches,branchId)+'</select></label>'+
+   (typeof client.restaurantServiceQueue==='function'?'<button type="button" data-comanda-service-notice>Solicitações de atendimento <span data-comanda-service-count>'+restaurantServiceNoticeCount(serviceAdmin?.getQueue())+'</span></button>':'')+
    '<button type="button" data-comanda-logout>Terminar sessão</button>'+
    '<p role="status">'+esc(notice)+'</p></div></section>'+
+   '<div data-restaurant-service-admin></div>'+
    renderRestaurantTabs({snapshot,products:snapshot?.products||[],role:'comanda',view:'restaurant',activeTabId})+'</main>';
+  serviceAdmin?.render();
   if(focused)root.querySelector('#'+CSS.escape(focused))?.focus();
  };
  const refresh=async(quiet=false,confirmed='')=>{
@@ -55,6 +61,7 @@ export function mountComandaDashboard({root,client,account,onLogout}){
    branches=allowed;branchId=nextBranch;snapshot=next;
    if(!next?.tabs.some(t=>t.id===activeTabId&&t.state==='open'))activeTabId='';
    if(!quiet||changed){notice=confirmed||(!branches.length?'Nenhum balcão activo está atribuído a esta conta.':'');render();}
+   if(!quiet)void serviceAdmin?.refresh({force:true});
   }catch(error){
    if(signal.aborted||sequence!==request)return;
    if(error.message==='supabase_unauthorized'){controller.abort();onLogout();return;}
@@ -82,6 +89,7 @@ export function mountComandaDashboard({root,client,account,onLogout}){
   if(button?.hasAttribute('data-comanda-logout')){
    controller.abort();try{await client.signOut();}finally{onLogout();}
   }else if(button?.hasAttribute('data-restaurant-refresh'))void refresh();
+  else if(button?.hasAttribute('data-comanda-service-notice'))serviceAdmin?.openRequest(null);
  },{signal});
  root.addEventListener('submit',async event=>{
   const form=event.target;
@@ -115,6 +123,10 @@ export function mountComandaDashboard({root,client,account,onLogout}){
    else root.querySelector('[role="status"]').textContent=notice;
   }finally{if(current())busy=false;}
  },{signal});
+ serviceAdmin=createRestaurantServiceAdmin({root,client,signal,
+  getContext:()=>({userId:account.userId,businessId,branchId,role:'comanda',enabled:true,blocked:!snapshot||client.isScreenLocked?.()===true,busy,online:globalThis.navigator?.onLine!==false}),
+  showMessage:message=>{notice=message;const node=root.querySelector('[role="status"]');if(node)node.textContent=message;},onChange:updateServiceCount
+ });
  const timer=setInterval(()=>{if(!document.hidden)void refresh(true);},5000);
  signal.addEventListener('abort',()=>clearInterval(timer),{once:true});
  startPreparationTimers(root,signal);
