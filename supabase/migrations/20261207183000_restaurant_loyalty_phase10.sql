@@ -264,6 +264,7 @@ declare actor uuid:=auth.uid(); role_name text; member uuid; sess pronto_private
  existing_rule uuid; next_version integer; new_rule pronto_private.loyalty_rule_versions%rowtype;
  previous_rule pronto_private.loyalty_rule_versions%rowtype; expected_version integer;
 begin
+ perform pronto_private.restaurant_guest_require_post();
  role_name:=pronto_private.restaurant_role(p_business,p_branch);
  if role_name not in ('owner','manager','cashier') or
   (select business_type from public.pronto_businesses where id=p_business)<>'restaurant'
@@ -287,7 +288,10 @@ begin
  end if;
  if p_action='verify' then
   if pronto_private.restaurant_premium_state(p_business,p_branch)<>'active'
-   or p_data->'present' is distinct from 'true'::jsonb then
+   or not exists(select 1 from pronto_private.loyalty_programs
+    where business_id=p_business and enabled)
+   or p_data->'present' is distinct from 'true'::jsonb
+   or p_data-array['session_id','present']<>'{}'::jsonb then
    raise exception 'loyalty_presence_required' using errcode='42501'; end if;
   select * into sess from pronto_private.restaurant_guest_sessions
     where id=(p_data->>'session_id')::uuid and business_id=p_business and branch_id=p_branch
