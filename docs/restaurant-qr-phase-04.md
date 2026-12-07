@@ -11,7 +11,8 @@ associar a uma comanda.
 O carrinho, a identificação por nome/contacto e a submissão de pedidos digitais
 pertencem à Fase 05. A interface desta fase informa que os pedidos continuam a
 ser feitos junto do empregado. Nenhuma RPC pública de cliente cria artigos,
-vendas, pagamentos ou movimentos de stock.
+vendas, pagamentos ou movimentos de stock. A implementação posterior do carrinho
+e do envio pendente está descrita em `restaurant-mobile-orders-phase-05.md`.
 
 ## Operação
 

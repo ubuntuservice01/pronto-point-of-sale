@@ -71,8 +71,7 @@ test('mobile QR requires a gesture, restores once, isolates another browser sess
   assert.equal(await evaluate(first,'document.querySelector(".guest-reference strong").textContent'),initialReference);
   sessions[0].status='authorized';await evaluate(first,'document.querySelector("[data-guest-action=refresh]").click()');
   await waitFor(first,'document.querySelector(".guest-state")?.dataset.state==="authorized"');assert.equal(rotations,1);
-  assert.match(await evaluate(first,'document.querySelector(".guest-status-text").textContent'),/junto do empregado/);
-  assert.equal(await evaluate(first,'!!document.querySelector("input[name=quantity], [data-cart], [data-order]")'),false,'Phase 04 creates no order UI');
+  assert.match(await evaluate(first,'document.querySelector(".guest-status-text").textContent'),/confirmação do balcão/);
   const next=await first.send('Target.createTarget',{url:'about:blank'});
   const secondPage=(await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(item=>item.id===next.targetId);
   second=await connect(secondPage.webSocketDebuggerUrl);await setup(second);
