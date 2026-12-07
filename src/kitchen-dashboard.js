@@ -1,5 +1,6 @@
 import {esc} from './supabase-shop-core.js';
 import {renderKitchenStatus,startPreparationTimers,renderOrderAge,renderOrderBoard,isDigitalRestaurantItem,renderServiceDetails} from './kitchen-timing.js';
+import {mergeRestaurantEtaSnapshot,restaurantPreparationOrder} from './restaurant-eta-admin.js';
 
 const clock=new Intl.DateTimeFormat('pt-MZ',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Maputo'});
 
@@ -12,7 +13,7 @@ export function renderKitchenQueue({snapshot,grants,businessId,branchId,page,bus
   [['Total',totals.total],['Na fila',totals.queued],['Em preparação',totals.preparing],
    ['Prontos',totals.ready],['Cancelados',totals.cancelled]].map(([label,value])=>
    '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>':'';
- const entries=(snapshot?.orders||[]).filter(order=>order.service_sector!=='bar');
+ const entries=(snapshot?.orders||[]).filter(order=>order.service_sector!=='bar').sort(restaurantPreparationOrder);
  const orders=renderOrderBoard(entries,[['queued','Na fila'],['preparing','Em preparação'],['ready','Prontos'],...(today?[['cancelled','Cancelados']]:[])],order=>order.kitchen_status,order=>{
   const preparing=order.kitchen_status==='preparing';
   const actionable=['preparing','queued'].includes(order.kitchen_status)&&(!isDigitalRestaurantItem(order)||order.counter_status==='pending');
@@ -42,7 +43,7 @@ export function renderKitchenQueue({snapshot,grants,businessId,branchId,page,bus
   (notice?'<p role="status">'+esc(notice)+'</p>':'')+'</section>'+
   '<section class="shop-box"><nav class="kitchen-sections" aria-label="Pedidos da cozinha">'+
   tab('Fila de preparação','queue',!today)+tab('Pedidos de hoje','today',today)+'</nav>'+
-  counts+'<div class="pronto-order-workspace">'+(entries.length?orders:'<p class="shop-help">'+
+  counts+(snapshot?.eta_unavailable?'<p class="shop-help" role="status">A previsão está temporariamente indisponível. A fila mantém os estados confirmados pela equipa.</p>':'')+'<div class="pronto-order-workspace">'+(entries.length?orders:'<p class="shop-help">'+
   (snapshot?.branches.length?(today?'Ainda não há pedidos enviados hoje.':'Não há pedidos por preparar nesta página.'):
    snapshot?'Nenhum balcão activo foi atribuído a esta conta.':'A consultar os balcões autorizados.')+'</p>')+'</div>'+
   '<div class="credit-debt-actions">'+(page>0?'<button type="button" data-kitchen-previous'+disabled+'>Anterior</button>':'')+
@@ -70,13 +71,23 @@ export function mountKitchenDashboard({root,client,account,onLogout}){
   if(!quiet){busy=true;notice='A consultar pedidos…';render();}
   try{
    const cursor=pageHistory.at(-1);
-   let result=await client.kitchenQueue(business,branch||null,cursor,today);
+   const readQueue=client.kitchenEtaQueue||client.kitchenQueue;
+   let result=await readQueue.call(client,business,branch||null,cursor,today);
    if(signal.aborted||sequence!==loaded||client.isScreenLocked?.())return false;
    if(today&&cursor&&snapshot?.date&&result.date!==snapshot.date){
     pageHistory=[null];
-    result=await client.kitchenQueue(business,branch||null,null,true);
+    result=await readQueue.call(client,business,branch||null,null,true);
    }
    if(signal.aborted||sequence!==loaded||client.isScreenLocked?.())return false;
+   if(typeof client.restaurantEta==='function'){
+    const allowed=new Set(result.branches.map(value=>value.id));
+    const scopes=[...new Set(result.orders.filter(order=>['queued','preparing'].includes(order.kitchen_status)).map(order=>order.branch_id||branch).filter(id=>id&&allowed.has(id)))];
+    const estimates=await Promise.allSettled(scopes.map(id=>client.restaurantEta(business,id)));
+    if(signal.aborted||sequence!==loaded||client.isScreenLocked?.())return false;
+    const available=estimates.filter(value=>value.status==='fulfilled').map(value=>value.value);
+    const eta=available.length?{items:available.flatMap(value=>value.items),generated_at:available.map(value=>value.generated_at).sort()[0]}:null;
+    result={...mergeRestaurantEtaSnapshot(result,eta),eta_unavailable:estimates.some(value=>value.status==='rejected')};
+   }
    const changed=JSON.stringify(result)!==JSON.stringify(snapshot);
    snapshot=result;
    if(!quiet||changed||notice){notice=report;return true;}
@@ -127,7 +138,7 @@ export function mountKitchenDashboard({root,client,account,onLogout}){
   if(button.hasAttribute('data-kitchen-previous')){if(pageHistory.length>1)pageHistory.pop();void update();return;}
   if(button.hasAttribute('data-kitchen-next')){
    const last=snapshot?.orders.at(-1);
-   if(snapshot?.has_more&&last){pageHistory.push({time:last.added_at,id:last.id});void update();}
+   if(snapshot?.has_more&&last){pageHistory.push(snapshot.next_cursor||snapshot.nextCursor||{time:last.added_at,id:last.id});void update();}
    return;
   }
   const order=snapshot?.orders.find(i=>i.id===button.dataset.kitchenItem);

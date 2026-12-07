@@ -1,5 +1,6 @@
 import {normalizeRestaurantTableQrs,normalizeRestaurantGuestQueue,normalizeRestaurantGuestSession} from './restaurant-guest-admin-model.js';
 import {normalizeRestaurantGuestOrders,normalizeRestaurantGuestOrderDecision,normalizeRestaurantGuestOrderLookup} from './restaurant-order-admin.js';
+import {normalizeStaffEta,normalizeEtaConfig} from './restaurant-eta-admin.js';
 import {hrRequestFields,hrDecisionFields} from './human-resources.js';
 import {normalizeAnnouncement} from './header-announcements.js';
 import {normalizePersonalProfile,PERSONAL_PROFILE_COLUMNS} from './personal-profile.js';
@@ -1229,6 +1230,27 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    throw Error('kitchen_invalid_response');
   return result;
  }
+ async function kitchenEtaQueue(businessId,branchId,cursor=null,today=false){
+  if(today)return kitchenQueue(businessId,branchId,cursor,true);
+  const validCursor=value=>value&&uuid(value.id)&&Number.isFinite(Date.parse(value.time))&&
+   Number.isInteger(value.priority)&&value.priority>=-10&&value.priority<=10&&
+   ['queued','preparing'].includes(value.state)&&(value.state!=='preparing'||value.priority===0);
+  if(!uuid(businessId)||(branchId!==null&&!uuid(branchId))||(cursor!==null&&!validCursor(cursor)))throw Error('kitchen_scope');
+  const result=await call('/rest/v1/rpc/pronto_kitchen_eta_queue',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId,p_after_time:cursor?.time??null,p_after_id:cursor?.id??null,
+    p_after_priority:cursor?.priority??null,p_after_state:cursor?.state??null}
+  });
+  if(!Array.isArray(result?.branches)||result.branches.some(branch=>!uuid(branch?.id))||!Array.isArray(result.orders)||result.orders.length>50||
+   typeof result.has_more!=='boolean'||result.orders.some(order=>!uuid(order?.id)||!uuid(order.tab_id)||
+    !result.branches.some(branch=>branch.id===order.branch_id)||(branchId!==null&&order.branch_id!==branchId)||
+    !['queued','preparing'].includes(order.kitchen_status)||order.service_sector==='bar'))throw Error('kitchen_invalid_response');
+  if(result.has_more){
+   const last=result.orders.at(-1),next=result.next_cursor;
+   if(result.orders.length!==50||!validCursor(next)||next.id!==last.id||Date.parse(next.time)!==Date.parse(last.added_at)||
+    next.state!==last.kitchen_status||next.priority!==(last.kitchen_status==='preparing'?0:last.eta_priority))throw Error('kitchen_invalid_response');
+  }else if(result.next_cursor!==null)throw Error('kitchen_invalid_response');
+  return result;
+ }
  async function kitchenUpdate(businessId,tabId,itemId,status){
   if(![businessId,tabId,itemId].every(uuid)||!['preparing','ready'].includes(status))throw Error('kitchen_scope');
   const result=await call('/rest/v1/rpc/pronto_kitchen_update',{
@@ -1279,6 +1301,25 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   });
   if(!Array.isArray(result?.tables)||!Array.isArray(result.tabs))throw Error('restaurant_invalid_response');
   return result;
+ }
+ async function restaurantEta(businessId,branchId){
+  if(!uuid(businessId)||!uuid(branchId))throw Error('restaurant_scope');
+  return normalizeStaffEta(await call('/rest/v1/rpc/pronto_restaurant_eta',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId}}));
+ }
+ async function configureRestaurantEta(businessId,branchId,{sector,revision,config,reason}={}){
+  if(!uuid(businessId)||!uuid(branchId)||!['kitchen','bar'].includes(sector)||!Number.isSafeInteger(revision)||revision<0||
+   revision>2147483647||typeof reason!=='string'||Array.from(reason.trim()).length<3||Array.from(reason).length>180)throw Error('restaurant_eta_config');
+  return normalizeStaffEta(await call('/rest/v1/rpc/pronto_restaurant_eta_configure',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId,p_sector:sector,p_revision:revision,
+    p_config:normalizeEtaConfig(config),p_reason:reason.trim()}}));
+ }
+ async function prioritizeRestaurantEta(businessId,branchId,{itemId,revision,priority,reason}={}){
+  if(![businessId,branchId,itemId].every(uuid)||!Number.isSafeInteger(revision)||revision<1||revision>2147483647||
+   !Number.isInteger(priority)||priority< -10||priority>10||typeof reason!=='string'||Array.from(reason.trim()).length<3||
+   Array.from(reason).length>180)throw Error('restaurant_eta_priority');
+  return normalizeStaffEta(await call('/rest/v1/rpc/pronto_restaurant_eta_priority',{
+   method:'POST',payload:{p_business:businessId,p_branch:branchId,p_item:itemId,p_revision:revision,p_priority:priority,p_reason:reason.trim()}}));
  }
  async function restaurantTableQr(businessId,branchId,action='list',tableId=null,revision=null){
   if(!uuid(businessId)||!uuid(branchId)||!['list','ensure','enable','disable','rotate'].includes(action)||
@@ -1592,5 +1633,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,adminHrSettings,adminSetHrEnabled,hrEnabled,hrRequests,submitHrRequest,decideHrRequest,hrSalaryBalances,headerAnnouncements,saveHeaderAnnouncement,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,adminRestaurantPremium,adminSetRestaurantPremium,restaurantMenu,saveRestaurantMenu,restaurantPremiumStatus,restaurantSnapshot,restaurantTableQr,restaurantGuestQueue,restaurantGuestOrderQueue,restaurantGuestDecide,restaurantGuestOrderDecide,restaurantGuestOrderLookup,restaurantGuestItemDeliver,restaurantAction,comandaBranches,kitchenQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,adminHrSettings,adminSetHrEnabled,hrEnabled,hrRequests,submitHrRequest,decideHrRequest,hrSalaryBalances,headerAnnouncements,saveHeaderAnnouncement,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,adminRestaurantPremium,adminSetRestaurantPremium,restaurantMenu,saveRestaurantMenu,restaurantPremiumStatus,restaurantSnapshot,restaurantEta,configureRestaurantEta,prioritizeRestaurantEta,restaurantTableQr,restaurantGuestQueue,restaurantGuestOrderQueue,restaurantGuestDecide,restaurantGuestOrderDecide,restaurantGuestOrderLookup,restaurantGuestItemDeliver,restaurantAction,comandaBranches,kitchenQueue,kitchenEtaQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }

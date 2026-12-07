@@ -79,6 +79,7 @@ function simulatedSupabase(state){
   if(path.startsWith('/rest/v1/pronto_businesses?'))return reply(200,[{id:SHOP,name:'Mercearia da Ana',status:'active'}]);
   if(path==='/rest/v1/rpc/pronto_kitchen_businesses')return reply(200,[{id:SHOP,name:'Restaurante de teste',status:'active',business_type:'restaurant'}]);
   if(path==='/rest/v1/rpc/pronto_kitchen_queue')return reply(200,{branches:[],orders:[],has_more:false});
+  if(path==='/rest/v1/rpc/pronto_kitchen_eta_queue')return reply(200,{branches:[],orders:[],has_more:false,next_cursor:null});
   if(path==='/rest/v1/rpc/pronto_my_access_status')return reply(200,s.staff?{allowed:true,reason:'open'}:{allowed:false,reason:'not_associated'});
   if(path==='/rest/v1/rpc/pronto_session_pin')return reply(200,payload.p_action==='status'?{configured:false}:{ok:true});
   if(path==='/auth/v1/logout')return reply(204);
@@ -283,6 +284,7 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   await until('/Criar PIN/.test(document.querySelector("#pronto-pin-title")?.textContent)','staff PIN setup');
   await fill('#pronto-pin-form',{new:'14725',confirm:'14725'});
   await until('!!document.querySelector("#kitchen-branch")&&document.body.innerText.includes("Restaurante de teste")','staff kitchen workspace');
+  await waitForCall('/rest/v1/rpc/pronto_kitchen_eta_queue','priority-aware kitchen queue after staff login');
   assert.equal(count('/rest/v1/rpc/pronto_self_service_register'),0);
 
   await fresh({email:staffLogin.email,staff:true,provisional:true,hiddenMembership:true});

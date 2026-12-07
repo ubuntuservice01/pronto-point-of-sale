@@ -1,4 +1,5 @@
 import {esc} from './supabase-shop-core.js';
+import {renderRestaurantItemEta,renderRestaurantEtaPriority,refreshRestaurantEtaAge} from './restaurant-eta-admin.js';
 
 export const kitchenLabels={queued:'Na fila',preparing:'Em preparação',ready:'Pronto',cancelled:'Cancelado'};
 
@@ -10,7 +11,8 @@ export function renderServiceDetails(item){
  const extras=Array.isArray(item.extras)?item.extras.filter(extra=>typeof extra?.name==='string'&&Number.isInteger(extra.quantity)&&extra.quantity>0):[];
  return (isDigitalRestaurantItem(item)?'<p class="shop-help" data-service-source="qr">Origem QR</p>':'')+
   (extras.length?'<ul class="restaurant-service-extras">'+extras.map(extra=>'<li>Extra: '+esc(extra.quantity)+' × '+esc(extra.name)+' por unidade</li>').join('')+'</ul>':'')+
-  (item.kitchen_note?'<p class="restaurant-service-note">Observação: '+esc(item.kitchen_note)+'</p>':'');
+  (item.kitchen_note?'<p class="restaurant-service-note">Observação: '+esc(item.kitchen_note)+'</p>':'')+
+  renderRestaurantItemEta(item);
 }
 
 function digitalServiceActions(tab,item,{role,preparation,delivery,review}){
@@ -24,6 +26,7 @@ function digitalServiceActions(tab,item,{role,preparation,delivery,review}){
   const next=item.kitchen_status==='queued'?'preparing':'ready';
   html+=action('prepare',next,form('kitchen_update',hidden('status',next)+'<button type="submit">'+(next==='preparing'?'Começar preparação':'Marcar como pronto')+'</button>'));
  }
+ if(preparation&&manager&&item.kitchen_status==='queued')html+=action('priority',String(item.eta?.priority_revision||''),renderRestaurantEtaPriority(item,{role}));
  if(delivery&&operator&&item.counter_status==='pending'&&item.kitchen_status==='ready')html+=action('deliver','ready',form('guest_item_deliver','<button type="submit">Marcar como entregue</button>'));
  if(manager&&item.counter_status==='pending'&&['queued','preparing'].includes(item.kitchen_status))html+=action('cancel','kitchen_cancel','<details><summary>Cancelar artigo em preparação</summary>'+form('kitchen_cancel','<label>Motivo<textarea name="reason" required minlength="3" maxlength="180"></textarea></label><button type="submit">Confirmar cancelamento</button>')+'</details>');
  else if(delivery&&operator&&item.counter_status==='delivered')html+=action('cancel','counter_cancel','<details><summary>Pedir cancelamento</summary>'+form('counter_cancel','<label>Motivo<textarea name="reason" required minlength="3" maxlength="180"></textarea></label><button type="submit">Pedir revisão do cancelamento</button>')+'</details>');
@@ -67,6 +70,19 @@ export function refreshKitchenStatuses(root,tabs){
   if(!item){node.remove();continue;}
   const next=renderKitchenStatus(item);if(node.outerHTML!==next)node.outerHTML=next;
  }
+ for(const node of root.querySelectorAll('[data-restaurant-item-eta]')){
+  const item=statuses.get(node.dataset.restaurantItemEta);
+  if(!item){node.remove();continue;}
+  const next=renderRestaurantItemEta(item,{showSource:node.dataset.etaSource==='true'});
+  if(node.outerHTML!==next)node.outerHTML=next;
+ }
+ for(const node of root.querySelectorAll('[data-restaurant-eta-priority]')){
+  const item=statuses.get(node.dataset.restaurantEtaPriority);
+  if(!item){node.remove();continue;}
+  const allowed=item.kitchen_status==='queued'&&item.counter_status!=='cancelled'&&item.eta;
+  const revision=allowed?String(item.eta.priority_revision):'';
+  if(node.dataset.etaRevision!==revision)node.outerHTML=renderRestaurantEtaPriority(item,{role:node.dataset.etaRole});
+ }
  for(const node of root.querySelectorAll('[data-digital-service-controls]')){
   const tab=tabs.find(value=>value.id===node.dataset.serviceTab),item=tab?.items.find(value=>value.id===node.dataset.digitalServiceControls);
   if(!item){node.replaceChildren();continue;}
@@ -87,6 +103,7 @@ export function startPreparationTimers(root,signal){
  const timer=setInterval(()=>{
   if(document.hidden)return;
   const now=Date.now();
+  refreshRestaurantEtaAge(root,now);
   for(const node of root.querySelectorAll('[data-order-age-start]'))updateOrderAge(node,now);
   for(const node of root.querySelectorAll('[data-preparation-start]')){
    const duration=preparationDuration(Number(node.dataset.preparationStart),now);

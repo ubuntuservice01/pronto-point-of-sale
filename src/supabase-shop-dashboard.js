@@ -1,6 +1,7 @@
 import {createRestaurantGuestAdmin} from './restaurant-guest-admin.js';
 import {restaurantOrderNoticeCount} from './restaurant-service-notices.js';
 import {menuInput} from './restaurant-menu.js';
+import {mergeRestaurantEtaSnapshot,etaSettingsInput,etaPriorityInput} from './restaurant-eta-admin.js';
 import {openHumanResources} from './human-resources.js';
 import {renderHeaderAnnouncements} from './header-announcements.js';
 import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
@@ -115,7 +116,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    state.request++;
   }
  };
- let menuScope=null,premiumScope=null,restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false,restaurantSelection='';
+ let menuScope=null,premiumScope=null,etaScope=null,etaSequence=0,restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false,restaurantSelection='';
+ const etaContext=()=>etaScope?.business===grant.id&&etaScope?.branch===branchId?etaScope.snapshot:null;
+ const resetRestaurantEta=()=>{etaSequence++;etaScope=null;};
+ const readRestaurantEta=async(business,branch)=>{
+  if(grant.businessType!=='restaurant'||typeof client.restaurantEta!=='function')return null;
+  try{return await client.restaurantEta(business,branch);}catch{return null;}
+ };
  let guestAdmin=null;
  const initialOperations=()=>{
   const today=maputoDate();
@@ -347,7 +354,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
-  root.innerHTML=renderShopScreen({orderNotices:guestAdmin?.getOrders(),guestNotices:guestAdmin?.getQueue(),menuSnapshot:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.snapshot:null,menuPhotos:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.photos:{},premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
+  root.innerHTML=renderShopScreen({restaurantEta:etaContext(),orderNotices:guestAdmin?.getOrders(),guestNotices:guestAdmin?.getQueue(),menuSnapshot:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.snapshot:null,menuPhotos:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.photos:{},premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
@@ -409,7 +416,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    guestAdmin?.reset();
    routeHistory.clear();resetCatalogScope();resetBranchNotices();receiptPreferences=undefined;
    enabledModules=undefined;navigationPreferences=undefined;navigationRole='cashier';
-   restaurant=null;pendingRestaurant=null;restaurantSelection='';
+   resetRestaurantEta();restaurant=null;pendingRestaurant=null;restaurantSelection='';
    restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';
    operationsSequence++;operations=initialOperations();
    counterSummary=null;
@@ -426,7 +433,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const nextCatalog=loadSaleCatalog();
   data=await client.merchantSnapshot(grant.id,branchId,grant.businessType);
   if(view==='shift_handover')shiftHandover=await client.shiftHandoverSnapshot(grant.id,branchId);
-  menuScope=null;premiumScope=null;
+  menuScope=null;premiumScope=null;resetRestaurantEta();
   if(grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)&&typeof client.restaurantPremiumStatus==='function'){
    const business=grant.id,branch=branchId;
    try{const status=await client.restaurantPremiumStatus(business,branch);
@@ -438,7 +445,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     }
    }catch{/* An unavailable optional add-on must not interrupt conventional POS. */}
   }
-  if(['restaurant','kitchen','counter'].includes(view))restaurant=await client.restaurantSnapshot(grant.id,branchId);
+  if(['restaurant','kitchen','counter'].includes(view)){
+   const business=grant.id,branch=branchId,epoch=++etaSequence;
+   const [snapshot,estimate]=await Promise.all([client.restaurantSnapshot(business,branch),readRestaurantEta(business,branch)]);
+   if(epoch===etaSequence&&grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()){
+    etaScope={business,branch,snapshot:estimate};restaurant=mergeRestaurantEtaSnapshot(snapshot,estimate);
+   }
+  }
   if(view==='restock')restock=await client.restockSnapshot(grant.id,branchId);
   if(view==='stock_usage'){
    stockUsage=await client.stockUsageSnapshot(grant.id,branchId);
@@ -534,7 +547,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   clearPinKPIs(account.userId);
   operationsSequence++;operations=initialOperations();resetBranchNotices();
   resetCustomer();
-  accessBlocked=true;notificationsOpen=false;data=null;restaurant=null;pendingRestaurant=null;restaurantSelection='';shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
+  accessBlocked=true;notificationsOpen=false;data=null;resetRestaurantEta();restaurant=null;pendingRestaurant=null;restaurantSelection='';shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
   operationsCharts.clear();
   root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
    '<h2>Acesso ao Pronto POS encerrado</h2><p role="alert">'+esc(message)+'</p>'+
@@ -2118,7 +2131,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(busy){el.value=branchId;return;}
    if(pending)return showMessage('Resolva a venda pendente antes de mudar de filial.',true);
    if(!branches.some(b=>b.id===el.value))return;
-   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;guestAdmin?.reset();prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';restaurant=null;restaurantSelection='';shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
+   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;guestAdmin?.reset();prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';resetRestaurantEta();restaurant=null;restaurantSelection='';shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad();return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}
   if(el.id==='shop-audit-search'){auditSearch=el.value;render();return;}
@@ -2167,6 +2180,39 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   // Prevent browser navigation on every submit, including duplicate taps during an async save.
   event.preventDefault();
   if(busy)return;
+  if(['restaurant_eta_configure','restaurant_eta_priority'].includes(form.dataset.shopForm)){
+   if(!['owner','manager'].includes(grant.role)||grant.businessType!=='restaurant'||accessBlocked||disconnected()||
+    client.isScreenLocked?.()||!['restaurant','kitchen','counter'].includes(view)||!etaContext())
+    return showMessage('Ligue-se à internet e actualize os dados antes de alterar a previsão.',true);
+   const command=form.dataset.shopForm,business=grant.id,branch=branchId;
+   let input;
+   try{input=command==='restaurant_eta_configure'?etaSettingsInput(form,etaContext()):etaPriorityInput(form,etaContext());}
+   catch(error){return showMessage(error.message,true);}
+   const epoch=++etaSequence;
+   const current=()=>epoch===etaSequence&&grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.();
+   busy=true;
+   const submit=event.submitter;if(submit)submit.disabled=true;
+   try{
+    const next=await (command==='restaurant_eta_configure'?client.configureRestaurantEta(business,branch,input):client.prioritizeRestaurantEta(business,branch,input));
+    if(!current())return;
+    etaScope={business,branch,snapshot:next};restaurant=mergeRestaurantEtaSnapshot(restaurant,next);
+    render();showMessage(command==='restaurant_eta_configure'?'Capacidade guardada e previsões recalculadas.':'Prioridade guardada e fila recalculada.');
+   }catch(error){
+    if(!current())return;
+    // Configuration and priority use expected revisions. After a lost response,
+    // read back before another save; never repeat a mutation automatically.
+    const next=await readRestaurantEta(business,branch);
+    if(!current())return;
+    etaScope={business,branch,snapshot:next};restaurant=mergeRestaurantEtaSnapshot(restaurant,next);render();
+    const conflict=/revision|conflict/.test(error?.detail||error?.message||'');
+    showMessage(conflict?'A configuração ou prioridade mudou. Confira os valores actualizados antes de guardar.':
+     'Não foi possível confirmar a alteração. Confira os valores apresentados antes de tentar novamente.',true);
+   }finally{
+    finishBusy();
+    if(submit?.isConnected)submit.disabled=false;
+   }
+   return;
+  }
   if(form.id==='restaurant-menu-form'){
    if(disconnected()||client.isScreenLocked?.()||view!=='restaurant'||menuScope?.business!==grant.id||menuScope?.branch!==branchId)return showMessage('Ementa indisponível. Actualize os dados.',true);
    const action=event.submitter?.value||'save',current=menuScope,business=grant.id,branch=branchId;
@@ -3668,12 +3714,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const kitchenTimer=setInterval(async()=>{
   if(!['kitchen','restaurant','counter'].includes(view)||accessBlocked||busy||kitchenRefreshBusy||
    disconnected()||document.hidden||client.isScreenLocked?.())return;
-  const business=grant.id,branch=branchId;
+  const business=grant.id,branch=branchId,epoch=etaSequence;
   kitchenRefreshBusy=true;
   try{
-   const next=await client.restaurantSnapshot(business,branch);
+   const [snapshot,estimate]=await Promise.all([client.restaurantSnapshot(business,branch),readRestaurantEta(business,branch)]);
+   if(epoch!==etaSequence||signal.aborted)return;
+   const next=mergeRestaurantEtaSnapshot(snapshot,estimate);
    if(['kitchen','restaurant','counter'].includes(view)&&!busy&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===business&&branchId===branch&&
     JSON.stringify(next)!==JSON.stringify(restaurant)){
+    etaScope={business,branch,snapshot:estimate};
     const focused=document.activeElement;
     if((root.contains(focused)&&focused?.closest('form'))||root.querySelector('details[open]')){
      restaurant=next;

@@ -2,6 +2,7 @@ import {restaurantGuestTableLabel} from './restaurant-guest-admin-model.js';
 import {prontoCard,prontoForm,prontoButton,prontoField} from './ui/pronto-components.js';
 import {saleReference} from './sale-reference.js';
 import {esc,MONEY,toQuantity} from './supabase-shop-core.js';
+import {restaurantPreparationOrder,renderRestaurantEtaPriority,renderRestaurantItemEta} from './restaurant-eta-admin.js';
 
 import {renderKitchenStatus,renderOrderAge,renderOrderBoard,isDigitalRestaurantItem,renderServiceDetails,renderDigitalServiceControls} from './kitchen-timing.js';
 const dateTime=new Intl.DateTimeFormat('pt-MZ',{
@@ -62,7 +63,7 @@ export function restaurantServicePayload(command,fields,snapshot,products){
 
 function renderBarPreparation(snapshot,role){
  const entries=snapshot.tabs.filter(tab=>tab.state==='open').flatMap(t=>t.items.filter(i=>isDigitalRestaurantItem(i)&&i.service_sector==='bar'&&i.counter_status==='pending'&&['queued','preparing'].includes(i.kitchen_status)).map(i=>({t,i})))
-  .sort((a,b)=>Date.parse(a.i.added_at)-Date.parse(b.i.added_at));
+  .sort((a,b)=>restaurantPreparationOrder(a.i,b.i));
  return '<section class="shop-box" data-bar-preparation><h3>Preparação do bar</h3><p class="shop-help">Os artigos prontos passam à fila de entregas.</p>'+
   (entries.length?renderOrderBoard(entries,[['queued','Na fila'],['preparing','Em preparação']],entry=>entry.i.kitchen_status,({t,i})=>
    '<article class="credit-debt-item pronto-order-card" data-service-item="'+esc(i.id)+'"><strong>'+esc(t.label)+'</strong><h3>'+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+'</h3>'+
@@ -132,7 +133,7 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
  if(kitchen){
   const queue=open.flatMap(t=>t.items.filter(i=>i.kitchen_status&&i.kitchen_status!=='cancelled'&&i.service_sector!=='bar'&&(!isDigitalRestaurantItem(i)||i.counter_status==='pending')).map(i=>({t,i})))
    .sort((a,b)=>Number(a.i.kitchen_status==='ready')-Number(b.i.kitchen_status==='ready')||
-    Date.parse(a.i.added_at)-Date.parse(b.i.added_at));
+    restaurantPreparationOrder(a.i,b.i));
   return header+'<section class="shop-box"><h3>Fila deste balcão</h3>'+
    (queue.length?renderOrderBoard(queue,[['queued','Na fila'],['preparing','Em preparação'],['ready','Prontos']],entry=>entry.i.kitchen_status,({t,i})=>'<article class="credit-debt-item pronto-order-card" data-service-item="'+esc(i.id)+'"><strong>'+esc(t.label)+'</strong><h3>'+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+'</h3>'+
     renderKitchenStatus(i)+renderOrderAge(i.added_at,i.kitchen_ready_at,{active:i.kitchen_status!=='ready'})+
@@ -141,6 +142,7 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
     (isDigitalRestaurantItem(i)?renderDigitalServiceControls(t,i,{role,preparation:true,delivery:false}):i.kitchen_status==='ready'?'':'<form class="shop-form" data-shop-form="restaurant_kitchen_update">'+
      hidden('tab_id',t.id)+hidden('item_id',i.id)+hidden('status',i.kitchen_status==='queued'?'preparing':'ready')+
      '<button class="shop-submit" type="submit">'+(i.kitchen_status==='queued'?'Começar preparação':'Marcar como pronto')+'</button></form>')+
+    (!isDigitalRestaurantItem(i)?renderRestaurantEtaPriority(i,{role}):'')+
     (!isDigitalRestaurantItem(i)&&['queued','preparing'].includes(i.kitchen_status)&&['owner','manager'].includes(role)?
      '<details><summary>Cancelar pedido da cozinha</summary>'+
      actionForm('kitchen_cancel',t,'<label>Motivo<textarea name="reason" required minlength="3" maxlength="180"></textarea></label>'+
@@ -177,7 +179,7 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
    const counterPending=t.items.some(i=>['pending','cancel_review'].includes(i.counter_status));
    const activeItems=t.items.some(i=>i.counter_status!=='cancelled');
    const lines=t.items.map(i=>'<li data-service-item="'+esc(i.id)+'">'+esc(i.quantity)+' '+esc(i.unit)+' · '+esc(i.product_name)+
-    (i.kitchen_status?' '+renderKitchenStatus(i)+(i.cancel_reason?'<p>Motivo: '+esc(i.cancel_reason)+'</p>':''):'')+
+    (i.kitchen_status?' '+renderKitchenStatus(i)+(!isDigitalRestaurantItem(i)?renderRestaurantItemEta(i):'')+(i.cancel_reason?'<p>Motivo: '+esc(i.cancel_reason)+'</p>':''):'')+
     (isDigitalRestaurantItem(i)?renderServiceDetails(i)+counterHistory(i)+renderDigitalServiceControls(t,i,{role,review:!comanda}):
      (i.counter_status&&!i.kitchen_status?' · '+esc(counterLabels[i.counter_status])+counterHistory(i):'')+
      (['pending','delivered'].includes(i.counter_status)?cancelButton(t,i):''))+'</li>').join('');

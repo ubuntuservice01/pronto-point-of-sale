@@ -1,5 +1,6 @@
 import {renderPublicMenu,clearPublicMenu} from './restaurant-menu-public.js';
 import {createRestaurantCart,normalizeRestaurantCart,addRestaurantCartItem,updateRestaurantCartItem,removeRestaurantCartItem,restaurantCartPayload,normalizeRestaurantGuestIdentity} from './restaurant-cart.js';
+import {normalizeRestaurantGuestEta,restaurantEtaText} from './restaurant-guest-eta.js';
 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const endedSessions=new Set(['rejected','blocked','expired','revoked','closed']);
@@ -69,22 +70,108 @@ export function restaurantOrderError(error){
  return 'Não foi possível confirmar a operação. Consulte o resultado antes de tentar enviar novamente.';
 }
 
-export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoObject=globalThis.crypto,windowObject=globalThis.window,documentObject=globalThis.document}={}){
+export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoObject=globalThis.crypto,windowObject=globalThis.window,documentObject=globalThis.document,pollInterval=5000}={}){
  const aborter=new AbortController(),signal=aborter.signal;
  let pendingStore;
  try{pendingStore=createPendingRestaurantOrderStore({storage:storage===undefined?windowObject.sessionStorage:storage,cryptoObject});}catch{/* Read-only menu remains available when browser storage is disabled. */}
  let access=null,scope='',generation=0,menu=null,cart=null,orders=[],identity={name:'',whatsapp:'',privacyAccepted:false},record=null,payload=null;
  let phase='idle',feedback='',recoveryChecked=false,stopped=false,loading=false,lastMenu='';
  let terminalRecovery=null,terminalBusy=false,terminalOutcome='',terminalResolved=false;
+ let estimates=null,estimateSignature='',estimateStale=false,estimateSequence=0,estimateAborter=null,estimateTimer=null,estimateFailures=0,estimateBusy=false,paused=false;
  const make=(tag,text,cls)=>{const node=documentObject.createElement(tag);if(text!=null)node.textContent=String(text);if(cls)node.className=cls;return node;};
  const allowed=()=>Boolean(scope&&access?.session?.digital_enabled&&access?.session?.credential_rotated&&!access.loading&&!access.busy&&access.healthy&&windowObject.navigator?.onLine!==false);
  const editable=()=>allowed()&&!['loading','submitting','recovering','uncertain'].includes(phase);
  const current=(id,epoch)=>!stopped&&!signal.aborted&&scope===id&&generation===epoch;
  const currentTerminal=(id,epoch)=>!stopped&&!signal.aborted&&!scope&&generation===epoch&&terminalRecovery?.sessionId===id&&access?.session?.id===id&&endedSessions.has(access.session.status);
+ const canReadEstimates=()=>Boolean(scope&&access?.session?.credential_rotated&&!access.loading&&!access.busy&&access.healthy&&!paused&&!documentObject.hidden&&windowObject.navigator?.onLine!==false);
+ const canRefreshEstimates=()=>canReadEstimates()&&!loading&&!['loading','submitting','recovering','uncertain'].includes(phase)&&typeof client.orderEta==='function';
+ const activeForecasts=()=>Boolean(cart?.items.length||orders.some(order=>order.status==='pending'||order.items.some(item=>['queued','preparing'].includes(item.service_status))));
  function action(text,name,primary=false){const button=make('button',text,primary?'primary':'');button.type='button';button.dataset.orderAction=name;return button;}
  function field(labelText,input){const label=make('label',labelText);label.append(input);return label;}
  function input(name,value,type='text'){const node=make('input');node.name=name;node.type=type;node.value=String(value??'');return node;}
+ function estimatePayload(){
+  if(!allowed()||!menu||!cart?.items.length)return {menu_revision:null,items:[]};
+  const value=restaurantCartPayload(menu,cart);
+  return {menu_revision:value.menu_revision,items:value.items.map(item=>({product_id:item.product_id,quantity:item.quantity}))};
+ }
+ function cartSignature(){try{return JSON.stringify(estimatePayload());}catch{return '';}}
+ function stopEstimateRequest(){estimateSequence++;estimateAborter?.abort();estimateAborter=null;estimateBusy=false;}
+ function scheduleEstimates(delay){
+  clearTimeout(estimateTimer);estimateTimer=null;
+  if(stopped||typeof client.orderEta!=='function'||!canReadEstimates()||!activeForecasts())return;
+  const interval=Number.isFinite(pollInterval)?Math.max(250,pollInterval):5000;
+  estimateTimer=setTimeout(()=>void refreshEstimates(),delay??Math.min(30000,interval*2**Math.min(estimateFailures,3)));
+ }
+ function invalidateCartEstimate(){
+  stopEstimateRequest();estimateSignature='';estimateStale=false;estimateFailures=0;updateEstimateViews();scheduleEstimates(250);
+ }
+ function estimateBox(value,{kind,orderId=null,lineIndex=null,stale=estimateStale}={}){
+  const box=make('div',null,'restaurant-order-eta');box.dataset.orderEta=kind;
+  if(orderId)box.dataset.etaOrder=orderId;if(lineIndex!==null)box.dataset.etaLine=String(lineIndex);
+  box.dataset.etaState=stale?'stale':value?.available?'available':value?'unavailable':'loading';
+  const checkedAt=estimates?.generated_at||value?.updated_at;
+  box.append(make('p',restaurantEtaText(value,{stale}),'restaurant-order-eta-label'));
+  if(value?.available&&!stale){
+   box.append(make('p','Actualizada em '+timestamp(checkedAt)+'. A fila pode alterar este intervalo.','guest-note'));
+   if(kind==='cart')box.append(make('p','Simulação se o balcão confirmar agora. A previsão pode mudar até à confirmação.','guest-note'));
+  }
+  if(stale&&value&&checkedAt)box.append(make('p','Última previsão recebida em '+timestamp(checkedAt)+'.','guest-note'));
+  return box;
+ }
+ function cartEstimate(){return estimateSignature===cartSignature()?estimates?.cart:null;}
+ function orderEstimate(orderId){return estimates?.orders.find(item=>item.order_id===orderId)||null;}
+ function updateEstimateViews(){
+  if(!scope||stopped)return;
+  for(const node of root.querySelectorAll('[data-order-eta]')){
+   const kind=node.dataset.orderEta,orderId=node.dataset.etaOrder||null,lineIndex=node.dataset.etaLine===undefined?null:Number(node.dataset.etaLine);
+   const group=kind==='cart'||kind==='cart-line'?cartEstimate():orderEstimate(orderId);
+   const value=lineIndex===null?group:group?.items.find(item=>item.line_index===lineIndex)||null;
+   node.replaceWith(estimateBox(value,{kind,orderId,lineIndex,stale:estimateStale||!canReadEstimates()||(kind==='cart'||kind==='cart-line')&&!allowed()}));
+  }
+  const refresh=root.querySelector('[data-order-action=estimate]');if(refresh)refresh.disabled=!canRefreshEstimates()||estimateBusy;
+ }
+ function updateHistoryView(){
+  const previous=root.querySelector('.restaurant-order-history');if(!previous)return;
+  const focused=previous.contains(documentObject.activeElement)?documentObject.activeElement?.dataset.orderAction:null;
+  const next=history();previous.replaceWith(next);
+  if(focused)next.querySelector('[data-order-action="'+focused+'"]')?.focus({preventScroll:true});
+ }
+ async function refreshEstimates(){
+  clearTimeout(estimateTimer);estimateTimer=null;
+  if(stopped||estimateBusy||typeof client.orderEta!=='function'||!canReadEstimates()||!activeForecasts()){scheduleEstimates();return;}
+  if(loading||['loading','submitting','recovering','uncertain'].includes(phase)){scheduleEstimates();return;}
+  let request;try{request=estimatePayload();}catch{estimateStale=true;updateEstimateViews();scheduleEstimates();return;}
+  const id=scope,epoch=generation,signature=JSON.stringify(request),sequence=++estimateSequence;
+  const local=new AbortController();estimateAborter=local;estimateBusy=true;updateEstimateViews();
+  const stillCurrent=()=>current(id,epoch)&&sequence===estimateSequence&&!local.signal.aborted&&canReadEstimates();
+  const deadline=setTimeout(()=>{
+   if(!stillCurrent())return;
+   estimateStale=true;estimateFailures++;stopEstimateRequest();updateEstimateViews();scheduleEstimates();
+  },15000);
+  try{
+   const [forecast,receipts]=await Promise.allSettled([
+    client.orderEta(slug,request,{signal:local.signal}),client.orders(slug,null,{signal:local.signal})
+   ]);
+   if(!stillCurrent())return;
+   if(receipts.status==='fulfilled'){
+    const value=receipts.value;if(!value||!Array.isArray(value.orders)||value.orders.length>20)throw Error('restaurant_order_response');
+    const next=value.orders.map(normalizeRestaurantGuestOrder);
+    if(JSON.stringify(next)!==JSON.stringify(orders)){orders=next;updateHistoryView();}
+   }
+   if(forecast.status==='rejected')throw forecast.reason;
+   const next=normalizeRestaurantGuestEta(forecast.value,{cartLines:request.items.length});
+   if(signature!==cartSignature())return;
+   estimates=next;estimateSignature=signature;estimateStale=false;estimateFailures=0;updateEstimateViews();
+  }catch(error){
+   if(!stillCurrent()||error?.name==='AbortError')return;
+   estimateStale=true;estimateFailures++;updateEstimateViews();
+  }finally{
+   clearTimeout(deadline);
+   if(sequence===estimateSequence){estimateBusy=false;estimateAborter=null;updateEstimateViews();scheduleEstimates();}
+  }
+ }
  function clearPrivate(){
+  stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimates=null;estimateSignature='';estimateStale=false;estimateFailures=0;
   generation++;menu=null;cart=null;orders=[];identity={name:'',whatsapp:'',privacyAccepted:false};record=null;payload=null;feedback='';phase='idle';recoveryChecked=false;lastMenu='';loading=false;terminalRecovery=null;terminalBusy=false;terminalOutcome='';terminalResolved=false;root.replaceChildren();documentObject.body.classList.remove('has-restaurant-order-shortcut');
   // Remove old controls even when the QR or publication has become unavailable.
   if(access?.table?.menu)renderPublicMenu(menuRoot,access.table.menu);
@@ -116,6 +203,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
    const card=make('article',null,'restaurant-order-record');card.dataset.orderId=order.id;card.dataset.orderState=order.status;
    card.append(make('h3',orderLabels[order.status]),make('p','Enviado em '+timestamp(order.created_at),'guest-note'));
    if(order.decided_at)card.append(make('p','Decisão do balcão em '+timestamp(order.decided_at),'guest-note'));
+   if(order.items.some(item=>['queued','preparing'].includes(item.service_status)))card.append(estimateBox(orderEstimate(order.id),{kind:'order',orderId:order.id,stale:estimateStale||!canReadEstimates()}));
    if(order.reason){const reason=make('p','Motivo comunicado pelo balcão: '+order.reason,'restaurant-order-reason');reason.dataset.orderReason='';card.append(reason);}
    for(const item of order.items){
     const line=make('section',null,'restaurant-order-receipt-line');line.dataset.orderLine=String(item.line_index);line.dataset.decisionState=item.decision_status;
@@ -125,6 +213,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
      const timeField={preparing:'preparing_at',ready:'ready_at',delivered:'delivered_at',cancelled:'cancelled_at'}[item.service_status];
      if(timeField&&item[timeField])line.append(make('p','Registado em '+timestamp(item[timeField]),'guest-note'));
     }
+    if(['queued','preparing'].includes(item.service_status))line.append(estimateBox(orderEstimate(order.id)?.items.find(value=>value.line_index===item.line_index)||null,{kind:'order-line',orderId:order.id,lineIndex:item.line_index,stale:estimateStale||!canReadEstimates()}));
     for(const extra of item.extras)line.append(make('p','Extra: '+extra.name+' × '+extra.quantity,'guest-note'));
     if(item.note)line.append(make('p','Observação: '+item.note,'guest-note'));card.append(line);
    }
@@ -183,8 +272,10 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
     const original=cart.items[index],item=menu.items.find(item=>item.product_id===original.product_id),quantity=input('quantity',original.quantity,'number');quantity.dataset.orderEdit='quantity';quantity.min=item?.allow_fractional?'0.001':'1';quantity.max='20';quantity.step=item?.allow_fractional?'0.001':'1';row.append(field('Quantidade ('+line.unit+')',quantity));
     for(const extra of item?.extras||[]){const selected=original.extras.find(value=>value.index===extra.index);const amount=input('extra-'+extra.index,selected?.quantity||0,'number');amount.min='0';amount.max='5';amount.step='1';amount.dataset.orderEdit='extra';amount.dataset.extraIndex=String(extra.index);row.append(field(extra.name+' · '+money(extra.price_cents)+' por unidade',amount));}
     const note=make('textarea');note.value=original.note||'';note.maxLength=300;note.rows=2;note.dataset.orderEdit='note';row.append(field('Observações',note),make('strong',money(line.subtotal_cents)));
+    row.append(estimateBox(cartEstimate()?.items.find(value=>value.line_index===index)||null,{kind:'cart-line',lineIndex:index,stale:estimateStale||!canReadEstimates()||!allowed()}));
     const remove=action('Remover artigo','remove');remove.dataset.line=String(index);remove.dataset.orderEdit='remove';row.append(remove);list.append(row);
-   });container.append(list,make('p','Total previsto: '+money(summary.total_cents),'restaurant-order-total'),make('p','Tempo base dos artigos: até '+summary.base_estimate_minutes+' min. Estimativa que não inclui a fila de preparação.','guest-note'));
+   });container.append(list,make('p','Total previsto: '+money(summary.total_cents),'restaurant-order-total'),estimateBox(cartEstimate(),{kind:'cart',stale:estimateStale||!canReadEstimates()||!allowed()}));
+   const refreshEstimate=action('Actualizar previsão','estimate');refreshEstimate.disabled=!canRefreshEstimates()||estimateBusy;container.append(refreshEstimate);
   }else container.append(make('p','Escolha os artigos na ementa para preparar o seu pedido.','guest-note'));
   if(menu){
    const form=make('form');form.method='post';form.dataset.orderIdentity='';form.noValidate=true;
@@ -199,6 +290,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   if(shortcut){shortcut.href='#guest-order';shortcut.dataset.orderShortcut='';shortcut.setAttribute('aria-live','polite');}
   documentObject.body.classList.toggle('has-restaurant-order-shortcut',!!shortcut);
   root.replaceChildren(container,history(),...(shortcut?[shortcut]:[]));updateControls();
+  if(!estimateTimer&&!estimateBusy)scheduleEstimates();
  }
  function captureIdentity(){const form=root.querySelector('[data-order-identity]');if(form)identity={name:form.elements.name.value,whatsapp:form.elements.whatsapp.value,privacyAccepted:form.elements.privacyAccepted.checked};}
  function ensureStore(){if(!pendingStore)throw Error('restaurant_order_storage');return pendingStore;}
@@ -211,6 +303,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   if(record&&order.key!==record.key)throw Error('restaurant_order_response');
   const cleared=ensureStore().clear(slug,scope,order.key);record=cleared?null:{version:1,key:order.key};payload=null;recoveryChecked=false;phase=cleared?'idle':'uncertain';cart=menu?createRestaurantCart(menu):null;
   orders=[order,...orders.filter(item=>item.id!==order.id)].slice(0,20);feedback=order.status==='pending'?'Pedido registado. Aguarda confirmação do balcão.':orderLabels[order.status]+'. Consulte a decisão nos seus pedidos.';
+  invalidateCartEstimate();
   if(!cleared)feedback+=' O navegador não conseguiu concluir a recuperação. Consulte novamente o resultado antes de preparar outro envio.';
  }
  async function recover(){
@@ -221,7 +314,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   finally{if(current(id,epoch)){render();updateControls();}}
  }
  async function loadMenu({recompose=false}={}){
-  if(loading||!scope)return;const id=scope,epoch=++generation;loading=true;phase='loading';feedback='';render();
+  if(loading||!scope)return;stopEstimateRequest();estimateSignature='';const id=scope,epoch=++generation;loading=true;phase='loading';feedback='';render();
   try{
    if(allowed()){
     const next=await client.orderCatalog(slug,{signal});if(!current(id,epoch))return;
@@ -242,6 +335,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   captureIdentity();let normalized;
   try{normalized=normalizeRestaurantGuestIdentity(identity);if(!retry||!payload)payload=restaurantCartPayload(menu,cart);if(!payload.items.length)throw Error('restaurant_cart_empty');record=record||ensureStore().begin(slug,scope);}
   catch(error){feedback=restaurantOrderError(error);render();return;}
+  stopEstimateRequest();estimateStale=true;
   const id=scope,epoch=++generation,key=record.key;phase='submitting';recoveryChecked=false;feedback='';render();updateControls();
   try{
    await client.orderIdentify(slug,normalized,{signal});if(!current(id,epoch))return;
@@ -253,6 +347,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  async function actionClick(name,button){
   if(name==='terminal-recover'){await recoverTerminal();return;}
   if(!scope)return;
+  if(name==='estimate'){await refreshEstimates();return;}
   if(name==='recover'){await recover();return;}
   if(name==='history'){
    if(['loading','submitting','recovering'].includes(phase))return;const id=scope,epoch=++generation;
@@ -262,12 +357,12 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   if(name==='recompose'&&record&&recoveryChecked){await loadMenu({recompose:true});return;}
   if(!editable())return;
   captureIdentity();
-  if(name==='remove'){cart=removeRestaurantCartItem(cart,Number(button.dataset.line));feedback='';render();return;}
+  if(name==='remove'){cart=removeRestaurantCartItem(cart,Number(button.dataset.line));feedback='';invalidateCartEstimate();render();return;}
   if(name==='refresh-menu'){await loadMenu({recompose:!!record});return;}
  }
  menuRoot.addEventListener('submit',event=>{
   const form=event.target;if(!form.matches('[data-order-item]'))return;event.preventDefault();if(!editable())return;
-  try{const extras=[...form.querySelectorAll('[data-extra-index]')].filter(input=>Number(input.value)>0).map(input=>({index:Number(input.dataset.extraIndex),quantity:Number(input.value)}));captureIdentity();cart=addRestaurantCartItem(menu,cart,{product_id:form.dataset.orderItem,quantity:form.elements.quantity.value,extras,note:form.elements.note.value});feedback='Artigo adicionado ao carrinho.';render();}
+  try{const extras=[...form.querySelectorAll('[data-extra-index]')].filter(input=>Number(input.value)>0).map(input=>({index:Number(input.dataset.extraIndex),quantity:Number(input.value)}));captureIdentity();cart=addRestaurantCartItem(menu,cart,{product_id:form.dataset.orderItem,quantity:form.elements.quantity.value,extras,note:form.elements.note.value});feedback='Artigo adicionado ao carrinho.';invalidateCartEstimate();render();}
   catch(error){feedback=restaurantOrderError(error);render();}
  },{signal});
  root.addEventListener('submit',event=>{if(!event.target.matches('[data-order-identity]'))return;event.preventDefault();void submit();},{signal});
@@ -275,14 +370,17 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  root.addEventListener('change',event=>{
   const target=event.target,line=target.closest('[data-cart-line]');if(!line||!editable())return;captureIdentity();
   const index=Number(line.dataset.cartLine),patch={quantity:line.querySelector('[data-order-edit=quantity]').value,note:line.querySelector('[data-order-edit=note]').value,extras:[...line.querySelectorAll('[data-order-edit=extra]')].filter(input=>Number(input.value)>0).map(input=>({index:Number(input.dataset.extraIndex),quantity:Number(input.value)}))};
-  try{cart=updateRestaurantCartItem(menu,cart,index,patch);feedback='';}catch(error){feedback=restaurantOrderError(error);}render();
+  try{const previous=cartSignature();cart=updateRestaurantCartItem(menu,cart,index,patch);feedback='';if(cartSignature()!==previous)invalidateCartEstimate();}catch(error){feedback=restaurantOrderError(error);}render();
  },{signal});
  root.addEventListener('click',event=>{const button=event.target.closest('button[data-order-action]');if(!button||button.type==='submit')return;event.preventDefault();void actionClick(button.dataset.orderAction,button);},{signal});
- windowObject.addEventListener('offline',()=>{feedback='Sem internet. O pedido não será enviado automaticamente. Volte a consultar o resultado quando recuperar a ligação.';render();updateControls();},{signal});
- windowObject.addEventListener('online',()=>{updateControls();if(terminalRecovery)renderTerminal();else if(record)void recover();},{signal});
+ windowObject.addEventListener('offline',()=>{stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimateStale=true;feedback='Sem internet. O pedido não será enviado automaticamente. Volte a consultar o resultado quando recuperar a ligação.';render();updateControls();},{signal});
+ windowObject.addEventListener('online',()=>{updateControls();if(terminalRecovery)renderTerminal();else if(record)void recover();else void refreshEstimates();},{signal});
+ documentObject.addEventListener('visibilitychange',()=>{if(documentObject.hidden){stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimateStale=true;updateEstimateViews();}else void refreshEstimates();},{signal});
+ windowObject.addEventListener('pagehide',()=>{paused=true;stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimateStale=true;},{signal});
+ windowObject.addEventListener('pageshow',()=>{paused=false;void refreshEstimates();},{signal});
  return {
   updateSession(value){
-   const previousAllowed=allowed(),next=value?.session?.status==='authorized'&&value.session.credential_rotated?value.session.id:'';
+   const previousAllowed=allowed(),previousReadable=canReadEstimates(),next=value?.session?.status==='authorized'&&value.session.credential_rotated?value.session.id:'';
    access=value;
    if(!next){
     const endedId=value?.session?.credential_rotated&&endedSessions.has(value.session.status)&&uuid.test(value.session.id||'')?value.session.id:'';
@@ -296,8 +394,9 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
     return;
    }
    if(next!==scope){clearPrivate();scope=next;void loadMenu();return;}
-   if(!previousAllowed&&allowed()&&!menu&&!loading)void loadMenu();else{updateControls();if(previousAllowed!==allowed())render();}
+   if(!previousAllowed&&allowed()&&!menu&&!loading)void loadMenu();else{updateControls();if(previousAllowed!==allowed()||previousReadable!==canReadEstimates()){stopEstimateRequest();estimateStale=true;render();scheduleEstimates(250);}}
   },
+  refreshEstimates,
   stop(){stopped=true;clearPrivate();aborter.abort();}
  };
 }
