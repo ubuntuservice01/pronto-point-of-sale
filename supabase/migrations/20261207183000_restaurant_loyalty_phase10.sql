@@ -197,7 +197,17 @@ begin
  values(new.business_id,member,'grant',rule_row.points,rule_row.id,visit_id,qualifying)
  on conflict(business_id,member_id,kind,rule_version_id,completed_visit_id) do nothing;
  return new;
-end $$;
+exception when others then
+ -- Fidelity benefits must not cause a successfully authorised sale to fail.
+ -- Roll back the failed benefit's subtransaction and flag manual reconciliation.
+ begin
+  insert into public.pronto_audit_events(business_id,actor_id,event,payload)
+   values(new.business_id,null,'restaurant.loyalty_grant_pending_review',
+    jsonb_build_object('branch_id',new.branch_id,'tab_id',new.id,'error_code',sqlstate));
+ exception when others then null;
+ end;
+ return new;
+end $;
 create trigger loyalty_after_paid_visit after update of state on pronto_private.restaurant_tabs
  for each row when(new.state='paid' and old.state is distinct from new.state)
  execute function pronto_private.loyalty_after_payment();
@@ -232,7 +242,16 @@ begin
    on conflict do nothing;
  end loop;
  return new;
-end $$;
+exception when others then
+ -- An optional loyalty journal must never block a legitimate refund.
+ begin
+  insert into public.pronto_audit_events(business_id,actor_id,event,payload)
+   values(new.business_id,null,'restaurant.loyalty_refund_pending_review',
+    jsonb_build_object('return_id',new.id,'sale_id',new.sale_id,'error_code',sqlstate));
+ exception when others then null;
+ end;
+ return new;
+end $;
 create trigger loyalty_refund_reconcile after insert on public.pronto_return_headers
  for each row execute function pronto_private.loyalty_after_refund();
 revoke all on function pronto_private.loyalty_after_refund() from public,anon,authenticated;
@@ -344,9 +363,16 @@ begin
   or pg_column_size(p_data)>512 then raise exception 'loyalty_invalid' using errcode='22023'; end if;
  if p_action='snapshot' and p_data<>'{}'::jsonb then
   raise exception 'loyalty_invalid' using errcode='22023'; end if;
- select * into s from pronto_private.restaurant_guest_sessions
- where qr_slug=p_slug and token_hash=extensions.digest(p_secret,'sha256')
-  and credential_rotated and status='authorized' and expires_at>now();
+ select gs.* into s from pronto_private.restaurant_guest_sessions gs
+ where gs.qr_slug=p_slug and gs.token_hash=extensions.digest(p_secret,'sha256')
+  and gs.credential_rotated and gs.expires_at>now()
+  and (gs.status='authorized'
+   or (gs.status='closed' and gs.last_decision='tab_closed' and
+    exists(select 1 from pronto_private.restaurant_tabs t
+     join public.pronto_sales a on a.id=t.sale_id and a.business_id=t.business_id
+      and a.branch_id=t.branch_id
+     where t.id=gs.tab_id and t.business_id=gs.business_id and t.branch_id=gs.branch_id
+      and t.state='paid' and t.closed_at>now()-interval '30 minutes')));
  if not found then raise exception 'loyalty_session_unavailable' using errcode='42501'; end if;
  if not exists(select 1 from pronto_private.restaurant_table_qr q
    where q.slug=p_slug and q.table_id=s.table_id and q.business_id=s.business_id
@@ -354,7 +380,8 @@ begin
   or pronto_private.restaurant_premium_state(s.business_id,s.branch_id)<>'active'
   or not exists(select 1 from pronto_private.restaurant_tabs t
    where t.id=s.tab_id and t.business_id=s.business_id and t.branch_id=s.branch_id
-    and t.state='open') then
+    and (t.state='open' or (s.status='closed' and t.state='paid'
+     and t.closed_at>now()-interval '30 minutes'))) then
    raise exception 'loyalty_session_unavailable' using errcode='42501'; end if;
  select coalesce(p.enabled,false) into v_enabled
  from pronto_private.loyalty_programs p where p.business_id=s.business_id;
@@ -365,7 +392,9 @@ begin
  if member is null then
   return jsonb_build_object('enabled',true,'verified',false); end if;
  if p_action='consent' then
-  if p_data ? 'marketing' is not true or jsonb_typeof(p_data->'marketing')<>'boolean'
+  if s.status<>'authorized' then
+   raise exception 'loyalty_session_closed' using errcode='42501'; end if;
+  if (p_data ? 'marketing') is not true or jsonb_typeof(p_data->'marketing')<>'boolean'
    or p_data-array['marketing'] <> '{}'::jsonb then
    raise exception 'loyalty_invalid' using errcode='22023'; end if;
   v_want:=(p_data->>'marketing')::boolean;

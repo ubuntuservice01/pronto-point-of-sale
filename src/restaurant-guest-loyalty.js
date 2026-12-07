@@ -23,7 +23,7 @@ export function normalizeGuestLoyalty(value){
   reserved:0,marketingConsent:value.marketing_consent,history,rewards,generatedAt:value.generated_at};
 }
 export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=window,documentObject=document}={}){
- let sessionId='',stopped=false,seq=0,loading=false,snapshot=null,error='',authorized=false;
+ let sessionId='',stopped=false,seq=0,loading=false,snapshot=null,error='',authorized=false,allowConsent=false;
  const controller=new AbortController(),signal=controller.signal;
  const make=(tag,value)=>{const el=documentObject.createElement(tag);if(value!=null)el.textContent=String(value);return el;};
  const online=()=>windowObject.navigator?.onLine!==false&&!documentObject.hidden;
@@ -39,8 +39,8 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
   text.setAttribute('role','status');root.append(text);
   if(snapshot?.verified){
    if(snapshot.pointsDebt>0)root.append(make('p','Existem '+snapshot.pointsDebt+' pontos de compensação pendentes. Não é possível resgatar benefícios até regularização.'));
-   const marketing=make('label');const check=make('input');check.type='checkbox';check.checked=snapshot.marketingConsent;check.dataset.loyaltyConsent='';marketing.append(check,documentObject.createTextNode(' Aceito receber comunicações promocionais deste restaurante (opcional).'));root.append(marketing);
-   root.append(make('p','Pode retirar o consentimento a qualquer momento. A fidelização continua a funcionar sem marketing.'));
+   if(allowConsent){const marketing=make('label');const check=make('input');check.type='checkbox';check.checked=snapshot.marketingConsent;check.dataset.loyaltyConsent='';marketing.append(check,documentObject.createTextNode(' Aceito receber comunicações promocionais deste restaurante (opcional).'));root.append(marketing);
+   root.append(make('p','Pode retirar o consentimento a qualquer momento. A fidelização continua a funcionar sem marketing.'));}
    if(snapshot.rewards.length){const heading=make('h3','Benefícios disponíveis no catálogo');root.append(heading);
     const ul=make('ul');for(const r of snapshot.rewards){const li=make('li',r.name+' · '+r.pointsCost+' pontos');ul.append(li);}root.append(ul);
     root.append(make('p','Para resgatar um benefício, consulte o balcão. O resgate digital ainda não está disponível.'));}
@@ -71,8 +71,10 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
  windowObject.addEventListener('online',()=>{if(authorized)void refresh();},{signal});
  documentObject.addEventListener('visibilitychange',()=>{if(documentObject.hidden){invalidate();loading=false;render();}else if(authorized)void refresh();},{signal});
  return {updateSession(state){
-  const s=state?.session,ready=!!(s?.status==='authorized'&&s.credential_rotated===true&&uuid.test(s.id||''));
-  if(!ready){leave();sessionId='';return;}
+  const s=state?.session,ready=!!((s?.status==='authorized'||(s?.status==='closed'&&s?.closure?.kind==='paid'))&&s.credential_rotated===true&&uuid.test(s.id||''));
+  if(!ready){leave();sessionId='';allowConsent=false;return;}
+  allowConsent=s.status==='authorized';
   if(sessionId!==s.id||!authorized){invalidate();sessionId=s.id;authorized=true;loading=false;render();void refresh();}
+  else render();
  },stop(){stopped=true;leave();controller.abort();root.replaceChildren();}};
 }
