@@ -26,8 +26,7 @@ begin
  insert into pronto_private.restaurant_tabs(id,business_id,branch_id,table_id,state)
  values(tab,b,f,gen_random_uuid(),'open');
  insert into pronto_private.restaurant_table_qr(table_id,business_id,branch_id,slug)
- select table_id,business_id,branch_id,slug from
- (select t.table_id,t.business_id,t.branch_id,slug from pronto_private.restaurant_tabs t where t.id=tab) s;
+ values((select table_id from pronto_private.restaurant_tabs where id=tab),b,f,slug);
  insert into pronto_private.restaurant_guest_sessions(
   id,business_id,branch_id,table_id,tab_id,qr_slug,token_hash,
   credential_rotated,reference,status,expires_at)
