@@ -15,7 +15,7 @@ guest2 uuid:='aaaa2222-cccc-4aaa-8aaa-aaaaaaaaaaaa';
 reward uuid:='aaaa1111-dddd-4aaa-8aaa-aaaaaaaaaaaa';
 key1 uuid:='aaaa1111-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key2 uuid:='aaaa2222-eeee-4aaa-8aaa-aaaaaaaaaaaa';
-member uuid; response jsonb; response2 jsonb;
+member uuid; response jsonb; response2 jsonb; slug2 uuid;
 begin
  perform public.pronto_restaurant_loyalty(b,f,'configure','{"enabled":true}'::jsonb);
  perform public.pronto_restaurant_loyalty(b,f,'rule',
@@ -52,6 +52,11 @@ begin
   jsonb_build_object('request_key',key1,'tab_id',tab2,'reward_id',reward));
  if response->>'status'<>'reserved' or response->>'remaining_points'<>'2' then
   raise exception 'reservation did not hold 3 points'; end if;
+ select q.slug into slug2 from pronto_private.restaurant_table_qr q
+ join pronto_private.restaurant_tabs t on t.table_id=q.table_id where t.id=tab2;
+ response2:=public.pronto_restaurant_guest_loyalty(slug2,repeat('a',64),'snapshot','{}'::jsonb);
+ if response2->>'points'<>'2' or response2->>'reserved'<>'3' then
+  raise exception 'client balance did not subtract reserved points'; end if;
  response2:=public.pronto_restaurant_loyalty_reservation(b,f,'reserve',
   jsonb_build_object('request_key',key1,'tab_id',tab2,'reward_id',reward));
  if response2->>'duplicate'<>'true' then raise exception 'idempotency broken'; end if;

@@ -5,7 +5,7 @@ export function normalizeGuestLoyalty(value){
  if(!value||typeof value!=='object'||typeof value.enabled!=='boolean'||typeof value.verified!=='boolean')throw Error('loyalty_response');
  if(!value.enabled||!value.verified)return {enabled:value.enabled,verified:false};
  if(!Number.isSafeInteger(value.points)||value.points<0||!Number.isSafeInteger(value.points_debt)||value.points_debt<0||
-  value.reserved!==0||typeof value.marketing_consent!=='boolean'||!validDate(value.generated_at)||
+  !Number.isSafeInteger(value.reserved)||value.reserved<0||typeof value.marketing_consent!=='boolean'||!validDate(value.generated_at)||
   !Array.isArray(value.history)||value.history.length>20||!Array.isArray(value.rewards)||value.rewards.length>100)throw Error('loyalty_response');
  const history=value.history.map(x=>{
   if(!allowedKinds.has(x?.kind)||!Number.isSafeInteger(x.points)||x.points===0||
@@ -20,7 +20,7 @@ export function normalizeGuestLoyalty(value){
   return {id:x.id,name:x.name,description:x.description,pointsCost:x.points_cost,kind:x.kind};
  });
  return {enabled:true,verified:true,points:value.points,pointsDebt:value.points_debt,
-  reserved:0,marketingConsent:value.marketing_consent,history,rewards,generatedAt:value.generated_at};
+  reserved:value.reserved,marketingConsent:value.marketing_consent,history,rewards,generatedAt:value.generated_at};
 }
 export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=window,documentObject=document}={}){
  let sessionId='',stopped=false,seq=0,loading=false,snapshot=null,error='',authorized=false,allowConsent=false;
@@ -38,6 +38,7 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
    'Saldo: '+snapshot.points+' ponto(s) disponível(is).');
   text.setAttribute('role','status');root.append(text);
   if(snapshot?.verified){
+   if(snapshot.reserved>0)root.append(make('p',snapshot.reserved+' ponto(s) reservado(s) para uma recompensa desta visita; só serão consumidos após pagamento confirmado.'));
    if(snapshot.pointsDebt>0)root.append(make('p','Existem '+snapshot.pointsDebt+' pontos de compensação pendentes. Não é possível resgatar benefícios até regularização.'));
    if(allowConsent){const marketing=make('label');const check=make('input');check.type='checkbox';check.checked=snapshot.marketingConsent;check.dataset.loyaltyConsent='';marketing.append(check,documentObject.createTextNode(' Aceito receber comunicações promocionais deste restaurante (opcional).'));root.append(marketing);
    root.append(make('p','Pode retirar o consentimento a qualquer momento. A fidelização continua a funcionar sem marketing.'));}

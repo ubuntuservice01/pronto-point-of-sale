@@ -16,3 +16,11 @@ test('loyalty balances and history have strict contracts',()=>{
   assert.throws(()=>normalizeGuestLoyalty({...value,...bad}),/loyalty_response/);
  }
 });
+
+test('guest balance keeps reserved points separate and validates integer amount',()=>{
+ const value={enabled:true,verified:true,points:2,points_debt:0,reserved:3,
+ marketing_consent:false,generated_at:'2026-12-07T00:00:00Z',history:[],rewards:[]};
+ const dto=normalizeGuestLoyalty(value);assert.equal(dto.points,2);assert.equal(dto.reserved,3);
+ assert.throws(()=>normalizeGuestLoyalty({...value,reserved:-1}),/loyalty_response/);
+ assert.throws(()=>normalizeGuestLoyalty({...value,reserved:'3'}),/loyalty_response/);
+});
