@@ -1,0 +1,41 @@
+name: Pronto Rewards PostgreSQL Isolated
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**restaurant_loyalty_phase10.sql"
+      - "tests/sql/loyalty-phase10-*.sql"
+      - ".github/workflows/loyalty-sql.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  loyalty-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify disposable fixture and migration against PostgreSQL 16
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261207183000_restaurant_loyalty_phase10.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-tests.sql
