@@ -36,7 +36,8 @@ export function normalizeRestaurantGuestOrder(value){
   if(!textValue(item?.name,200)||!textValue(item.unit,30)||!Number.isFinite(item.quantity)||item.quantity<=0||item.quantity>20||
    !cents(item.line_total_cents)||item.line_total_cents<1||!textValue(item.note,300)||item.line_index!==index||
    !['pending','accepted','rejected'].includes(item.decision_status)||(item.service_status!==null&&!serviceStatuses.has(item.service_status))||
-   !['preparing_at','ready_at','delivered_at','cancelled_at'].every(key=>nullableDate(item[key]))||!Array.isArray(item.extras)||item.extras.length>15)throw Error('restaurant_order_response');
+   !['preparing_at','ready_at','delivered_at','cancelled_at'].every(key=>nullableDate(item[key]))||
+   (item.cancel_reason!=null&&!textValue(item.cancel_reason,180))||!Array.isArray(item.extras)||item.extras.length>15)throw Error('restaurant_order_response');
   if(item.decision_status!=='accepted'&&(item.service_status!==null||['preparing_at','ready_at','delivered_at','cancelled_at'].some(key=>item[key]!==null)))throw Error('restaurant_order_response');
   const extras=item.extras.map(extra=>{
    if(!textValue(extra?.name,80)||!Number.isInteger(extra.quantity)||extra.quantity<1||extra.quantity>5)throw Error('restaurant_order_response');
@@ -44,7 +45,8 @@ export function normalizeRestaurantGuestOrder(value){
   });
   return {name:item.name,quantity:item.quantity,unit:item.unit,line_total_cents:item.line_total_cents,note:item.note,extras,
    line_index:item.line_index,decision_status:item.decision_status,service_status:item.service_status,
-   preparing_at:item.preparing_at,ready_at:item.ready_at,delivered_at:item.delivered_at,cancelled_at:item.cancelled_at};
+   preparing_at:item.preparing_at,ready_at:item.ready_at,delivered_at:item.delivered_at,cancelled_at:item.cancelled_at,
+   cancel_reason:item.service_status==='cancelled'?item.cancel_reason??null:null};
  });
  if(items.reduce((sum,item)=>sum+item.line_total_cents,0)!==value.total_cents)throw Error('restaurant_order_response');
  const accepted=items.filter(item=>item.decision_status==='accepted'),decided=['accepted','partially_accepted','rejected'].includes(value.status);
@@ -70,7 +72,15 @@ export function restaurantOrderError(error){
  return 'Não foi possível confirmar a operação. Consulte o resultado antes de tentar enviar novamente.';
 }
 
-export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoObject=globalThis.crypto,windowObject=globalThis.window,documentObject=globalThis.document,pollInterval=5000}={}){
+export function restaurantGuestConsumption(orders){
+ return orders.reduce((total,order)=>{
+  if(order.status==='pending')total.pending_cents+=order.total_cents;
+  else if(['accepted','partially_accepted'].includes(order.status))total.confirmed_cents+=order.items.filter(item=>item.decision_status==='accepted'&&item.service_status!=='cancelled').reduce((sum,item)=>sum+item.line_total_cents,0);
+  return total;
+ },{confirmed_cents:0,pending_cents:0});
+}
+
+export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoObject=globalThis.crypto,windowObject=globalThis.window,documentObject=globalThis.document,pollInterval=3000}={}){
  const aborter=new AbortController(),signal=aborter.signal;
  let pendingStore;
  try{pendingStore=createPendingRestaurantOrderStore({storage:storage===undefined?windowObject.sessionStorage:storage,cryptoObject});}catch{/* Read-only menu remains available when browser storage is disabled. */}
@@ -78,6 +88,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  let phase='idle',feedback='',recoveryChecked=false,stopped=false,loading=false,lastMenu='';
  let terminalRecovery=null,terminalBusy=false,terminalOutcome='',terminalResolved=false;
  let estimates=null,estimateSignature='',estimateStale=false,estimateSequence=0,estimateAborter=null,estimateTimer=null,estimateFailures=0,estimateBusy=false,paused=false;
+ let ordersCheckedAt=null,ordersStale=true,ordersAnnouncement='',historySequence=0,historyAborter=null,historyTimer=null,historyFailures=0,historyBusy=false;
  const make=(tag,text,cls)=>{const node=documentObject.createElement(tag);if(text!=null)node.textContent=String(text);if(cls)node.className=cls;return node;};
  const allowed=()=>Boolean(scope&&access?.session?.digital_enabled&&access?.session?.credential_rotated&&!access.loading&&!access.busy&&access.healthy&&windowObject.navigator?.onLine!==false);
  const editable=()=>allowed()&&!['loading','submitting','recovering','uncertain'].includes(phase);
@@ -99,7 +110,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  function scheduleEstimates(delay){
   clearTimeout(estimateTimer);estimateTimer=null;
   if(stopped||typeof client.orderEta!=='function'||!canReadEstimates()||!activeForecasts())return;
-  const interval=Number.isFinite(pollInterval)?Math.max(250,pollInterval):5000;
+  const interval=Number.isFinite(pollInterval)?Math.max(250,pollInterval):3000;
   estimateTimer=setTimeout(()=>void refreshEstimates(),delay??Math.min(30000,interval*2**Math.min(estimateFailures,3)));
  }
  function invalidateCartEstimate(){
@@ -136,6 +147,39 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   const next=history();previous.replaceWith(next);
   if(focused)next.querySelector('[data-order-action="'+focused+'"]')?.focus({preventScroll:true});
  }
+ function orderSync(){
+  const status=make('div',null,'restaurant-order-sync');status.dataset.orderSync='';
+  const stale=ordersStale||!canReadEstimates();status.dataset.syncState=stale?'stale':'current';
+  status.append(make('p',windowObject.navigator?.onLine===false?'Sem internet. Mostramos os últimos estados recebidos; não são enviados pedidos automaticamente.':stale?'Os estados dos pedidos precisam de actualização.':'Os estados dos pedidos estão actualizados.'));
+  if(ordersCheckedAt)status.append(make('p','Última consulta: '+timestamp(ordersCheckedAt)+'.','guest-note'));
+  return status;
+ }
+ function updateOrderSync(){
+  root.querySelector('[data-order-sync]')?.replaceWith(orderSync());
+  const refresh=root.querySelector('[data-order-action=history]');if(refresh)refresh.disabled=!canReadEstimates()||loading||['loading','submitting','recovering'].includes(phase);
+ }
+ function stopHistoryRequest(){historySequence++;historyAborter?.abort();historyAborter=null;historyBusy=false;}
+ function scheduleHistory(delay){
+  clearTimeout(historyTimer);historyTimer=null;
+  if(stopped||typeof client.orders!=='function'||!canReadEstimates())return;
+  const interval=Number.isFinite(pollInterval)?Math.max(250,pollInterval):3000;
+  historyTimer=setTimeout(()=>void refreshHistory(),delay??Math.min(30000,interval*2**Math.min(historyFailures,4)));
+ }
+ async function refreshHistory(){
+  clearTimeout(historyTimer);historyTimer=null;
+  if(stopped||historyBusy||typeof client.orders!=='function'||!canReadEstimates()){scheduleHistory();return;}
+  if(loading||['loading','submitting','recovering'].includes(phase)){scheduleHistory();return;}
+  const id=scope,epoch=generation,sequence=++historySequence,local=new AbortController();historyAborter=local;historyBusy=true;updateOrderSync();
+  const stillCurrent=()=>current(id,epoch)&&sequence===historySequence&&!local.signal.aborted&&canReadEstimates();
+  const deadline=setTimeout(()=>{if(stillCurrent()){ordersStale=true;historyFailures++;stopHistoryRequest();updateOrderSync();scheduleHistory();}},15000);
+  try{
+   const value=await client.orders(slug,null,{signal:local.signal});if(!stillCurrent())return;
+   if(!value||!Array.isArray(value.orders)||value.orders.length>20)throw Error('restaurant_order_response');
+   const next=value.orders.map(normalizeRestaurantGuestOrder);ordersCheckedAt=new Date().toISOString();ordersStale=false;historyFailures=0;
+   if(JSON.stringify(next)!==JSON.stringify(orders)){orders=next;ordersAnnouncement='Os estados dos seus pedidos foram actualizados.';updateHistoryView();scheduleEstimates(250);}
+  }catch(error){if(!stillCurrent()||error?.name==='AbortError')return;ordersStale=true;historyFailures++;}
+  finally{clearTimeout(deadline);if(sequence===historySequence){historyBusy=false;historyAborter=null;updateOrderSync();scheduleHistory();}}
+ }
  async function refreshEstimates(){
   clearTimeout(estimateTimer);estimateTimer=null;
   if(stopped||estimateBusy||typeof client.orderEta!=='function'||!canReadEstimates()||!activeForecasts()){scheduleEstimates();return;}
@@ -149,17 +193,9 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
    estimateStale=true;estimateFailures++;stopEstimateRequest();updateEstimateViews();scheduleEstimates();
   },15000);
   try{
-   const [forecast,receipts]=await Promise.allSettled([
-    client.orderEta(slug,request,{signal:local.signal}),client.orders(slug,null,{signal:local.signal})
-   ]);
+   const forecast=await client.orderEta(slug,request,{signal:local.signal});
    if(!stillCurrent())return;
-   if(receipts.status==='fulfilled'){
-    const value=receipts.value;if(!value||!Array.isArray(value.orders)||value.orders.length>20)throw Error('restaurant_order_response');
-    const next=value.orders.map(normalizeRestaurantGuestOrder);
-    if(JSON.stringify(next)!==JSON.stringify(orders)){orders=next;updateHistoryView();}
-   }
-   if(forecast.status==='rejected')throw forecast.reason;
-   const next=normalizeRestaurantGuestEta(forecast.value,{cartLines:request.items.length});
+   const next=normalizeRestaurantGuestEta(forecast,{cartLines:request.items.length});
    if(signature!==cartSignature())return;
    estimates=next;estimateSignature=signature;estimateStale=false;estimateFailures=0;updateEstimateViews();
   }catch(error){
@@ -172,7 +208,8 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  }
  function clearPrivate(){
   stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimates=null;estimateSignature='';estimateStale=false;estimateFailures=0;
-  generation++;menu=null;cart=null;orders=[];identity={name:'',whatsapp:'',privacyAccepted:false};record=null;payload=null;feedback='';phase='idle';recoveryChecked=false;lastMenu='';loading=false;terminalRecovery=null;terminalBusy=false;terminalOutcome='';terminalResolved=false;root.replaceChildren();documentObject.body.classList.remove('has-restaurant-order-shortcut');
+  stopHistoryRequest();clearTimeout(historyTimer);historyTimer=null;historyFailures=0;
+  generation++;menu=null;cart=null;orders=[];ordersCheckedAt=null;ordersStale=true;ordersAnnouncement='';identity={name:'',whatsapp:'',privacyAccepted:false};record=null;payload=null;feedback='';phase='idle';recoveryChecked=false;lastMenu='';loading=false;terminalRecovery=null;terminalBusy=false;terminalOutcome='';terminalResolved=false;root.replaceChildren();documentObject.body.classList.remove('has-restaurant-order-shortcut');
   // Remove old controls even when the QR or publication has become unavailable.
   if(access?.table?.menu)renderPublicMenu(menuRoot,access.table.menu);
   else{clearPublicMenu(menuRoot);menuRoot.append(make('p','A ementa não está disponível neste momento. Consulte o empregado.','guest-note'));}
@@ -181,6 +218,10 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   for(const node of menuRoot.querySelectorAll('[data-order-item] input,[data-order-item] textarea,[data-order-item] button'))node.disabled=!editable();
   for(const node of root.querySelectorAll('[data-order-edit],form[data-order-identity] input'))node.disabled=!editable();
   const submit=root.querySelector('[data-order-action=submit]');if(submit)submit.disabled=!editable()||!cart?.items.length;
+  const unavailable=root.querySelector('[data-order-unavailable]');if(unavailable)unavailable.hidden=allowed();
+  for(const node of root.querySelectorAll('[data-order-action=retry],[data-order-action=recompose]'))node.disabled=!allowed();
+  const menuRefresh=root.querySelector('[data-order-action=refresh-menu]');if(menuRefresh)menuRefresh.disabled=menu?!editable():!allowed();
+  updateOrderSync();
  }
  function itemForm(item,card){
   if(!uuid.test(item.product_id||''))return;
@@ -197,7 +238,12 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   renderPublicMenu(menuRoot,menu,{notice:'Escolha os artigos para esta sessão. O envio ficará a aguardar confirmação do balcão.',onItem:itemForm});updateControls();
  }
  function history(){
-  const section=make('section',null,'restaurant-order-history');section.append(make('h2','Os meus pedidos'));
+  const section=make('section',null,'restaurant-order-history');section.append(make('h2','Os meus pedidos'),orderSync());
+  const announcement=make('p',ordersAnnouncement,'restaurant-order-announcement');announcement.setAttribute('aria-live','polite');section.append(announcement);
+  const consumption=restaurantGuestConsumption(orders),totals=make('dl',null,'restaurant-order-receipt-totals');
+  const confirmed=make('dd',money(consumption.confirmed_cents)),pending=make('dd',money(consumption.pending_cents));confirmed.dataset.orderConsumption='';pending.dataset.orderPendingTotal='';
+  totals.append(make('dt','Consumo confirmado desta sessão'),confirmed,make('dt','Pedidos a aguardar confirmação'),pending);
+  section.append(totals,make('p','Inclui apenas os seus pedidos desta sessão. Artigos cancelados são excluídos do consumo confirmado. O balcão confere a conta da mesa e confirma o pagamento.','guest-note'));
   if(!orders.length)section.append(make('p','Ainda não há pedidos registados nesta sessão.','guest-note'));
   for(const order of orders){
    const card=make('article',null,'restaurant-order-record');card.dataset.orderId=order.id;card.dataset.orderState=order.status;
@@ -213,18 +259,24 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
      const timeField={preparing:'preparing_at',ready:'ready_at',delivered:'delivered_at',cancelled:'cancelled_at'}[item.service_status];
      if(timeField&&item[timeField])line.append(make('p','Registado em '+timestamp(item[timeField]),'guest-note'));
     }
+    if(item.service_status==='cancelled'&&item.cancel_reason){const reason=make('p','Motivo do cancelamento: '+item.cancel_reason,'restaurant-order-reason');reason.dataset.orderCancelReason='';line.append(reason);}
+    if(item.decision_status==='accepted'&&item.service_status!=='cancelled'){
+     const progress=make('ol',null,'restaurant-order-progress');progress.dataset.orderProgress='';progress.setAttribute('aria-label','Evolução deste artigo');
+     const currentStep=Math.max(0,['queued','preparing','ready','delivered'].indexOf(item.service_status));
+     ['Confirmado','Em preparação','Pronto','Entregue'].forEach((label,index)=>{const step=make('li',label);step.dataset.progress=index<currentStep?'completed':index===currentStep?'current':'waiting';if(index===currentStep)step.setAttribute('aria-current','step');progress.append(step);});line.append(progress);
+    }
     if(['queued','preparing'].includes(item.service_status))line.append(estimateBox(orderEstimate(order.id)?.items.find(value=>value.line_index===item.line_index)||null,{kind:'order-line',orderId:order.id,lineIndex:item.line_index,stale:estimateStale||!canReadEstimates()}));
     for(const extra of item.extras)line.append(make('p','Extra: '+extra.name+' × '+extra.quantity,'guest-note'));
     if(item.note)line.append(make('p','Observação: '+item.note,'guest-note'));card.append(line);
    }
    const totals=make('dl',null,'restaurant-order-receipt-totals'),requested=make('dd',money(order.total_cents)),confirmed=make('dd',order.accepted_total_cents===null?'Sem confirmação':money(order.accepted_total_cents));
    requested.dataset.orderRequested='';confirmed.dataset.orderAccepted='';totals.append(make('dt','Valor solicitado'),requested,make('dt','Valor confirmado pelo balcão'),confirmed);card.append(totals);
-   if(order.items.some(item=>item.service_status==='cancelled'))card.append(make('p','O valor confirmado corresponde à decisão inicial. Há artigos cancelados depois dessa decisão; confirme o acerto com o balcão.','guest-note'));
+   if(order.items.some(item=>item.service_status==='cancelled'))card.append(make('p','O valor confirmado neste pedido corresponde à decisão inicial. Os artigos cancelados já estão excluídos do consumo confirmado desta sessão.','guest-note'));
    else if(order.accepted_total_cents!==null)card.append(make('p','O pagamento é tratado pelo balcão.','guest-note'));
    if(order.status==='pending')card.append(make('p',order.actionable?'O balcão irá conferir o pedido antes de aceitar.':'Este pedido precisa de verificação pelo balcão antes de continuar.','guest-note'));
    section.append(card);
   }
-  const refresh=action('Actualizar os meus pedidos','history');refresh.disabled=['loading','submitting','recovering'].includes(phase);section.append(refresh);return section;
+  const refresh=action('Actualizar os meus pedidos','history');refresh.disabled=!canReadEstimates()||loading||['loading','submitting','recovering'].includes(phase);section.append(refresh);return section;
  }
  function renderTerminal(){
   if(stopped||!terminalRecovery){root.replaceChildren();return;}
@@ -256,7 +308,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   const container=make('div',null,'restaurant-order-panel');container.append(make('h2','O seu carrinho'));
   if(feedback){const alert=make('p',feedback,'guest-feedback');alert.setAttribute('role','status');container.append(alert);}
   if(phase==='loading')container.append(make('p','A consultar a ementa e os seus pedidos…'));
-  if(!allowed())container.append(make('p','O envio está indisponível neste momento. Consulte o estado do acesso acima ou fale com o balcão.','guest-note'));
+  const unavailable=make('p','O envio está indisponível neste momento. Consulte o estado do acesso acima ou fale com o balcão.','guest-note');unavailable.dataset.orderUnavailable='';unavailable.hidden=allowed();container.append(unavailable);
   if(record&&['uncertain','recovering'].includes(phase)){
    container.append(make('p',phase==='recovering'?'A confirmar o resultado do envio…':'Este envio precisa de confirmação. Consulte o resultado antes de continuar.'));
    const check=action('Consultar resultado do envio','recover',true);check.disabled=phase==='recovering';container.append(check);
@@ -291,13 +343,14 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   documentObject.body.classList.toggle('has-restaurant-order-shortcut',!!shortcut);
   root.replaceChildren(container,history(),...(shortcut?[shortcut]:[]));updateControls();
   if(!estimateTimer&&!estimateBusy)scheduleEstimates();
+  if(!historyTimer&&!historyBusy)scheduleHistory();
  }
  function captureIdentity(){const form=root.querySelector('[data-order-identity]');if(form)identity={name:form.elements.name.value,whatsapp:form.elements.whatsapp.value,privacyAccepted:form.elements.privacyAccepted.checked};}
  function ensureStore(){if(!pendingStore)throw Error('restaurant_order_storage');return pendingStore;}
  async function readOrders(key,epoch,id){
   const response=await client.orders(slug,key,{signal});if(!current(id,epoch))return null;
   if(!response||!Array.isArray(response.orders)||response.orders.length>20)throw Error('restaurant_order_response');
-  return response.orders.map(normalizeRestaurantGuestOrder);
+  const result=response.orders.map(normalizeRestaurantGuestOrder);ordersCheckedAt=new Date().toISOString();ordersStale=false;return result;
  }
  function completed(order){
   if(record&&order.key!==record.key)throw Error('restaurant_order_response');
@@ -308,13 +361,13 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  }
  async function recover(){
   if(loading||!record||['loading','submitting','recovering'].includes(phase))return;
-  const id=scope,epoch=++generation;phase='recovering';feedback='';render();
+  stopHistoryRequest();const id=scope,epoch=++generation;phase='recovering';feedback='';render();
   try{const result=await readOrders(record.key,epoch,id);if(!result)return;if(result.length){if(result.length!==1)throw Error('restaurant_order_response');completed(result[0]);}else{phase='uncertain';recoveryChecked=true;feedback='A consulta terminou sem encontrar este pedido.';}}
   catch(error){if(!current(id,epoch)||error.name==='AbortError')return;phase='uncertain';recoveryChecked=false;feedback=restaurantOrderError(error);}
   finally{if(current(id,epoch)){render();updateControls();}}
  }
  async function loadMenu({recompose=false}={}){
-  if(loading||!scope)return;stopEstimateRequest();estimateSignature='';const id=scope,epoch=++generation;loading=true;phase='loading';feedback='';render();
+  if(loading||!scope)return;stopEstimateRequest();stopHistoryRequest();estimateSignature='';const id=scope,epoch=++generation;loading=true;phase='loading';feedback='';render();
   try{
    if(allowed()){
     const next=await client.orderCatalog(slug,{signal});if(!current(id,epoch))return;
@@ -335,7 +388,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   captureIdentity();let normalized;
   try{normalized=normalizeRestaurantGuestIdentity(identity);if(!retry||!payload)payload=restaurantCartPayload(menu,cart);if(!payload.items.length)throw Error('restaurant_cart_empty');record=record||ensureStore().begin(slug,scope);}
   catch(error){feedback=restaurantOrderError(error);render();return;}
-  stopEstimateRequest();estimateStale=true;
+  stopEstimateRequest();stopHistoryRequest();estimateStale=true;
   const id=scope,epoch=++generation,key=record.key;phase='submitting';recoveryChecked=false;feedback='';render();updateControls();
   try{
    await client.orderIdentify(slug,normalized,{signal});if(!current(id,epoch))return;
@@ -350,8 +403,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   if(name==='estimate'){await refreshEstimates();return;}
   if(name==='recover'){await recover();return;}
   if(name==='history'){
-   if(['loading','submitting','recovering'].includes(phase))return;const id=scope,epoch=++generation;
-   try{const result=await readOrders(null,epoch,id);if(result){orders=result;render();}}catch(error){if(current(id,epoch)){feedback=restaurantOrderError(error);render();}}return;
+   if(!canReadEstimates()||loading||['loading','submitting','recovering'].includes(phase))return;stopHistoryRequest();await refreshHistory();return;
   }
   if(name==='retry'&&record&&recoveryChecked){if(payload)await submit({retry:true});else await loadMenu({recompose:true});return;}
   if(name==='recompose'&&record&&recoveryChecked){await loadMenu({recompose:true});return;}
@@ -373,11 +425,12 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   try{const previous=cartSignature();cart=updateRestaurantCartItem(menu,cart,index,patch);feedback='';if(cartSignature()!==previous)invalidateCartEstimate();}catch(error){feedback=restaurantOrderError(error);}render();
  },{signal});
  root.addEventListener('click',event=>{const button=event.target.closest('button[data-order-action]');if(!button||button.type==='submit')return;event.preventDefault();void actionClick(button.dataset.orderAction,button);},{signal});
- windowObject.addEventListener('offline',()=>{stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimateStale=true;feedback='Sem internet. O pedido não será enviado automaticamente. Volte a consultar o resultado quando recuperar a ligação.';render();updateControls();},{signal});
- windowObject.addEventListener('online',()=>{updateControls();if(terminalRecovery)renderTerminal();else if(record)void recover();else void refreshEstimates();},{signal});
- documentObject.addEventListener('visibilitychange',()=>{if(documentObject.hidden){stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimateStale=true;updateEstimateViews();}else void refreshEstimates();},{signal});
- windowObject.addEventListener('pagehide',()=>{paused=true;stopEstimateRequest();clearTimeout(estimateTimer);estimateTimer=null;estimateStale=true;},{signal});
- windowObject.addEventListener('pageshow',()=>{paused=false;void refreshEstimates();},{signal});
+ function pauseReads(){stopEstimateRequest();stopHistoryRequest();clearTimeout(estimateTimer);clearTimeout(historyTimer);estimateTimer=null;historyTimer=null;estimateStale=true;ordersStale=true;updateEstimateViews();updateOrderSync();}
+ windowObject.addEventListener('offline',()=>{pauseReads();updateControls();if(terminalRecovery)renderTerminal();},{signal});
+ windowObject.addEventListener('online',()=>{updateControls();if(terminalRecovery)renderTerminal();else if(record)void recover();else{void refreshHistory();void refreshEstimates();}},{signal});
+ documentObject.addEventListener('visibilitychange',()=>{if(documentObject.hidden)pauseReads();else{void refreshHistory();void refreshEstimates();}},{signal});
+ windowObject.addEventListener('pagehide',()=>{paused=true;pauseReads();},{signal});
+ windowObject.addEventListener('pageshow',()=>{paused=false;void refreshHistory();void refreshEstimates();},{signal});
  return {
   updateSession(value){
    const previousAllowed=allowed(),previousReadable=canReadEstimates(),next=value?.session?.status==='authorized'&&value.session.credential_rotated?value.session.id:'';
@@ -394,9 +447,10 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
     return;
    }
    if(next!==scope){clearPrivate();scope=next;void loadMenu();return;}
-   if(!previousAllowed&&allowed()&&!menu&&!loading)void loadMenu();else{updateControls();if(previousAllowed!==allowed()||previousReadable!==canReadEstimates()){stopEstimateRequest();estimateStale=true;render();scheduleEstimates(250);}}
+   if(!previousAllowed&&allowed()&&!menu&&!loading)void loadMenu();else{updateControls();if(previousAllowed!==allowed()||previousReadable!==canReadEstimates()){pauseReads();scheduleEstimates(250);scheduleHistory(250);}}
   },
   refreshEstimates,
+  refreshHistory,
   stop(){stopped=true;clearPrivate();aborter.abort();}
  };
 }
