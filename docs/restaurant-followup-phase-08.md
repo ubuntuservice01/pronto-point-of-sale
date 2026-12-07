@@ -87,7 +87,7 @@ operação original.
 
 ## Dados, API e autorização
 
-Migração: `20261207142310_restaurant_guest_followup_service.sql`.
+Migração: `20261207144522_restaurant_guest_followup_service.sql`.
 
 | Elemento | Responsabilidade |
 | --- | --- |
@@ -152,6 +152,23 @@ As evidências finais de execução, revisão, integração e publicação ficam
 Pull Request desta fase. O estado de produção só pode ser declarado depois
 da instalação validada da migração, CI do commit final, integração e verificação
 dos ficheiros efectivamente servidos pelo endereço publicado.
+
+## Instalação definitiva
+
+A migração foi instalada no projecto `prontopos` em 7 de Dezembro de 2026,
+após autorização para instalar, integrar o PR #139 e publicar a Fase 08.
+A versão `20261207144522` corresponde ao registo efectivo do servidor.
+O SQL conserva exactamente o conteúdo revisto e testado, com SHA-256
+`f88bbd66e041fa085570806e42b9c36ed95861ca459f4da50cc34aeb51d537a1`.
+
+As oito suites SQL passaram novamente no esquema de produção, com dados
+sintéticos e rollback. As quatro RPCs rejeitaram chamadas HTTP sem autorização
+com `401 / SQLSTATE 42501`. A revisão independente confirmou no servidor as
+três tabelas com RLS e sem grants directos, as funções e permissões previstas,
+os dezassete índices válidos, as vinte e duas constraints validadas e o trigger
+activo. Nenhuma empresa ou plano sintético da Fase 08 permaneceu na base.
+
+O CI do commit final e a prova de publicação são registados no PR #139.
 
 ## Recuperação operacional
 
