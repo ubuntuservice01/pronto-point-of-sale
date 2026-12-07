@@ -12,7 +12,7 @@ export function loyaltyFormData(form,action){
   const kind=get('kind'),points=Number(get('points')),min=Number(get('min_spend')),
    visits=Number(get('visits_required')),window=Number(get('window_days')),priority=Number(get('priority'));
   if(!['visit','frequency'].includes(kind)||!Number.isSafeInteger(points)||points<1||points>100000||
-   !Number.isFinite(min)||min<0.01||min>1000000||Math.round(min*100)!==min*100||
+   !Number.isFinite(min)||min<0.01||min>1000000||Math.abs(Math.round(min*100)-min*100)>0.000001||
    !Number.isInteger(visits)||visits<1||visits>100||!Number.isInteger(window)||window<1||window>365||
    !Number.isInteger(priority)||priority<0||priority>1000||kind==='visit'&&visits!==1||
    kind==='frequency'&&visits<2)throw Error('Verifique pontos, valor mínimo, número de visitas e validade.');

@@ -152,7 +152,7 @@ begin
   or new.table_id is null then return new; end if;
  if pronto_private.restaurant_premium_state(new.business_id,new.branch_id)<>'active' then return new; end if;
  if not exists(select 1 from pronto_private.loyalty_programs p where p.business_id=new.business_id and p.enabled) then return new; end if;
- select count(distinct v.member_id),min(v.member_id) into unique_members,member
+ select count(distinct v.member_id),min(v.member_id::text)::uuid into unique_members,member
  from pronto_private.loyalty_verified_sessions v
  join pronto_private.restaurant_guest_sessions s on s.id=v.session_id
  where s.business_id=new.business_id and s.branch_id=new.branch_id and s.tab_id=new.id
