@@ -18,6 +18,7 @@ key2 uuid:='aaaa2222-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key3 uuid:='aaaa3333-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key4 uuid:='aaaa4444-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key5 uuid:='aaaa5555-eeee-4aaa-8aaa-aaaaaaaaaaaa';
+key6 uuid:='aaaa6666-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 request_id uuid;
 member uuid; response jsonb; response2 jsonb; slug2 uuid;
 begin
@@ -165,7 +166,14 @@ begin
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'fulfill',
   jsonb_build_object('request_key',key2,'confirmed',true));
  if response->>'fulfilled'<>'true' then raise exception 'benefit fulfillment failed'; end if;
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'request',
+  jsonb_build_object('request_key',key6,'reward_id',reward));
+ if response->'requests'->0->>'status'<>'pending' then
+  raise exception 'pending request not recorded before payment'; end if;
  update pronto_private.restaurant_tabs set state='paid',closed_at=now(),sale_id=sale2 where id=tab2;
+ if (select status from pronto_private.loyalty_reward_requests
+  where business_id=b and request_key=key6)<>'cancelled' then
+  raise exception 'pending reward request survived paid tab'; end if;
  if (select count(*) from pronto_private.loyalty_ledger
   where business_id=b and kind='consume')<>1 then raise exception 'did not consume on payment'; end if;
  if (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger

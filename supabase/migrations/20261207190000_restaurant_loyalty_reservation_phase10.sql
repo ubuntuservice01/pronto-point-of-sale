@@ -442,3 +442,45 @@ revoke all on function public.pronto_restaurant_loyalty_reward_decision(uuid,uui
  from public,anon,authenticated;
 grant execute on function public.pronto_restaurant_loyalty_reward_decision(uuid,uuid,text,jsonb)
  to authenticated;
+
+
+-- Close all outstanding guest intentions when the visit ends. On non-paid
+-- closure, release every unused hold immediately; never charge for cancellation.
+create function pronto_private.loyalty_closed_tab_cleanup() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare mid uuid; hold pronto_private.loyalty_redemptions%rowtype;
+begin
+ if old.state<>'open' or new.state='open' then return new; end if;
+ update pronto_private.loyalty_reward_requests
+ set status='cancelled',decided_at=now()
+ where tab_id=new.id and business_id=new.business_id and status='pending';
+ if new.state<>'paid' then
+  for mid in select distinct member_id from pronto_private.loyalty_redemptions
+   where tab_id=new.id and business_id=new.business_id and status='reserved'
+   order by member_id loop
+   perform 1 from pronto_private.loyalty_members
+    where business_id=new.business_id and id=mid for update;
+   for hold in select * from pronto_private.loyalty_redemptions
+    where tab_id=new.id and business_id=new.business_id and member_id=mid
+     and status='reserved' for update loop
+    update pronto_private.loyalty_redemptions set status='released'
+     where id=hold.id;
+    insert into pronto_private.loyalty_ledger
+     (business_id,member_id,kind,points_delta,redemption_id)
+    values(new.business_id,mid,'release',0,hold.id) on conflict do nothing;
+   end loop;
+  end loop;
+ end if;
+ return new;
+exception when others then
+ begin
+  insert into public.pronto_audit_events(business_id,actor_id,event,payload)
+   values(new.business_id,null,'restaurant.loyalty_closed_tab_pending_review',
+    jsonb_build_object('tab_id',new.id,'error_code',sqlstate));
+ exception when others then null; end;
+ return new;
+end $$;
+revoke all on function pronto_private.loyalty_closed_tab_cleanup() from public,anon,authenticated;
+create trigger loyalty_closed_tab_cleanup after update of state on pronto_private.restaurant_tabs
+ for each row when(old.state='open' and new.state is distinct from old.state)
+ execute function pronto_private.loyalty_closed_tab_cleanup();
