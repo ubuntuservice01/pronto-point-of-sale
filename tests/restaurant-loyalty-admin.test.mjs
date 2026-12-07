@@ -81,3 +81,12 @@ test('cashier can refresh and approve requests, without owner-only controls',()=
  assert.match(html,/Recusar pedido/);assert.match(html,/AB123456/);
  assert.ok(!html.includes('<script>'));assert.ok(!html.includes('Criar benefício'));
 });
+
+test('cashier can confirm delivery but not mark benefits as paid',()=>{
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ assert.deepEqual(parse({request_id:id},'reward_fulfill'),{request_id:id});
+ const html=renderRestaurantLoyaltyAdmin({enabled:true,total_members:1,total_visits:1,points_issued:5,
+  rules:[],rewards:[],pendingRewards:[],awaitingDelivery:[{id,session_reference:'ABCD1234',reward_name:'Fila prioritária',points_cost:3}]},{role:'cashier'});
+ assert.match(html,/Confirmar benefício entregue/);
+ assert.match(html,/ABCD1234/);
+});

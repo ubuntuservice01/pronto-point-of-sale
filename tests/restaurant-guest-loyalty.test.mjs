@@ -35,3 +35,10 @@ test('guest requests preserve safe statuses and reject duplicates',()=>{
  assert.throws(()=>normalizeLoyaltyRequests({requests:[{...values.requests[0],status:'paid'}]}),/loyalty_requests_invalid/);
  assert.throws(()=>normalizeLoyaltyRequests({requests:[{...values.requests[0],points_cost:-1}]}),/loyalty_requests_invalid/);
 });
+
+test('benefit delivery remains separate from mere reservation',()=>{
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ const requests=normalizeLoyaltyRequests({requests:[{key:id,reward_id:id,reward_name:'Fila prioritária',points_cost:3,
+  status:'fulfilled',created_at:'2026-12-07T10:00:00Z'}]});
+ assert.equal(requests[0].status,'fulfilled');
+});
