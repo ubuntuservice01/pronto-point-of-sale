@@ -390,10 +390,12 @@ begin
     update pronto_private.loyalty_reward_requests
      set status='reserved',decided_by=actor,decided_at=now(),
       redemption_id=(hold->>'redemption_id')::uuid where id=req.id;
-   else
+   elsif p_action='reject' then
     update pronto_private.loyalty_reward_requests
      set status='rejected',decided_by=actor,decided_at=now()
      where id=req.id;
+   else
+    raise exception 'loyalty_request_not_approved' using errcode='22023';
    end if;
    insert into public.pronto_audit_events(business_id,actor_id,event,payload)
    values(p_business,actor,'restaurant.loyalty_reward_'||p_action,

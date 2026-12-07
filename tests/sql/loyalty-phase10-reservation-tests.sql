@@ -88,6 +88,14 @@ begin
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'lookup',
   jsonb_build_object('request_key',key3));
  if response->>'status'<>'reserved' then raise exception 'approval did not hold points'; end if;
+ response:=public.pronto_restaurant_loyalty_reward_decision(b,f,'queue','{}'::jsonb);
+ if jsonb_array_length(response->'to_fulfill')<>1 then
+  raise exception 'delivered queue missing'; end if;
+ perform public.pronto_restaurant_loyalty_reward_decision(b,f,'fulfill',
+  jsonb_build_object('request_id',request_id));
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'list','{}'::jsonb);
+ if response->'requests'->0->>'status'<>'fulfilled' then
+  raise exception 'guest did not see benefit delivery'; end if;
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'release',
   jsonb_build_object('request_key',key3));
  if response->>'status'<>'released' then raise exception 'approved release failed'; end if;
@@ -154,6 +162,9 @@ begin
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'reserve',
   jsonb_build_object('request_key',key2,'tab_id',tab2,'reward_id',reward));
  if response->>'status'<>'reserved' then raise exception 're-reserve failed'; end if;
+ response:=public.pronto_restaurant_loyalty_reservation(b,f,'fulfill',
+  jsonb_build_object('request_key',key2,'confirmed',true));
+ if response->>'fulfilled'<>'true' then raise exception 'benefit fulfillment failed'; end if;
  update pronto_private.restaurant_tabs set state='paid',closed_at=now(),sale_id=sale2 where id=tab2;
  if (select count(*) from pronto_private.loyalty_ledger
   where business_id=b and kind='consume')<>1 then raise exception 'did not consume on payment'; end if;
