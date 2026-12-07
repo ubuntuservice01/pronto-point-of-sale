@@ -1,0 +1,235 @@
+import {prontoSupabaseConfig as config} from './pronto-supabase-config.js';
+import {renderPublicMenu} from './restaurant-menu-public.js';
+
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const secretPattern=/^[a-f0-9]{64}$/;
+const states=new Set(['pending','authorized','rejected','blocked','expired','revoked','closed']);
+const terminal=new Set(['rejected','blocked','expired','revoked','closed']);
+const storagePrefix='pronto.restaurant.guest.v1:';
+
+export function tableSlug(search){
+ const values=new URLSearchParams(search).getAll('mesa');
+ return values.length===1&&uuid.test(values[0])?values[0].toLowerCase():null;
+}
+
+export function createGuestSecret(cryptoObject=globalThis.crypto){
+ if(!cryptoObject?.getRandomValues)throw Error('guest_crypto_unavailable');
+ return Array.from(cryptoObject.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+// Only broad labels are sent. No full user agent, fingerprint, contact or device ID.
+export function guestDeviceLabel(userAgent=''){
+ const text=String(userAgent).slice(0,500);
+ const system=/Android/i.test(text)?'Android':/iPhone|iPad|iPod/i.test(text)?'iOS':/Windows/i.test(text)?'Windows':/Macintosh|Mac OS/i.test(text)?'macOS':/Linux/i.test(text)?'Linux':'Navegador';
+ const browser=/Edg\//.test(text)?'Edge':/Firefox|FxiOS/.test(text)?'Firefox':/Chrome|CriOS/.test(text)?'Chrome':/Safari/.test(text)?'Safari':'';
+ return browser?system+' · '+browser:system;
+}
+
+function safeSession(value){
+ if(value==null)return null;
+ if(!value||!uuid.test(value.id||'')||!states.has(value.status)||!Number.isFinite(Date.parse(value.expires_at))||! /^[a-z0-9-]{4,16}$/i.test(value.reference||''))throw Error('guest_invalid_response');
+ return {id:value.id,reference:value.reference,status:value.status,expires_at:value.expires_at,credential_rotated:value.credential_rotated===true,digital_enabled:value.digital_enabled===true,can_claim:value.can_claim===true};
+}
+
+export function guestErrorMessage(error){
+ switch(error?.message){
+ case 'guest_storage_unavailable':return 'O navegador não consegue guardar esta sessão com segurança. Active o armazenamento do site e tente novamente, ou peça ajuda ao balcão.';
+ case 'guest_crypto_unavailable':return 'Este navegador não permite criar uma sessão segura. Abra a ligação HTTPS num navegador actualizado ou fale com o balcão.';
+ case 'guest_rate_limited':return 'Aguarde um pouco antes de voltar a pedir acesso. Se precisar de ajuda, fale com o balcão.';
+ case 'guest_unavailable':return 'O acesso digital está indisponível. Pode continuar o atendimento com o empregado.';
+ default:return 'Não foi possível actualizar o acesso. Verifique a internet e tente novamente. A mesma solicitação será conservada.';
+ }
+}
+
+export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,cryptoObject=globalThis.crypto,baseUrl=config.url,publishableKey=config.publishableKey,deviceLabel='Navegador'}={}){
+ function checkedSlug(slug){if(!uuid.test(slug||''))throw Error('guest_invalid_slug');return slug.toLowerCase();}
+ function getStorage(){try{return storage===undefined?globalThis.sessionStorage:storage;}catch{throw Error('guest_storage_unavailable');}}
+ function readSaved(slug){
+  let value;try{const raw=getStorage()?.getItem(storagePrefix+checkedSlug(slug));if(!raw)return null;value=JSON.parse(raw);}catch{throw Error('guest_storage_unavailable');}
+  if(value?.version!==1||!secretPattern.test(value.secret||'')||(value.claimSecret!=null&&!secretPattern.test(value.claimSecret)))throw Error('guest_storage_unavailable');
+  return {version:1,secret:value.secret,...(value.claimSecret?{claimSecret:value.claimSecret}:{})};
+ }
+ function save(slug,value){
+  try{const target=getStorage(),encoded=JSON.stringify(value),key=storagePrefix+checkedSlug(slug);if(!target)throw Error();target.setItem(key,encoded);if(target.getItem(key)!==encoded)throw Error();}
+  catch{throw Error('guest_storage_unavailable');}
+ }
+ async function rpc(name,payload,signal){
+  const response=await fetchImpl(baseUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
+  if(!response.ok){
+   let detail='';try{detail=String((await response.json())?.message||'').slice(0,160);}catch{}
+   if(response.status===429||/rate_limit|too_many|cooldown/.test(detail))throw Error('guest_rate_limited');
+   if(response.status===401||response.status===403||/premium|unavailable|disabled/.test(detail))throw Error('guest_unavailable');
+   throw Error('guest_request_failed');
+  }
+  return response.json();
+ }
+ async function callGuest(slug,secret,action,{newSecret=null,signal}={}){
+  if(!secretPattern.test(secret||'')||(newSecret!=null&&!secretPattern.test(newSecret)))throw Error('guest_invalid_secret');
+  const value=await rpc('pronto_restaurant_guest',{p_slug:checkedSlug(slug),p_secret:secret,p_action:action,p_new_secret:newSecret,p_device:action==='request'?deviceLabel.slice(0,80):''},signal);
+  return safeSession(value);
+ }
+ async function rotate(slug,saved,session,signal){
+  if(session?.status!=='authorized'||session.credential_rotated||!session.can_claim)return session;
+  const next={...saved,claimSecret:saved.claimSecret||createGuestSecret(cryptoObject)};
+  // Persist the proposed replacement before the request: a lost response must not lose access.
+  save(slug,next);
+  let result;
+  try{result=await callGuest(slug,next.secret,'claim',{newSecret:next.claimSecret,signal});}
+  catch(error){
+   // A suspension can race an approval. Preserve the server's read-only state.
+   if(error?.message==='guest_unavailable')return callGuest(slug,next.secret,'status',{signal});
+   throw error;
+  }
+  if(!result)throw Error('guest_request_failed');
+  if(!result.credential_rotated){
+   if(result.status!=='authorized'||!result.can_claim)return result;
+   throw Error('guest_request_failed');
+  }
+  save(slug,{version:1,secret:next.claimSecret});return result;
+ }
+ async function resume(slug,{signal}={}){
+  const saved=readSaved(slug);if(!saved)return null;
+  if(saved.claimSecret){
+   const claimed=await callGuest(slug,saved.claimSecret,'status',{signal});
+   if(claimed){save(slug,{version:1,secret:saved.claimSecret});return claimed;}
+  }
+  const session=await callGuest(slug,saved.secret,'status',{signal});
+  return rotate(slug,saved,session,signal);
+ }
+ return {
+  hasSession(slug){return !!readSaved(slug);},
+  async table(slug,{signal}={}){
+   const value=await rpc('pronto_public_restaurant_table',{p_slug:checkedSlug(slug)},signal);
+   if(value==null)return null;
+   if(typeof value.table_name!=='string'||typeof value.business_name!=='string'||typeof value.available!=='boolean')throw Error('guest_invalid_response');
+   return {table_name:value.table_name.slice(0,120),business_name:value.business_name.slice(0,180),available:value.available,menu:value.menu&&Array.isArray(value.menu.items)?value.menu:null};
+  },
+  resume,
+  async request(slug,{newSession=false,signal}={}){
+   let saved=newSession?null:readSaved(slug);
+   if(!saved){saved={version:1,secret:createGuestSecret(cryptoObject)};save(slug,saved);}
+   if(saved.claimSecret)return resume(slug,{signal});
+   const session=await callGuest(slug,saved.secret,'request',{signal});
+   return rotate(slug,saved,session,signal);
+  },
+  async leave(slug,{signal}={}){
+   const saved=readSaved(slug);if(!saved)return null;
+   // Resolve a possibly completed credential exchange before choosing the credential.
+   if(saved.claimSecret)await resume(slug,{signal});
+   return callGuest(slug,readSaved(slug).secret,'leave',{signal});
+  }
+ };
+}
+
+const labels={pending:'A aguardar autorização',authorized:'Acesso autorizado',rejected:'Solicitação rejeitada',blocked:'Acesso bloqueado',expired:'Sessão expirada',revoked:'Acesso terminado',closed:'Sessão encerrada'};
+const messages={
+ pending:'Mostre esta referência ao balcão. O colaborador irá confirmar presencialmente o seu acesso a esta mesa.',
+ authorized:'O balcão confirmou a sua presença. Nesta fase, faça os seus pedidos junto do empregado.',
+ rejected:'O balcão não autorizou esta solicitação. Fale com um colaborador antes de voltar a pedir acesso.',
+ blocked:'Esta sessão foi bloqueada pelo balcão. Peça ajuda a um colaborador para continuar o atendimento.',
+ expired:'O prazo desta sessão terminou. Para voltar a entrar, peça uma nova autorização presencial.',
+ revoked:'Esta sessão deixou de ter acesso. Para voltar a entrar, peça uma nova autorização presencial.',
+ closed:'Esta sessão já terminou. Uma nova visita necessita de nova confirmação no balcão.'
+};
+
+export function mountRestaurantGuest({root,menuRoot,slug,client,windowObject=globalThis.window,documentObject=globalThis.document,pollInterval=3000}={}){
+ if(!root||!menuRoot)throw Error('guest_missing_root');
+ const controller=new AbortController(),signal=controller.signal;
+ let table=null,session=null,loading=true,busy=false,refreshing=false,refreshDone=null,feedback='',timer=null,stopped=false,paused=false,failures=0,loadSequence=0,lastMenuSignature='',hasSaved=false;
+ const make=(tag,text,cls)=>{const node=documentObject.createElement(tag);if(text!=null)node.textContent=String(text);if(cls)node.className=cls;return node;};
+ function button(text,action,primary=false){const node=make('button',text,primary?'primary':'');node.type='button';node.dataset.guestAction=action;node.disabled=busy;return node;}
+ function render(){
+  if(stopped)return;
+  const nodes=[];
+  if(table?.business_name)nodes.push(make('p',table.business_name,'guest-restaurant'));
+  const heading=make('h1',table?.table_name||'Acesso à mesa');heading.id='guest-heading';nodes.push(heading);
+  const content=make('div');content.setAttribute('role','status');content.setAttribute('aria-live','polite');
+  if(loading){content.append(make('p','A consultar a mesa e a sessão…'));nodes.push(content);root.replaceChildren(...nodes);return;}
+  if(!slug){content.append(make('p','Esta ligação de mesa é inválida. Leia novamente o QR ou peça ajuda ao empregado.'));nodes.push(content);root.replaceChildren(...nodes);return;}
+  if(session){
+   const badge=make('span',labels[session.status],'guest-state');badge.dataset.state=session.status;content.append(badge);
+   content.append(make('p',messages[session.status],'guest-status-text'));
+   if(session.status==='pending'||session.status==='authorized'){
+    const reference=make('div',null,'guest-reference');reference.append(make('span','Referência desta sessão'),make('strong',session.reference));content.append(reference);
+   }
+   if(session.status==='pending')content.append(make('p','A autorização ainda não está activa. Mantenha esta página aberta; o estado será actualizado automaticamente.','guest-note'));
+   if(session.status==='authorized'&&!session.digital_enabled)content.append(make('p','O acesso digital está temporariamente indisponível. Continue o atendimento com o balcão.','guest-note'));
+  }else if(table){content.append(make('p','Consulte a ementa. Para identificar esta sessão no balcão, peça acesso e mostre a referência no seu telemóvel.'));
+  }else{content.append(make('p','Esta mesa não está disponível através desta ligação. Peça ajuda ao empregado.'));}
+  nodes.push(content);
+  if(feedback){const message=make('p',feedback,'guest-feedback');message.setAttribute('role','alert');nodes.push(message);}
+  const actions=make('div',null,'guest-actions');
+  if(table?.available&&(!session||terminal.has(session.status)&&session.status!=='blocked'))actions.append(button(busy?'A enviar…':session?'Pedir novo acesso':hasSaved?'Repetir solicitação':'Pedir acesso','request',true));
+  if(session&&!terminal.has(session.status))actions.append(button(busy?'A actualizar…':'Actualizar estado','refresh'),button(session.status==='pending'?'Cancelar solicitação':'Terminar esta sessão','leave'));
+  if(!actions.children.length&&feedback)actions.append(button('Tentar novamente','reload'));
+  if(actions.children.length)nodes.push(actions);
+  if(table&&!table.available&&!session)nodes.push(make('p','O acesso digital está indisponível. Faça o seu pedido junto do empregado.','guest-note'));
+  nodes.push(make('p','Cada telemóvel precisa da sua própria confirmação. Ler ou partilhar o QR não autoriza acesso à conta.','guest-note'));
+  root.replaceChildren(...nodes);
+ }
+ function renderMenu(){
+  const signature=JSON.stringify(table?.menu||null);if(signature===lastMenuSignature)return;lastMenuSignature=signature;
+  if(table?.menu)renderPublicMenu(menuRoot,table.menu);
+  else menuRoot.replaceChildren(make('p','A ementa desta mesa não está disponível neste momento. Consulte o empregado.','guest-note'));
+ }
+ function schedule(){
+  clearTimeout(timer);timer=null;
+  if(stopped||paused||busy||!hasSaved||terminal.has(session?.status)||documentObject.hidden)return;
+  timer=setTimeout(()=>void refresh(),Math.min(30000,pollInterval*Math.pow(2,Math.min(failures,4))));
+ }
+ async function refresh(){
+  if(stopped||paused||loading||busy||refreshing||!hasSaved)return;
+  if(windowObject?.navigator?.onLine===false){feedback='Está sem internet. A confirmação será actualizada quando a ligação regressar.';failures++;render();schedule();return;}
+  refreshing=true;const before=JSON.stringify([session,feedback]);let resolveRefresh;
+  refreshDone=new Promise(resolve=>{resolveRefresh=resolve;});
+  try{const value=await client.resume(slug,{signal});if(stopped)return;session=value;feedback='';failures=0;}
+  catch(error){if(stopped||error?.name==='AbortError')return;feedback=guestErrorMessage(error);failures++;}
+  finally{refreshing=false;resolveRefresh();refreshDone=null;if(!stopped){if(before!==JSON.stringify([session,feedback]))render();schedule();}}
+ }
+ async function load(){
+  if(stopped)return;clearTimeout(timer);timer=null;const sequence=++loadSequence;loading=true;feedback='';render();
+  try{
+   const value=await client.table(slug,{signal});if(stopped||sequence!==loadSequence)return;table=value;
+   hasSaved=client.hasSession(slug);
+   if(hasSaved)session=await client.resume(slug,{signal});
+   if(stopped||sequence!==loadSequence)return;
+   if(table?.business_name)documentObject.title=table.table_name+' · '+table.business_name;
+   failures=0;
+  }catch(error){if(stopped||error?.name==='AbortError')return;feedback=guestErrorMessage(error);failures++;}
+  finally{if(!stopped&&sequence===loadSequence){loading=false;render();renderMenu();schedule();}}
+ }
+ async function act(action){
+  if(stopped||busy||loading)return;
+  // A decision must not race the pending status/credential exchange.
+  if(refreshDone)await refreshDone;
+  if(stopped||busy||loading)return;
+  if(action==='reload'){await load();return;}
+  if(action==='refresh'){await refresh();return;}
+  if(action==='request'&&(!table?.available||session?.status==='blocked'))return;
+  if(action==='leave'&&(!session||terminal.has(session.status)))return;
+  const newSession=action==='request'&&terminal.has(session?.status);
+  // Once renewal starts, retries and polling belong to the staged new credential.
+  // Retaining the old terminal display would create another credential after a lost response.
+  if(newSession)session=null;
+  busy=true;clearTimeout(timer);feedback='';render();
+  try{
+   const value=action==='request'?await client.request(slug,{newSession,signal}):await client.leave(slug,{signal});
+   if(stopped)return;session=value;hasSaved=client.hasSession(slug);failures=0;
+  }catch(error){if(stopped||error?.name==='AbortError')return;feedback=guestErrorMessage(error);failures++;try{hasSaved=client.hasSession(slug);}catch{}}
+  finally{busy=false;if(!stopped){render();schedule();}}
+ }
+ root.addEventListener('click',event=>{const target=event.target.closest('button[data-guest-action]');if(target&&root.contains(target))void act(target.dataset.guestAction);},{signal});
+ const visible=()=>{if(documentObject.hidden){clearTimeout(timer);timer=null;}else if(hasSaved)void refresh();};
+ documentObject.addEventListener('visibilitychange',visible,{signal});
+ windowObject?.addEventListener('online',()=>{if(hasSaved)void refresh();},{signal});
+ // A bfcache restore keeps this document: pause rather than destroy its controller.
+ windowObject?.addEventListener('pagehide',()=>{paused=true;clearTimeout(timer);timer=null;},{signal});
+ windowObject?.addEventListener('pageshow',()=>{paused=false;if(hasSaved)void refresh();},{signal});
+ if(slug)void load();else{loading=false;render();menuRoot.replaceChildren();}
+ return {refresh,stop(){stopped=true;clearTimeout(timer);controller.abort();},getState(){return {table,session,busy,feedback};}};
+}
+
+if(typeof document!=='undefined'&&document.querySelector('#guest-access')){
+ const client=createRestaurantGuestClient({deviceLabel:guestDeviceLabel(navigator.userAgent)});
+ mountRestaurantGuest({root:document.querySelector('#guest-access'),menuRoot:document.querySelector('#table-menu'),slug:tableSlug(location.search),client});
+}
