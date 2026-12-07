@@ -51,6 +51,13 @@ begin
  raise notice 'LOYTEST: consent false';
  r:=public.pronto_restaurant_guest_loyalty(slug,secret,'consent','{"marketing":false}'::jsonb);
  if r->>'marketing_consent'<>'false' then raise exception 'marketing revocation'; end if;
+ -- Invalid consent payload is rejected during the active session.
+ begin
+  perform public.pronto_restaurant_guest_loyalty(slug,secret,'consent','{"marketing":123}'::jsonb);
+  raise exception 'invalid consent accepted';
+ exception when others then
+  if SQLSTATE <> '22023' then raise; end if;
+ end;
  raise notice 'LOYTEST: payment';
  update pronto_private.restaurant_tabs set state='paid',sale_id=sale,closed_at=now() where id=tab;
  if (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger
@@ -98,11 +105,14 @@ begin
   raise notice 'LOYTEST caught sqlstate=%, message=%',SQLSTATE,SQLERRM;
   if SQLSTATE <> '42501' then raise; end if;
  end;
- -- The QR alone reveals nothing.
+ -- Consent becomes read-only after payment. Even a known credential
+ -- cannot modify preferences after closure of the visit.
  begin
-  perform public.pronto_restaurant_guest_loyalty(slug,repeat('a',64),'consent','{"marketing":123}'::jsonb);
-  raise exception 'invalid consent accepted';
- exception when invalid_parameter_value then null; end;
+  perform public.pronto_restaurant_guest_loyalty(slug,secret,'consent','{"marketing":true}'::jsonb);
+  raise exception 'post-payment consent accepted';
+ exception when others then
+  if SQLSTATE <> '42501' then raise; end if;
+ end;
 end $$;
 -- Only the exact defined RPC roles have EXECUTE. Private tables have no external privileges.
 do $$
