@@ -117,6 +117,7 @@ create table pronto_private.loyalty_redemptions (
 );
 create table pronto_private.loyalty_consents (
  id uuid primary key default gen_random_uuid(),
+ event_seq bigint generated always as identity unique,
  business_id uuid not null,
  member_id uuid not null,
  purpose text not null check(purpose in ('marketing','birthday')),
@@ -432,7 +433,7 @@ begin
     where business_id=s.business_id and id=member for update;
   select * into v_consent from pronto_private.loyalty_consents
    where business_id=s.business_id and member_id=member and purpose='marketing'
-   order by granted_at desc,id desc limit 1;
+   order by event_seq desc limit 1;
   if coalesce(v_consent.revoked_at is null and v_consent.id is not null,false)<>v_want then
    insert into pronto_private.loyalty_consents
      (business_id,member_id,purpose,notice_version,revoked_at)
@@ -446,7 +447,7 @@ begin
  select (id is not null and revoked_at is null) into v_marketing
  from pronto_private.loyalty_consents
  where business_id=s.business_id and member_id=member and purpose='marketing'
- order by granted_at desc,id desc limit 1;
+ order by event_seq desc limit 1;
  select coalesce(sum(points_delta),0) into v_available
  from pronto_private.loyalty_ledger where business_id=s.business_id and member_id=member;
  select coalesce(jsonb_agg(jsonb_build_object(
