@@ -86,7 +86,7 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
   loading=true;error='';const token=++seq;render();
   try{
    const result=normalizeGuestLoyalty(await client.loyalty(slug,'snapshot',{}, {signal}));
-   const queued=result.verified?normalizeLoyaltyRequests(await client.rewardRequests(slug,'list',{}, {signal})):[];
+   const queued=result.verified&&allowConsent?normalizeLoyaltyRequests(await client.rewardRequests(slug,'list',{}, {signal})):[];
    if(current(token)){snapshot=result;requests=queued;error='';}
   }
   catch{if(current(token)){snapshot=null;error='Não foi possível confirmar o saldo. Actualize com ligação à internet.';}}
