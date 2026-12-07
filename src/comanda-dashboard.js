@@ -1,6 +1,7 @@
 import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js';
 import {esc} from './supabase-shop-core.js';
 import {renderRestaurantTabs,restaurantServicePayload} from './restaurant-tabs-ui.js';
+import {mergeRestaurantEtaSnapshot} from './restaurant-eta-admin.js';
 
 const messages={
  tab_open:'Atendimento aberto.',item_add:'Pedido registado.',bill_request:'O caixa foi avisado.',
@@ -35,7 +36,12 @@ export function mountComandaDashboard({root,client,account,onLogout}){
    const allowed=await client.comandaBranches(businessId);
    if(signal.aborted||sequence!==request)return;
    const nextBranch=allowed.some(b=>b.id===branchId)?branchId:allowed[0]?.id||'';
-   const next=nextBranch?await client.restaurantSnapshot(businessId,nextBranch):null;
+   let next=nextBranch?await client.restaurantSnapshot(businessId,nextBranch):null;
+   if(signal.aborted||sequence!==request||client.isScreenLocked?.())return;
+   if(nextBranch&&typeof client.restaurantEta==='function'){
+    let eta=null;try{eta=await client.restaurantEta(businessId,nextBranch);}catch{/* Conventional attendance remains available. */}
+    next=mergeRestaurantEtaSnapshot(next,eta);
+   }
    if(signal.aborted||sequence!==request||client.isScreenLocked?.())return;
    const changed=nextBranch!==branchId||JSON.stringify(next)!==JSON.stringify(snapshot)||
     JSON.stringify(allowed)!==JSON.stringify(branches);

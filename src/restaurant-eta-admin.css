@@ -1,0 +1,16 @@
+.restaurant-eta-admin .restaurant-eta-sector{padding:14px 0;border-top:1px solid #d9e6e1}
+.restaurant-eta-sector summary,.restaurant-eta-origins summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.restaurant-eta-sector fieldset{min-width:0;margin:0;padding:12px;border:1px solid #d9e6e1;border-radius:12px;display:grid;gap:12px}
+.restaurant-eta-sector legend{padding:0 6px;font-weight:600}
+.restaurant-eta-sector label{display:grid;gap:6px;min-width:0}
+.restaurant-eta-sector :is(input,textarea){max-width:100%;min-width:0}
+.restaurant-eta-sector .restaurant-eta-check,.restaurant-eta-sector .restaurant-eta-days label{display:flex;align-items:center;gap:9px;min-height:44px}
+.restaurant-eta-sector input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:none}
+.restaurant-eta-sector .restaurant-eta-days{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.restaurant-eta-origins ul{list-style:none;padding:0;display:grid;gap:12px}
+.restaurant-eta-origins li{padding:12px;border:1px solid #d9e6e1;border-radius:10px;overflow-wrap:anywhere}
+.restaurant-eta-origins li span{display:block;margin-top:4px}
+.restaurant-item-eta{display:grid;gap:4px;margin:10px 0;padding:10px;border-left:3px solid #087f68;border-radius:6px;background:#f1f8f5;font-size:.875rem;overflow-wrap:anywhere}
+.restaurant-item-eta[hidden]{display:none}
+.restaurant-item-eta span{color:#325f55}
+@media(max-width:660px){.restaurant-eta-sector .shop-two{grid-template-columns:1fr}.restaurant-eta-sector fieldset{padding:9px}.restaurant-eta-sector .restaurant-eta-days{grid-template-columns:1fr}}

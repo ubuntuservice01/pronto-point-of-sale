@@ -114,6 +114,14 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
   orderIdentify(slug,identity,options={}){return capability('pronto_restaurant_guest_identify',slug,{p_name:identity.name,p_phone:identity.phone_normalized,p_notice_version:identity.notice_version,p_accepted:identity.privacy_accepted===true},options);},
   orderSubmit(slug,key,payload,options={}){return capability('pronto_restaurant_guest_submit',slug,{p_key:key,p_menu_revision:payload.menu_revision,p_expected_total_cents:payload.expected_total_cents,p_items:payload.items},options);},
   orders(slug,key=null,options={}){return capability('pronto_restaurant_guest_orders',slug,{p_key:key},options);},
+  orderEta(slug,{menu_revision=null,items=[]}={},options={}){
+   if(!Array.isArray(items)||items.length>20||items.length&&(!Number.isSafeInteger(menu_revision)||menu_revision<1))throw Error('restaurant_eta_request');
+   const lines=items.map(item=>{
+    if(!uuid.test(item?.product_id||'')||!/^\d{1,2}(?:\.\d{1,3})?$/.test(String(item.quantity))||Number(item.quantity)<=0||Number(item.quantity)>20)throw Error('restaurant_eta_request');
+    return {product_id:item.product_id,quantity:String(item.quantity)};
+   });
+   return capability('pronto_restaurant_guest_eta',slug,{p_menu_revision:lines.length?menu_revision:null,p_items:lines},options);
+  },
   async request(slug,{newSession=false,signal}={}){
    let saved=newSession?null:readSaved(slug);
    if(!saved){saved={version:1,secret:createGuestSecret(cryptoObject)};save(slug,saved);}
