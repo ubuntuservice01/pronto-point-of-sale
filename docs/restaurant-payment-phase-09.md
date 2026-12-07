@@ -147,7 +147,8 @@ compatíveis. O QR permanece igual; outra visita exige nova autorização.
 
 ## API, base de dados e concorrência
 
-Migração: `20261207152814_restaurant_payment_closure.sql`, criada pela CLI.
+Migração: `20261207154857_restaurant_payment_closure.sql`. Criada pela CLI,
+com o nome reconciliado com a versão efectivamente instalada em produção.
 
 `pronto_restaurant_checkout(p_business, p_branch, p_tab, p_action, p_data)` é
 uma RPC POST para proprietário, gerente e caixa de restaurante autorizados
@@ -201,4 +202,28 @@ validar o esquema isolado e o PR; obter autorização de produção; instalar a
 migração compatível; verificar o esquema instalado; integrar com merge commit;
 sincronizar e publicar; conferir os ficheiros servidos pelo endereço público.
 
-Até essa instalação e verificação, a versão publicada continua a ser a Fase 08.
+### Instalação autorizada em produção
+
+Em 7 de Dezembro de 2026, após autorização expressa, foi instalada a versão
+`20261207154857`, `restaurant_payment_closure`. O SQL registado no servidor
+coincide integralmente com o aprovado: SHA-256
+`96f37b74ff78cd23d336face8da143c0a402b894a586179c0ac726008e6bfba5`.
+A reconciliação do nome do ficheiro não altera o seu conteúdo.
+
+As **onze suites SQL também passaram no esquema de produção**, todas com dados
+sintéticos e rollback. A revisão independente confirmou o corpo das cinco
+funções, permissões, `search_path` e triggers de encerramento. Mantêm-se as
+111 tabelas da aplicação e as 14 colunas existentes de `restaurant_tabs`.
+
+O ensaio HTTP anónimo recusou os seis pedidos à nova RPC com HTTP 401 / 42501:
+conferência, consulta de resultado, pagamento, dois conteúdos inválidos e
+pagamento por GET. Os casos inválidos foram recusados na autorização; as
+validações autenticadas são exercitadas pelas suites SQL.
+
+As verificações de segurança, desempenho e saúde ficaram completas, sem
+incidentes de saúde. A nova função autenticada surge no aviso de inventário
+de funções definer; as suas permissões e autorização foram verificadas.
+Os avisos anteriores do projecto não são considerados resolvidos por esta fase.
+
+O resultado da integração, CI final e conferência dos 200 ficheiros publicados
+fica registado no [Pull Request #140](https://github.com/ubuntuservice01/pronto-point-of-sale/pull/140).
