@@ -4,7 +4,8 @@ import {renderRestaurantTabs,restaurantServicePayload} from './restaurant-tabs-u
 
 const messages={
  tab_open:'Atendimento aberto.',item_add:'Pedido registado.',bill_request:'O caixa foi avisado.',
- bill_resume:'Atendimento retomado.',counter_cancel:'Pedido de cancelamento registado.',tab_cancel:'Atendimento encerrado.'
+ bill_resume:'Atendimento retomado.',counter_cancel:'Pedido de cancelamento registado.',tab_cancel:'Atendimento encerrado.',
+ guest_item_deliver:'Entrega do pedido QR registada.'
 };
 
 export function mountComandaDashboard({root,client,account,onLogout}){
@@ -14,7 +15,7 @@ export function mountComandaDashboard({root,client,account,onLogout}){
  let notice='',busy=false,polling=false,sequence=0,pending=null;
  const render=()=>{
   if(signal.aborted)return;
-  const focused=root.querySelector(':focus')?.id;
+  const focused=root.contains(document.activeElement)?document.activeElement?.id:null;
   const options=(list,selected)=>list.map(i=>'<option value="'+esc(i.id)+'"'+
    (i.id===selected?' selected':'')+'>'+esc(i.name)+'</option>').join('');
   root.innerHTML='<main class="shop-content"><section class="shop-box"><h2>Atendimento de mesas</h2>'+
@@ -38,7 +39,9 @@ export function mountComandaDashboard({root,client,account,onLogout}){
    if(signal.aborted||sequence!==request||client.isScreenLocked?.())return;
    const changed=nextBranch!==branchId||JSON.stringify(next)!==JSON.stringify(snapshot)||
     JSON.stringify(allowed)!==JSON.stringify(branches);
-   if(quiet&&nextBranch===branchId&&root.querySelector('form :focus, details[open]')){
+   const editing=root.contains(document.activeElement)&&document.activeElement?.closest('form')||root.querySelector('details[open]');
+   if(quiet&&nextBranch===branchId&&(!activeTabId||next?.tabs.some(tab=>tab.id===activeTabId&&tab.state==='open'))&&editing){
+    branches=allowed;snapshot=next;
     refreshKitchenStatuses(root,next?.tabs||[]);
     return;
    }
@@ -80,26 +83,31 @@ export function mountComandaDashboard({root,client,account,onLogout}){
   if(!Object.hasOwn(messages,command))return;
   event.preventDefault();
   if(busy||!snapshot||!branchId||client.isScreenLocked?.())return;
+  if(globalThis.navigator?.onLine===false){notice='Ligue-se à internet e actualize a comanda antes de continuar.';root.querySelector('[role="status"]').textContent=notice;return;}
   let fields;
   try{fields=restaurantServicePayload(command,new FormData(form),snapshot,snapshot.products);}
   catch(error){notice=error.message;root.querySelector('[role="status"]').textContent=notice;return;}
   const payload={business_id:businessId,branch_id:branchId,...fields};
   const key=JSON.stringify([command,payload]);
   if(pending?.key!==key)pending={key,id:crypto.randomUUID()};
-  sequence++;busy=true;
+  const mutation=++sequence,business=businessId,branch=branchId;busy=true;
+  const current=()=>!signal.aborted&&sequence===mutation&&businessId===business&&branchId===branch;
   try{
-   const result=await client.restaurantAction(command,{...payload,operation_id:pending.id});
-   if(signal.aborted)return;
+   const result=await (command==='guest_item_deliver'?client.restaurantGuestItemDeliver(business,branch,payload.tab_id,payload.item_id):client.restaurantAction(command,{...payload,operation_id:pending.id}));
+   if(!current()||client.isScreenLocked?.())return;
    if(command==='tab_open')activeTabId=result.id;
    pending=null;form.reset();busy=false;
    await refresh(false,messages[command]);
   }catch(error){
-   if(signal.aborted)return;
+   if(!current())return;
    const details={restaurant_bill_pending:'A conta já foi pedida. Retome o atendimento para adicionar pedidos.',
-    restaurant_counter_invalid:'O estado da entrega mudou. Actualize a comanda antes de repetir.'};
+    restaurant_counter_invalid:'O estado da entrega mudou. Actualize a comanda antes de repetir.',
+    restaurant_delivery_not_ready:'O artigo ainda não está pronto para entrega. Actualize a comanda.',
+    restaurant_cancel_requires_review:'O cancelamento deste artigo exige revisão pelo responsável.'};
    notice=details[error.detail]||'Não foi possível confirmar a operação. Actualize e verifique a comanda.';
-   root.querySelector('[role="status"]').textContent=notice;
-  }finally{busy=false;}
+   if(/denied|unauthorized|locked/.test(error.detail||error.message||'')){snapshot=null;render();}
+   else root.querySelector('[role="status"]').textContent=notice;
+  }finally{if(current())busy=false;}
  },{signal});
  const timer=setInterval(()=>{if(!document.hidden)void refresh(true);},5000);
  signal.addEventListener('abort',()=>clearInterval(timer),{once:true});

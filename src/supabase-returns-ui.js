@@ -6,7 +6,7 @@ export function normalizeReturnSnapshot(raw){
   sales:raw.sales.map(s=>({id:s.id,total:Number(s.total_cents)||0,method:s.method,
    date:s.created_at,status:s.status,items:(Array.isArray(s.items)?s.items:[]).map(i=>({
     productId:i.product_id,name:String(i.name||''),unit:i.unit,qty:Number(i.qty)||0,
-    returned:Number(i.returned_qty)||0,price:Number(i.unit_price_cents)||0
+    returned:Number(i.returned_qty)||0,price:Number(i.unit_price_cents)||0,variants:Number(i.variant_count)||1
    }))})),
   returns:raw.returns.map(r=>({id:r.id,saleId:r.sale_id,amount:Number(r.amount_cents)||0,
    method:r.method,reason:String(r.reason||''),date:r.created_at})),
@@ -26,6 +26,7 @@ export function renderReturnView({returns,selectedSaleId='',session=null,busines
    esc(String(s.date||'').slice(0,10))+' · '+money(s.total)+' · '+esc(s.id.slice(0,8))+'</option>').join('')+'</select></label>'+
   (sale?'<form data-shop-form="return_confirm" class="shop-form"><input type="hidden" name="sale_id" value="'+esc(sale.id)+'">'+
    '<p><strong>Valor original:</strong> '+money(sale.total)+'</p>'+
+   (sale.items.some(i=>i.variants>1)?'<p class="shop-help">As variantes do mesmo produto estão agrupadas. O reembolso de uma quantidade parcial é proporcional ao valor vendido desse produto.</p>':'')+
    sale.items.map((i,n)=>
     '<div class="finance-purchase-line"><strong>'+esc(i.name)+'</strong>'+
     '<small>Vendido: '+esc(i.qty)+' '+esc(i.unit)+' · Já devolvido: '+esc(i.returned)+'</small>'+

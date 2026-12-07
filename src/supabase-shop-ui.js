@@ -14,6 +14,7 @@ import {renderSaleCatalogFilters,renderSaleCatalogSettings} from './sale-catalog
 import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices,groupShopNavigation} from './shop-navigation.js';
 import {BUSINESS_MODULES,BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
+import {restaurantReadyOrders,restaurantOrderNoticeCount} from './restaurant-service-notices.js';
 import {renderStockUsage} from './stock-usage-ui.js';
 import {renderRestockRequests,restockNoticeText} from './restock-requests-ui.js';
 import {renderCounterShiftSummary} from './counter-shift-summary-ui.js';
@@ -286,6 +287,10 @@ export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,
  const orderItems=(orders?.orders||[]).filter(item=>item.status==='pending').slice(0,3).map(item=>
   '<li class="shop-notification-item shop-notification-guest"><button type="button" data-order-notice="'+esc(item.id)+'">'+
   '<strong>Pedido digital recebido</strong><span>'+esc(item.table_name)+' · '+esc(item.reference)+'</span></button></li>').join('');
+ const readyOrders=restaurantReadyOrders(orders);
+ const readyItems=readyOrders.slice(0,3).map(item=>
+  '<li class="shop-notification-item shop-notification-guest"><button type="button" data-order-notice="'+esc(item.id)+'">'+
+  '<strong>Pedido pronto para entrega</strong><span>'+esc(item.table_name)+' · '+esc(item.reference)+'</span></button></li>').join('');
  const transferItems=(transfers?.items||[]).slice(0,3).map(item=>
   '<li class="shop-notification-item shop-notification-transfer">'+
   '<button type="button" data-incoming-transfer="'+esc(item.id)+'"><strong>Transferência à espera de recepção</strong>'+
@@ -307,10 +312,10 @@ export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,
   cashNoticeLabels[target].list.toLowerCase()+' ('+notices.total+')</button>').join('');
  const stockItems=stock.items.slice(0,5).map(item=>
   '<li class="shop-notification-item shop-notification-'+item.kind+'"><strong>'+esc(item.title)+'</strong><span>'+esc(item.detail)+'</span></li>').join('');
- const total=stock.total+(transfers?.total||0)+(restock?.total||0)+(cash?.total||0)+(shift?.total||0)+(guests?.pending_count||0)+(orders?.pending_count||0);
+ const total=stock.total+(transfers?.total||0)+(restock?.total||0)+(cash?.total||0)+(shift?.total||0)+(guests?.pending_count||0)+restaurantOrderNoticeCount(orders);
  return '<div class="shop-notification-popover" id="shop-notification-panel" role="region" aria-label="Alertas da loja">'+
   '<div class="shop-notification-heading"><strong>Notificações</strong><small>'+total+' alerta(s)</small></div>'+
-  (total?'<ul class="shop-notification-list">'+guestItems+orderItems+cashItems+transferItems+restockItems+stockItems+'</ul>':
+  (total?'<ul class="shop-notification-list">'+guestItems+orderItems+readyItems+cashItems+transferItems+restockItems+stockItems+'</ul>':
    '<p class="shop-notification-empty">Não existem alertas para esta filial neste momento.</p>')+
   (transfers?.total>3?'<button type="button" data-incoming-all class="shop-notification-all">Ver transferências a receber ('+
    transfers.total+')</button>':'')+
@@ -318,6 +323,7 @@ export function renderShopNotificationPanel({stock,transfers,restock,cash,shift,
    restock.total+')</button>':'')+
   (guests?.pending_count>3?'<button type="button" data-guest-notice class="shop-notification-all">Ver autorizações de clientes ('+guests.pending_count+')</button>':'')+
   (orders?.pending_count>3?'<button type="button" data-order-notice class="shop-notification-all">Ver pedidos digitais ('+orders.pending_count+')</button>':'')+
+  (readyOrders.length>3?'<button type="button" data-order-notice class="shop-notification-all">Ver pedidos prontos ('+readyOrders.length+')</button>':'')+
   cashLinks+(canViewAlerts?'<button type="button" data-shop-notifications-all class="shop-notification-all">Ver todos os alertas de stock'+
    (stock.total>5?' ('+stock.total+')':'')+'</button>':'')+'</div>';
 }
@@ -341,7 +347,7 @@ export function renderShopScreen({orderNotices=null,guestNotices=null,menuSnapsh
  const shiftNotices=canReceiveCashNotice(grant.role)?shiftNoticeState:null;
  const guestQueue=grant.businessType==='restaurant'&&['owner','manager','cashier'].includes(grant.role)&&nav.some(([key])=>['restaurant','counter'].includes(key))?guestNotices:null;
  const orderQueue=grant.businessType==='restaurant'&&['owner','manager','cashier'].includes(grant.role)&&nav.some(([key])=>['restaurant','counter'].includes(key))?orderNotices:null;
- const notificationCount=stockNotifications.total+(guestQueue?.pending_count||0)+(orderQueue?.pending_count||0)+(incomingNotices?.total||0)+(pendingRestockNotices?.total||0)+
+ const notificationCount=stockNotifications.total+(guestQueue?.pending_count||0)+restaurantOrderNoticeCount(orderQueue)+(incomingNotices?.total||0)+(pendingRestockNotices?.total||0)+
   (cashNotices?.head?.total||0)+(shiftNotices?.head?.total||0);
  const cashQueue=(target,state)=>state?'<div id="shop-'+target+'-notices">'+renderCashNoticeQueue({
   target,incoming:state.page||state.head,selected:state.selected,role:grant.role,userId:account.userId})+'</div>':'';

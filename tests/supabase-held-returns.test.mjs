@@ -26,6 +26,17 @@ test('Refund forms show sold/returned quantities, cash/digital means and manual 
  assert.ok(!html.includes('<especial>'));
  assert.match(html,/nem emite nota de crédito fiscal/i);
 });
+test('Grouped variants keep the remaining physical quantity and explain the existing proportional refund',()=>{
+ const raw=structuredClone(source);
+ raw.sales[0].items[0]={...raw.sales[0].items[0],qty:4,returned_qty:2,variant_count:2};
+ const data=normalizeReturnSnapshot(raw);
+ const html=renderReturnView({returns:data,selectedSaleId:U});
+ assert.equal(data.sales[0].items[0].variants,2);
+ assert.match(html,/max="2"/);
+ assert.equal((html.match(/name="product_0"/g)||[]).length,1);
+ assert.match(html,/reembolso de uma quantidade parcial é proporcional/);
+ assert.doesNotMatch(renderReturnView({returns:normalizeReturnSnapshot(source),selectedSaleId:U}),/variantes do mesmo produto/);
+});
 test('Held-sale, cashier movement and refund RPC require signed-in user and exact action allowlists',async()=>{
  const calls=[];const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
  const fetchImpl=async(url,opts)=>{
