@@ -1,5 +1,6 @@
 import {createRestaurantGuestAdmin} from './restaurant-guest-admin.js';
 import {createRestaurantServiceAdmin} from './restaurant-service-admin.js';
+import {createRestaurantCheckout} from './restaurant-checkout.js';
 import {restaurantOrderNoticeCount,restaurantServiceNoticeCount} from './restaurant-service-notices.js';
 import {menuInput} from './restaurant-menu.js';
 import {mergeRestaurantEtaSnapshot,etaSettingsInput,etaPriorityInput} from './restaurant-eta-admin.js';
@@ -124,7 +125,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(grant.businessType!=='restaurant'||typeof client.restaurantEta!=='function')return null;
   try{return await client.restaurantEta(business,branch);}catch{return null;}
  };
- let guestAdmin=null,serviceAdmin=null;
+ let guestAdmin=null,serviceAdmin=null,restaurantCheckout=null;
  const initialOperations=()=>{
   const today=maputoDate();
   return {filters:{...operationsPeriod('week',today),branchId:null,category:'all'},snapshot:null,branches:null,
@@ -355,6 +356,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
+  restaurantCheckout?.capture();
   root.innerHTML=renderShopScreen({restaurantEta:etaContext(),serviceNotices:serviceAdmin?.getQueue(),orderNotices:guestAdmin?.getOrders(),guestNotices:guestAdmin?.getQueue(),menuSnapshot:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.snapshot:null,menuPhotos:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.photos:{},premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
@@ -362,7 +364,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,aiHistory:prontoAIHistory,aiBusy:prontoAIBusy,aiError:prontoAIError,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   void operationsCharts.sync();
-  guestAdmin?.render();serviceAdmin?.render();
+  guestAdmin?.render();serviceAdmin?.render();restaurantCheckout?.render();
   hydrateProductPhotos();
   syncCustomer();
   void mountCustomerDisplaySettings(root.querySelector('[data-customer-display-settings]'),customerBridge);
@@ -2904,6 +2906,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
      (view==='kitchen'&&item.service_sector==='bar'))return showMessage('O estado da preparação mudou. Actualize a fila.',true);
     payload={tab_id:tabId,item_id:value('item_id'),status:value('status')};
    }else if(command==='tab_pay'){
+    if(grant.businessType==='restaurant')return;
     if(!tab||tab.state!=='open')return;
     if(Number(form.dataset.restaurantTotal)!==tab.total_cents)return showMessage('O total mudou. Actualize a comanda antes de cobrar.',true);
     const method=value('method'),confirmed=fields.has('confirmed'),shift=session();
@@ -3766,6 +3769,35 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   onChange:()=>{refreshAlertBadges();updateNoticePopover();},
   onMutation:async()=>{
    if(['restaurant','counter'].includes(view))await safeLoad();
+  }
+ });
+ restaurantCheckout=createRestaurantCheckout({root,client,signal,showMessage,
+  getContext:()=>({userId:account.userId,businessId:grant.id,branchId,role:grant.role,ownsPayment:grant.businessType==='restaurant',
+   enabled:grant.businessType==='restaurant'&&view==='restaurant'&&showBusinessMenuItem('restaurant',enabledModules)&&authorizedView('restaurant'),
+   blocked:accessBlocked||!data||client.isScreenLocked?.()===true,busy,online:!disconnected(),tabs:restaurant?.tabs||[],
+   sessionId:session()?.id||null,openingRequired:cashState?.policy.openingRequired!==false}),
+  onBusy:value=>{if(value)busy=true;else finishBusy();},
+  onConfirmed:async(result,payload,isCurrent,{signal:requestSignal})=>{
+   if(!isCurrent())return;
+   restaurantSelection='';const business=grant.id,branch=branchId,epoch=++etaSequence;
+   if(result)confirmCustomer({total:result.total_cents,received:result.method==='cash'?(payload?.cash_received_cents??result.total_cents+result.change_cents):null,
+    change:result.method==='cash'?result.change_cents:null});
+   try{const [snapshot,nextData,nextCash]=await Promise.all([client.restaurantSnapshot(business,branch,{signal:requestSignal}),
+     client.merchantSnapshot(business,branch,'restaurant',{signal:requestSignal}),
+     typeof client.cashControl==='function'?client.cashControl('snapshot',{business_id:business,branch_id:branch},{signal:requestSignal}):null]);
+    if(isCurrent()&&etaSequence===epoch){restaurant=mergeRestaurantEtaSnapshot(snapshot,etaContext());data=nextData;
+     if(nextCash)cashState=normalizeCashControl(nextCash);render();}}
+   catch{if(isCurrent()&&etaSequence===epoch){restaurant=null;render();}}
+  },
+  onReceipt:async(result,initial,isCurrent,{signal:requestSignal})=>{
+   const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences},shop=grant.name,
+    branch=branches.find(b=>b.id===initial.branchId)?.name||'',seller=account.email;
+   const stored=await client.saleReceipt(initial.businessId,initial.branchId,result.sale_id,{signal:requestSignal});
+   if(!isCurrent())return;
+   const receipt=savedSaleReceipt({...stored,shop,branch,seller:stored.sale.seller_id===initial.userId?seller:'',
+    settlement:{cashReceived:result.method==='cash'?result.total_cents+result.change_cents:null,change:result.change_cents,duplicate:result.duplicate}});
+   void showSaleCompleteModal(receipt,{context:'table',receiptPreferences:printOptions.receiptPreferences,isCurrent,
+    onPrint:paperFormat=>{if(isCurrent())return printConfirmedReceipt(receipt,printOptions,paperFormat);}});
   }
  });
  root.innerHTML='<main class="shop-loading" aria-hidden="true"></main>';

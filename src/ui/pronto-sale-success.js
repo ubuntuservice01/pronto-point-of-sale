@@ -82,8 +82,10 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
   (r.refunded?'<p>Venda devolvida.</p>':'')+
   '</div><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span></footer>'+(scaled?'</div>':'')+'</div>';
 }
-export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale',desktop=Boolean(windowsReceiptPrinter())}={}){
+export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale',desktop=Boolean(windowsReceiptPrinter()),isCurrent=null}={}){
  if(!receipt?.id)throw Error('sale_not_confirmed');
+ const current=()=>{try{return !isCurrent||isCurrent()===true;}catch{return false;}};
+ if(!current())return Promise.resolve('close');
  return new Promise(resolve=>{
   const defaultPaper=normalizeSaleReceiptPreferences(receiptPreferences).paperFormat;
   const paperOverride=savedReceiptPaperOverride();
@@ -114,15 +116,25 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
     '<button type="button" class="pronto-dialog-button pronto-dialog-button-cancel" data-sale-done="close">'+(context==='sale'?'Fechar':'Concluir')+'</button>'+
    '</div>';
   doc.body.append(dialog);
-  let complete=false,printing=false;
+  let complete=false,printing=false,scopeGuard;
   const done=action=>{
    if(complete)return;
    complete=true;
+   if(scopeGuard!==undefined)clearInterval(scopeGuard);
    if(dialog.open)dialog.close();
    dialog.remove();
    resolve(action);
   };
+  const protect=()=>{
+   if(complete)return false;
+   if(!current()){done('close');return false;}
+   return true;
+  };
+  // A receipt must disappear after locking or switching business, including
+  // while a desktop print promise is pending. A late failure cannot reopen it.
+  if(isCurrent)scopeGuard=setInterval(protect,250);
   dialog.addEventListener('click',async e=>{
+   if(!protect())return;
    const button=e.target.closest('[data-sale-done]');
    if(!button||printing)return;
    const action=button.dataset.saleDone;
@@ -130,8 +142,9 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
     printing=true;
     const failure=dialog.querySelector('[data-receipt-print-error]');
     failure.hidden=true;dialog.close();
-    try{await onPrint?.();done('print');}
+    try{await onPrint?.();if(protect())done('print');}
     catch(error){
+     if(!protect())return;
      failure.textContent=error.message||receiptDeviceError();
      failure.hidden=false;
      dialog.showModal();
@@ -143,14 +156,15 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
     ?saveReceiptPaperOverride(dialog.querySelector('#pronto-sale-paper-width')?.value)||defaultPaper
     :null;
    done(action);
-   if(paper)onPrint?.(paper);
+   if(paper&&current())onPrint?.(paper);
   });
   dialog.addEventListener('change',e=>{
+   if(!protect())return;
    if(e.target.id==='pronto-sale-paper-width')saveReceiptPaperOverride(e.target.value);
   });
   dialog.addEventListener('cancel',e=>{e.preventDefault();done('close');});
-  try{dialog.showModal();dialog.querySelector(context==='sale'?'[data-sale-done="new"]':'[data-sale-done="print"]')?.focus();}
-  catch{dialog.remove();resolve('close');}
+  try{if(protect()){dialog.showModal();dialog.querySelector(context==='sale'?'[data-sale-done="new"]':'[data-sale-done="print"]')?.focus();}}
+  catch{done('close');}
  });
 }
 const activeReceiptPrints=new WeakMap();

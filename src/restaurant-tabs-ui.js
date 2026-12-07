@@ -126,7 +126,8 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
   '<div class="credit-debt-actions">'+(comanda?'':'<button type="button" data-shop-view="'+(kitchen?'restaurant':'kitchen')+'">'+
   (kitchen?'Voltar às comandas':'Abrir cozinha')+'</button>'+
   (kitchen?'':'<button type="button" data-shop-view="counter">Pedidos do balcão</button>'))+
-  '<button type="button" data-restaurant-refresh>Actualizar</button></div></section>';
+  '<button type="button" data-restaurant-refresh>Actualizar</button></div></section>'+
+  (!kitchen&&!comanda?'<div data-restaurant-payment-recovery></div>':'');
  if(!snapshot)return header+'<section class="shop-box"><p class="shop-help">Actualize para consultar este balcão.</p></section>';
  const open=snapshot.tabs.filter(t=>t.state==='open')
   .sort((a,b)=>Number(Boolean(b.bill_requested_at))-Number(Boolean(a.bill_requested_at)));
@@ -205,6 +206,7 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
     '<p class="shop-help" data-restaurant-change role="status">Indique o valor recebido para calcular o troco.</p>'+
     '<label data-restaurant-digital hidden>Referência do pagamento digital<input name="reference" maxlength="128"></label>'+
     '<label data-restaurant-digital hidden><input type="checkbox" name="confirmed"> Confirmei o recebimento digital</label>'+
+    '<p class="shop-help" data-restaurant-payment-status role="status"></p>'+
     '<button type="submit" class="shop-submit">Confirmar pagamento e fechar</button></form></details>';
    return '<article class="cash-session-card"><strong>'+label(t)+(comanda?'':' · '+MONEY(t.total_cents))+'</strong>'+
     (t.bill_requested_at?'<span class="credit-tag">Aguarda pagamento</span>':'')+

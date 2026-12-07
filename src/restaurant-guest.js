@@ -31,7 +31,16 @@ export function guestDeviceLabel(userAgent=''){
 function safeSession(value){
  if(value==null)return null;
  if(!value||!uuid.test(value.id||'')||!states.has(value.status)||!Number.isFinite(Date.parse(value.expires_at))||! /^[a-z0-9-]{4,16}$/i.test(value.reference||''))throw Error('guest_invalid_response');
- return {id:value.id,reference:value.reference,status:value.status,expires_at:value.expires_at,credential_rotated:value.credential_rotated===true,digital_enabled:value.digital_enabled===true,can_claim:value.can_claim===true};
+ let closure;
+ if(value.closure!=null){
+  const ended=value.closure,closedAt=typeof ended?.closed_at==='string'?Date.parse(ended.closed_at):NaN;
+  // A terminal label alone is not evidence of a payment. This optional summary
+  // belongs only to the original, rotated session closed by its own tab.
+  if(value.status!=='closed'||value.credential_rotated!==true||value.digital_enabled===true||value.can_claim===true||
+   !ended||!['paid','cancelled'].includes(ended.kind)||!Number.isFinite(closedAt)||closedAt>=Date.parse(value.expires_at))throw Error('guest_invalid_response');
+  closure={kind:ended.kind,closed_at:ended.closed_at};
+ }
+ return {id:value.id,reference:value.reference,status:value.status,expires_at:value.expires_at,credential_rotated:value.credential_rotated===true,digital_enabled:value.digital_enabled===true,can_claim:value.can_claim===true,...(closure?{closure}:{})};
 }
 
 export function guestErrorMessage(error){
@@ -165,6 +174,11 @@ const messages={
  revoked:'Esta sessão deixou de ter acesso. Para voltar a entrar, peça uma nova autorização presencial.',
  closed:'Esta sessão já terminou. Uma nova visita necessita de nova confirmação no balcão.'
 };
+const closureLabels={paid:'Pagamento confirmado',cancelled:'Atendimento cancelado'};
+const closureMessages={
+ paid:'O balcão confirmou o pagamento da comanda desta visita. A sessão está encerrada. Pode pedir o recibo ao balcão. Uma nova visita necessita de nova autorização presencial.',
+ cancelled:'O balcão cancelou o atendimento desta visita. A sessão está encerrada. Fale com um colaborador se precisar de esclarecimentos.'
+};
 
 export function mountRestaurantGuest({root,menuRoot,slug,client,onState=()=>{},windowObject=globalThis.window,documentObject=globalThis.document,pollInterval=3000}={}){
  if(!root||!menuRoot)throw Error('guest_missing_root');
@@ -182,8 +196,14 @@ export function mountRestaurantGuest({root,menuRoot,slug,client,onState=()=>{},w
   if(loading){content.append(make('p','A consultar a mesa e a sessão…'));nodes.push(content);root.replaceChildren(...nodes);return;}
   if(!slug){content.append(make('p','Esta ligação de mesa é inválida. Leia novamente o QR ou peça ajuda ao empregado.'));nodes.push(content);root.replaceChildren(...nodes);return;}
   if(session){
-   const badge=make('span',labels[session.status],'guest-state');badge.dataset.state=session.status;content.append(badge);
-   content.append(make('p',messages[session.status],'guest-status-text'));
+   const closure=session.closure;
+   const badge=make('span',closure?closureLabels[closure.kind]:labels[session.status],'guest-state');badge.dataset.state=session.status;if(closure)badge.dataset.closure=closure.kind;content.append(badge);
+   content.append(make('p',closure?closureMessages[closure.kind]:messages[session.status],'guest-status-text'));
+   if(closure){
+    const closed=make('p',null,'guest-note');closed.dataset.guestClosedAt='';
+    const time=make('time',new Intl.DateTimeFormat('pt-MZ',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Maputo'}).format(new Date(closure.closed_at)));time.dateTime=closure.closed_at;
+    closed.append(documentObject.createTextNode('Visita encerrada em '),time);content.append(closed);
+   }
    if(session.status==='pending'||session.status==='authorized'){
     const reference=make('div',null,'guest-reference');reference.append(make('span','Referência desta sessão'),make('strong',session.reference));content.append(reference);
    }

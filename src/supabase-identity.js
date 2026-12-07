@@ -2,6 +2,7 @@ import {normalizeRestaurantTableQrs,normalizeRestaurantGuestQueue,normalizeResta
 import {normalizeRestaurantGuestOrders,normalizeRestaurantGuestOrderDecision,normalizeRestaurantGuestOrderLookup} from './restaurant-order-admin.js';
 import {normalizeStaffEta,normalizeEtaConfig} from './restaurant-eta-admin.js';
 import {normalizeRestaurantServiceQueue,normalizeRestaurantServiceDecision,normalizeRestaurantServiceLookup} from './restaurant-service-model.js';
+import {restaurantCheckoutPaymentData,normalizeRestaurantCheckoutQuote,normalizeRestaurantCheckoutResult,normalizeRestaurantCheckoutLookup} from './restaurant-payment-model.js';
 import {hrRequestFields,hrDecisionFields} from './human-resources.js';
 import {normalizeAnnouncement} from './header-announcements.js';
 import {normalizePersonalProfile,PERSONAL_PROFILE_COLUMNS} from './personal-profile.js';
@@ -46,6 +47,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
  if(typeof publishableKey!=='string'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey)) throw Error('supabase_publishable_key');
  let session=null;
  let sessionLocked=false;
+ let checkoutContextGeneration=0;
  let refreshJob=null;
  // Refresh tokens stay in first-party browser storage, never in URLs or logs.
  // An unavailable/blocked storage provider means the current login still works
@@ -66,7 +68,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    }
   }catch{/* A full/disabled store must never abort a successful authenticated write. */}
  };
- const clearSession=()=>{session=null;sessionLocked=false;forget();};
+ const clearSession=()=>{checkoutContextGeneration++;session=null;sessionLocked=false;forget();};
  const readSaved=()=>{
   let raw;
   try{raw=persistent?.getItem(storageKey);}catch{return null;}
@@ -617,13 +619,13 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    throw Error('sale_receipt_unavailable');
   return rows[0].created_at;
  }
- async function saleReceipt(businessId,branchId,saleId){
+ async function saleReceipt(businessId,branchId,saleId,{signal}={}){
   if(![businessId,branchId,saleId].every(uuid))throw Error('sale_receipt_scope');
   const scope='&business_id=eq.'+businessId;
   const [sales,items,payments]=await Promise.all([
-   call('/rest/v1/pronto_sales?select=id,created_at,seller_id,subtotal_cents,discount_cents,total_cents,method,status&id=eq.'+saleId+scope+'&branch_id=eq.'+branchId),
-   call('/rest/v1/pronto_sale_items?select=snapshot_name,qty,unit_price_cents,line_total_cents&sale_id=eq.'+saleId+scope+'&order=id'),
-   call('/rest/v1/pronto_payment_allocations?select=method,amount_cents&sale_id=eq.'+saleId+scope+'&order=method')
+   call('/rest/v1/pronto_sales?select=id,created_at,seller_id,subtotal_cents,discount_cents,total_cents,method,status&id=eq.'+saleId+scope+'&branch_id=eq.'+branchId,{signal}),
+   call('/rest/v1/pronto_sale_items?select=snapshot_name,qty,unit_price_cents,line_total_cents&sale_id=eq.'+saleId+scope+'&order=id',{signal}),
+   call('/rest/v1/pronto_payment_allocations?select=method,amount_cents&sale_id=eq.'+saleId+scope+'&order=method',{signal})
   ]);
   if(!Array.isArray(sales)||sales.length!==1||sales[0].id!==saleId||!Array.isArray(items)||!items.length||!Array.isArray(payments))
    throw Error('sale_receipt_unavailable');
@@ -1110,10 +1112,10 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   });
   return normalizeCreditSnapshot(data);
  }
- async function merchantSnapshot(businessId,branchId,businessType='general'){
+ async function merchantSnapshot(businessId,branchId,businessType='general',{signal}={}){
   if(!uuid(businessId)||!uuid(branchId))throw Error('shop_scope');
   const payload={p_business:businessId,p_branch:branchId};
-  const result=await call('/rest/v1/rpc/pronto_merchant_snapshot',{method:'POST',payload});
+  const result=await call('/rest/v1/rpc/pronto_merchant_snapshot',{method:'POST',payload,signal});
   const [products,details]=await Promise.all([
    withFractionSettings(result.products,businessId,branchId),
    businessType==='pharmacy'?medicineDetails(businessId):Promise.resolve([])
@@ -1295,10 +1297,10 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(!uuid(businessId)||!uuid(branchId))throw Error('restaurant_scope');
   return call('/rest/v1/rpc/pronto_restaurant_premium_status',{method:'POST',payload:{p_business:businessId,p_branch:branchId}});
  }
- async function restaurantSnapshot(businessId,branchId){
+ async function restaurantSnapshot(businessId,branchId,{signal}={}){
   if(!uuid(businessId)||!uuid(branchId))throw Error('restaurant_scope');
   const result=await call('/rest/v1/rpc/pronto_restaurant_snapshot',{
-   method:'POST',payload:{p_business:businessId,p_branch:branchId}
+   method:'POST',signal,payload:{p_business:businessId,p_branch:branchId}
   });
   if(!Array.isArray(result?.tables)||!Array.isArray(result.tabs))throw Error('restaurant_invalid_response');
   return result;
@@ -1395,6 +1397,28 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(![businessId,branchId,requestId,key].every(uuid))throw Error('restaurant_service_invalid');
   return normalizeRestaurantServiceLookup(await call('/rest/v1/rpc/pronto_restaurant_service_lookup',{
    method:'POST',signal,payload:{p_business:businessId,p_branch:branchId,p_request:requestId,p_key:key}}),{requestId});
+ }
+ async function restaurantCheckoutRequest(businessId,branchId,tabId,action,data,signal){
+  if(![businessId,branchId,tabId].every(uuid))throw Error('restaurant_checkout_invalid');
+  const userId=session?.user?.id,generation=checkoutContextGeneration;
+  if(!uuid(userId))throw Error('supabase_unauthorized');
+  const result=await call('/rest/v1/rpc/pronto_restaurant_checkout',{
+   method:'POST',signal,payload:{p_business:businessId,p_branch:branchId,p_tab:tabId,p_action:action,p_data:data}
+  });
+  if(signal?.aborted||sessionLocked||session?.user?.id!==userId||generation!==checkoutContextGeneration)throw Error('restaurant_checkout_context');
+  return result;
+ }
+ async function restaurantCheckoutQuote(businessId,branchId,tabId,{signal}={}){
+  return normalizeRestaurantCheckoutQuote(await restaurantCheckoutRequest(businessId,branchId,tabId,'quote',{},signal),{tabId});
+ }
+ async function restaurantCheckoutLookup(businessId,branchId,tabId,operationId,{signal}={}){
+  if(![businessId,branchId,tabId,operationId].every(uuid))throw Error('restaurant_checkout_invalid');
+  return normalizeRestaurantCheckoutLookup(await restaurantCheckoutRequest(businessId,branchId,tabId,'lookup',{operation_id:operationId},signal),{tabId,operationId});
+ }
+ async function restaurantCheckoutPay(businessId,branchId,tabId,value,{signal}={}){
+  if(![businessId,branchId,tabId].every(uuid))throw Error('restaurant_checkout_invalid');
+  const payment=restaurantCheckoutPaymentData(value);
+  return normalizeRestaurantCheckoutResult(await restaurantCheckoutRequest(businessId,branchId,tabId,'pay',payment,signal),{tabId,operationId:payment.operation_id,payment});
  }
  async function restaurantAction(action,data){
   if(!['table_create','tab_open','item_add','kitchen_update','tab_cancel','tab_pay','bill_request','bill_resume','counter_deliver','counter_cancel','counter_review'].includes(action)||
@@ -1527,11 +1551,11 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    throw Error('shift_response_invalid');
   return result;
  }
- async function cashControl(action,data){
+ async function cashControl(action,data,{signal}={}){
   if(!['settings','configure','snapshot','open','request_close','close','block','unblock','admin_close','note_difference'].includes(action)||
    !data||typeof data!=='object'||Array.isArray(data)||!uuid(data.business_id)||!uuid(data.branch_id))
    throw Error('cash_action_invalid');
-  return call('/rest/v1/rpc/pronto_cash_control',{method:'POST',payload:{p_action:action,p_data:data}});
+  return call('/rest/v1/rpc/pronto_cash_control',{method:'POST',signal,payload:{p_action:action,p_data:data}});
  }
  async function pharmacyAction(action,data){
   if(!['request','approve','professional_set'].includes(action)||
@@ -1646,7 +1670,15 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(action==='verify'&&result.ok===true)sessionLocked=false;
   return result;
  }
- function lockScreen(){if(session)sessionLocked=true;}
+ function lockScreen(){
+  if(!session)return;
+  sessionLocked=true;
+  checkoutContextGeneration++;
+  // Controllers must invalidate in-flight confirmations immediately, even if
+  // the operator unlocks again before their next polling interval.
+  const win=globalThis.window;
+  if(typeof win?.dispatchEvent==='function'&&typeof win.Event==='function')win.dispatchEvent(new win.Event('pronto-screen-locked'));
+ }
  function isScreenLocked(){return sessionLocked;}
  async function signOut(){
   if(session){
@@ -1657,5 +1689,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,adminHrSettings,adminSetHrEnabled,hrEnabled,hrRequests,submitHrRequest,decideHrRequest,hrSalaryBalances,headerAnnouncements,saveHeaderAnnouncement,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,adminRestaurantPremium,adminSetRestaurantPremium,restaurantMenu,saveRestaurantMenu,restaurantPremiumStatus,restaurantSnapshot,restaurantEta,configureRestaurantEta,prioritizeRestaurantEta,restaurantTableQr,restaurantGuestQueue,restaurantGuestOrderQueue,restaurantGuestDecide,restaurantGuestOrderDecide,restaurantGuestOrderLookup,restaurantGuestItemDeliver,restaurantServiceQueue,restaurantServiceDecide,restaurantServiceLookup,restaurantAction,comandaBranches,kitchenQueue,kitchenEtaQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,adminHrSettings,adminSetHrEnabled,hrEnabled,hrRequests,submitHrRequest,decideHrRequest,hrSalaryBalances,headerAnnouncements,saveHeaderAnnouncement,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,adminRestaurantPremium,adminSetRestaurantPremium,restaurantMenu,saveRestaurantMenu,restaurantPremiumStatus,restaurantSnapshot,restaurantEta,configureRestaurantEta,prioritizeRestaurantEta,restaurantTableQr,restaurantGuestQueue,restaurantGuestOrderQueue,restaurantGuestDecide,restaurantGuestOrderDecide,restaurantGuestOrderLookup,restaurantGuestItemDeliver,restaurantServiceQueue,restaurantServiceDecide,restaurantServiceLookup,restaurantCheckoutQuote,restaurantCheckoutLookup,restaurantCheckoutPay,restaurantAction,comandaBranches,kitchenQueue,kitchenEtaQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }
