@@ -10,7 +10,7 @@ test('loyalty balances and history have strict contracts',()=>{
   marketing_consent:false,generated_at:'2026-12-07T00:00:00Z',
   history:[{kind:'grant',points:5,at:'2026-12-07T00:00:00Z'}],rewards:[]};
  assert.equal(normalizeGuestLoyalty(value).points,5);
- for(const bad of [{points:-1},{marketing_consent:'true'},{reserved:1},
+ for(const bad of [{points:-1},{marketing_consent:'true'},{reserved:-1},
  {history:[{kind:'fake',points:5,at:'2026-12-07T00:00:00Z'}]},
  {rewards:[{id:'wrong',name:'fake',description:'',kind:'benefit',points_cost:1}]}]){
   assert.throws(()=>normalizeGuestLoyalty({...value,...bad}),/loyalty_response/);

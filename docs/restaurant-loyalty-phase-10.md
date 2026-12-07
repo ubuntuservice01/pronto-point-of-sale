@@ -50,12 +50,12 @@ PRD Pronto Restaurante Premium v1.0, secções LOY-01 a LOY-11 e DB-01/DB-02.
 
 ## Reserva controlada de benefícios não monetários (entrega em desenvolvimento)
 
-A segunda migração \`20261207190000_restaurant_loyalty_reservation_phase10.sql\`
+A segunda migração `20261207190000_restaurant_loyalty_reservation_phase10.sql`
 prepara uma operação **exclusiva da equipa autenticada** que:
 
 1. Exige restaurante Premium activo, programa de pontos ligado, comanda aberta e
    cliente identificado presencialmente.
-2. Aceita apenas recompensas de tipo \`benefit\` (sem desconto, produto,
+2. Aceita apenas recompensas de tipo `benefit` (sem desconto, produto,
    alteração de stock ou documento fiscal) enquanto o motor fiscal não
    estiver integrado. As recompensas começam desactivadas e não existe
    ainda interface para activar benefícios financeiros.
@@ -79,18 +79,18 @@ na cobrança permanece expressamente bloqueada nesta entrega.
 
 ### Evidências reprodutíveis sem custo de branch Supabase
 
-O workflow \`Pronto Rewards PostgreSQL Isolated\` usa PostgreSQL 16
+O workflow `Pronto Rewards PostgreSQL Isolated` usa PostgreSQL 16
 num contentor temporário do GitHub Actions. Instala os dois ficheiros SQL
 contra um conjunto mínimo de contratos das tabelas já existentes e executa:
 
-- \`tests/sql/loyalty-phase10-tests.sql\`: isolamento de empresas,
+- `tests/sql/loyalty-phase10-tests.sql`: isolamento de empresas,
   consentimento e revogação, visita paga única, atribuição, devolução,
   auditoria e livro imutável;
-- \`tests/sql/loyalty-phase10-reservation-tests.sql\`: saldo suficiente,
+- `tests/sql/loyalty-phase10-reservation-tests.sql`: saldo suficiente,
   reserva repetida, bloqueio de saldo negativo, libertação, recuperação,
   consumo apenas após pagamento e devolução subsequente.
 
-Os testes são **descartáveis** e usam \`BEGIN … ROLLBACK\`. Não substituem
+Os testes são **descartáveis** e usam `BEGIN … ROLLBACK`. Não substituem
 testes de integração no esquema integral de produção, concorrência
 com duas transacções reais e validação da cobrança/IVA. O PR continua
 em rascunho até essas lacunas estarem resolvidas.
