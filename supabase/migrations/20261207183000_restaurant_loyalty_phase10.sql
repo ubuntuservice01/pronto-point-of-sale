@@ -327,22 +327,47 @@ begin
    values(p_business,(p_data->>'enabled')::boolean,actor)
   on conflict(business_id) do update set enabled=excluded.enabled,updated_by=excluded.updated_by,updated_at=now();
  elsif p_action='pause' then
-  if (p_data->>'rule_key') is null or coalesce(p_data->>'expected_version','') !~ '^[1-9][0-9]{0,8} not in ('visit','frequency') or (p_data->>'points')::integer not between 1 and 100000
-   or (p_data->>'min_spend_cents')::bigint<1 or (p_data->>'visits_required')::integer not between 1 and 100
+  if (p_data->>'rule_key') is null
+   or coalesce(p_data->>'expected_version','') !~ '^[1-9][0-9]{0,8}$'
+   or p_data-array['rule_key','expected_version']<>'{}'::jsonb then
+    raise exception 'loyalty_rule_invalid' using errcode='22023'; end if;
+  existing_rule:=(p_data->>'rule_key')::uuid;
+  expected_version:=(p_data->>'expected_version')::integer;
+  perform pg_advisory_xact_lock(hashtextextended(p_business::text||existing_rule::text,0));
+  select * into previous_rule from pronto_private.loyalty_rule_versions
+   where business_id=p_business and branch_id=p_branch and rule_key=existing_rule
+   order by version desc limit 1;
+  if not found or previous_rule.version<>expected_version then
+   raise exception 'loyalty_rule_changed' using errcode='40001'; end if;
+  if not previous_rule.enabled then
+   raise exception 'loyalty_rule_already_paused' using errcode='22023'; end if;
+  next_version:=previous_rule.version+1;
+  insert into pronto_private.loyalty_rule_versions
+   (business_id,branch_id,rule_key,version,enabled,kind,min_spend_cents,visits_required,
+    window_days,points,priority,starts_at,ends_at,created_by)
+  values(p_business,p_branch,existing_rule,next_version,false,previous_rule.kind,
+   previous_rule.min_spend_cents,previous_rule.visits_required,previous_rule.window_days,
+   previous_rule.points,previous_rule.priority,now(),null,actor);
+ elsif p_action='rule' then
+  if (p_data->>'kind') not in ('visit','frequency')
+   or (p_data->>'points')::integer not between 1 and 100000
+   or (p_data->>'min_spend_cents')::bigint<1
+   or (p_data->>'visits_required')::integer not between 1 and 100
    or (p_data->>'window_days')::integer not between 1 and 365 then
-    raise exception 'loyalty_invalid_rule' using errcode='22023'; end if;
+   raise exception 'loyalty_invalid_rule' using errcode='22023'; end if;
   existing_rule:=coalesce((p_data->>'rule_key')::uuid,gen_random_uuid());
   perform pg_advisory_xact_lock(hashtextextended(p_business::text||existing_rule::text,0));
   select coalesce(max(version),0)+1 into next_version from pronto_private.loyalty_rule_versions
    where business_id=p_business and rule_key=existing_rule;
   insert into pronto_private.loyalty_rule_versions
    (business_id,branch_id,rule_key,version,kind,min_spend_cents,visits_required,window_days,points,priority,created_by)
-  values(p_business,p_branch,existing_rule,next_version,p_data->>'kind',(p_data->>'min_spend_cents')::bigint,
-   (p_data->>'visits_required')::integer,(p_data->>'window_days')::integer,
-   (p_data->>'points')::integer,coalesce((p_data->>'priority')::integer,0),actor) returning * into new_rule;
+  values(p_business,p_branch,existing_rule,next_version,p_data->>'kind',
+   (p_data->>'min_spend_cents')::bigint,(p_data->>'visits_required')::integer,
+   (p_data->>'window_days')::integer,(p_data->>'points')::integer,
+   coalesce((p_data->>'priority')::integer,0),actor) returning * into new_rule;
   if (new_rule.kind='visit' and new_rule.visits_required<>1) or
    (new_rule.kind='frequency' and new_rule.visits_required<2) then
-   raise exception 'loyalty_invalid_rule' using errcode='22023'; end if;
+    raise exception 'loyalty_invalid_rule' using errcode='22023'; end if;
  end if;
  insert into public.pronto_audit_events(business_id,actor_id,event,payload)
  values(p_business,actor,'restaurant.loyalty_'||p_action,
