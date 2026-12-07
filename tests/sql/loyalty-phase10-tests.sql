@@ -76,19 +76,25 @@ begin
  begin
   update pronto_private.loyalty_ledger set points_delta=999 where kind='grant';
   raise exception 'ledger accepted mutation';
- exception when insufficient_privilege then null; end;
+ exception when others then
+  if SQLSTATE <> '42501' then raise; end if;
+ end;
  -- A different business/branch never accesses the member via staff RPC.
  begin
   perform public.pronto_restaurant_loyalty(
    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',f,'snapshot','{}'::jsonb);
   raise exception 'cross-tenant branch allowed';
- exception when insufficient_privilege then null; end;
+ exception when others then
+  if SQLSTATE <> '42501' then raise; end if;
+ end;
  -- No arbitrary credential can view the member balance.
  raise notice 'LOYTEST: wrong secret';
  begin
   perform public.pronto_restaurant_guest_loyalty(slug,repeat('b',64),'snapshot','{}'::jsonb);
   raise exception 'wrong guest credential allowed';
- exception when insufficient_privilege then null; end;
+ exception when others then
+  if SQLSTATE <> '42501' then raise; end if;
+ end;
  -- The QR alone reveals nothing.
  begin
   perform public.pronto_restaurant_guest_loyalty(slug,repeat('a',64),'consent','{"marketing":123}'::jsonb);
