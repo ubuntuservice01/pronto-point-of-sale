@@ -1,4 +1,5 @@
 import {createRestaurantGuestAdmin} from './restaurant-guest-admin.js';
+import {restaurantOrderNoticeCount} from './restaurant-service-notices.js';
 import {menuInput} from './restaurant-menu.js';
 import {openHumanResources} from './human-resources.js';
 import {renderHeaderAnnouncements} from './header-announcements.js';
@@ -615,7 +616,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const refreshAlertBadges=()=>{
   const count=authorizedView('alerts')?inventoryNotificationSummary(inventory,grant.businessType==='pharmacy'?90:alertDays,grant.businessType).total:0;
-  const total=count+(guestAdmin?.getQueue()?.pending_count||0)+(guestAdmin?.getOrders()?.pending_count||0)+Object.keys(noticeViews).reduce((sum,target)=>
+  const total=count+(guestAdmin?.getQueue()?.pending_count||0)+restaurantOrderNoticeCount(guestAdmin?.getOrders())+Object.keys(noticeViews).reduce((sum,target)=>
    sum+(canViewBranchNotices(target)?branchNotices[target].head?.total||0:0),0);
   for(const [selector,value] of [['[data-shop-alert-count]',count],['[data-shop-bell-count]',total]]){
    root.querySelectorAll(selector).forEach(badge=>{
@@ -2830,6 +2831,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const value=name=>String(fields.get(name)||'').trim();
    let payload;
    if(command==='table_create')payload={name:value('name')};
+   else if(command==='guest_item_deliver'){
+    if(!tab||tab.state!=='open')return;
+    const item=tab.items.find(row=>row.id===value('item_id'));
+    if(!item?.guest_order_id||item.kitchen_status!=='ready'||item.counter_status!=='pending')
+     return showMessage('Actualize a comanda e confirme que o artigo está pronto para entregar.',true);
+    payload={tab_id:tabId,item_id:item.id};
+   }
    else if(command==='kitchen_cancel'){
     if(!tab||tab.state!=='open')return;
     const reason=value('reason');
@@ -2837,9 +2845,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     payload={tab_id:tabId,item_id:value('item_id'),reason};
    }else if(command==='kitchen_update'){
     if(!tab||tab.state!=='open')return;
+    const item=tab.items.find(row=>row.id===value('item_id'));
+    if(!item||!['queued','preparing'].includes(item.kitchen_status)||
+     value('status')!==(item.kitchen_status==='queued'?'preparing':'ready')||
+     (view==='kitchen'&&item.service_sector==='bar'))return showMessage('O estado da preparação mudou. Actualize a fila.',true);
     payload={tab_id:tabId,item_id:value('item_id'),status:value('status')};
    }else if(command==='tab_pay'){
     if(!tab||tab.state!=='open')return;
+    if(Number(form.dataset.restaurantTotal)!==tab.total_cents)return showMessage('O total mudou. Actualize a comanda antes de cobrar.',true);
     const method=value('method'),confirmed=fields.has('confirmed'),shift=session();
     if(!shift&&cashState?.policy.openingRequired!==false)return showMessage('Abra o caixa antes de cobrar.',true);
     if(method!=='cash'&&!confirmed)return showMessage('Confirme o recebimento digital antes de fechar.',true);
@@ -2860,9 +2873,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(busy)return;
    busy=true;
    try{
-    const result=await (command==='kitchen_cancel'?
+    const result=await (command==='guest_item_deliver'?
+     client.restaurantGuestItemDeliver(scope.business_id,scope.branch_id,payload.tab_id,payload.item_id):command==='kitchen_cancel'?
      client.kitchenCancel(scope.business_id,scope.branch_id,payload.tab_id,payload.item_id,payload.reason):
      client.restaurantAction(command,{...scope,operation_id:pendingRestaurant.id}));
+    if(signal.aborted||client.isScreenLocked?.()||scope.business_id!==grant.id||scope.branch_id!==branchId)return;
     pendingRestaurant=null;
     if(command==='tab_open'&&view==='restaurant'&&typeof result?.id==='string')restaurantSelection='tab:'+result.id;
     if(command==='tab_pay'||command==='tab_cancel')restaurantSelection='';
@@ -2881,10 +2896,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     try{await refresh();}catch{return showMessage('Operação confirmada. Actualize para ver o registo.',true);}
     showMessage({table_create:'Mesa adicionada.',tab_open:'Atendimento aberto.',item_add:'Pedido registado.',
      kitchen_update:'Estado da cozinha actualizado.',kitchen_cancel:'Pedido da cozinha cancelado.',tab_cancel:'Atendimento cancelado.',
-     bill_request:'Conta pedida.',bill_resume:'Atendimento retomado.',counter_deliver:'Entrega registada.',
+     bill_request:'Conta pedida.',bill_resume:'Atendimento retomado.',counter_deliver:'Entrega registada.',guest_item_deliver:'Entrega registada.',
      counter_cancel:'Cancelamento registado.',counter_review:'Decisão registada.'}[command]);
    }catch(error){
     const messages={restaurant_total_changed:'O total mudou. Actualize a comanda antes de cobrar.',
+     restaurant_fiscal_changed:'A configuração fiscal mudou após a confirmação. Peça ao responsável para resolver a configuração antes de cobrar esta comanda.',
+     restaurant_product_changed:'A unidade de um artigo mudou após a confirmação. Peça ao responsável para resolver o catálogo antes de cobrar.',
+     restaurant_delivery_not_ready:'O artigo ainda não está pronto para entrega. Actualize a comanda.',
+     restaurant_cancel_requires_review:'O cancelamento deste artigo exige revisão pelo responsável.',
      restaurant_kitchen_pending:'Ainda há pedidos em preparação.',
      restaurant_invalid_kitchen_status:'O estado do pedido da cozinha mudou. Actualize a lista.',
      restaurant_counter_pending:'Ainda há entregas ou cancelamentos por resolver.',
@@ -3653,9 +3672,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   kitchenRefreshBusy=true;
   try{
    const next=await client.restaurantSnapshot(business,branch);
-   if(['kitchen','restaurant','counter'].includes(view)&&!busy&&!accessBlocked&&grant.id===business&&branchId===branch&&
+   if(['kitchen','restaurant','counter'].includes(view)&&!busy&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===business&&branchId===branch&&
     JSON.stringify(next)!==JSON.stringify(restaurant)){
-    if(root.querySelector('form :focus, details[open]')){
+    const focused=document.activeElement;
+    if((root.contains(focused)&&focused?.closest('form'))||root.querySelector('details[open]')){
+     restaurant=next;
      refreshKitchenStatuses(root,next.tabs);
      return;
     }

@@ -3,6 +3,16 @@ import {createRestaurantCart,normalizeRestaurantCart,addRestaurantCartItem,updat
 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const endedSessions=new Set(['rejected','blocked','expired','revoked','closed']);
+const orderStatuses=new Set(['pending','accepted','partially_accepted','rejected','cancelled']);
+const serviceStatuses=new Set(['queued','preparing','ready','delivered','cancelled']);
+const orderLabels={pending:'A aguardar confirmação do balcão',accepted:'Pedido aceite pelo balcão',partially_accepted:'Pedido aceite parcialmente',rejected:'Pedido rejeitado pelo balcão',cancelled:'Pedido sem efeito'};
+const decisionLabels={pending:'A aguardar decisão',accepted:'Aceite pelo balcão',rejected:'Rejeitado pelo balcão'};
+const serviceLabels={queued:'Na fila de preparação',preparing:'Em preparação',ready:'Pronto',delivered:'Entregue',cancelled:'Artigo cancelado'};
+const timestamp=value=>new Date(value).toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'});
+const validDate=value=>typeof value==='string'&&value.length<=40&&Number.isFinite(Date.parse(value));
+const nullableDate=value=>value===null||validDate(value);
+const textValue=(value,max)=>typeof value==='string'&&Array.from(value).length<=max;
+const cents=value=>Number.isSafeInteger(value)&&value>=0&&value<=999999999;
 const money=value=>(value/100).toLocaleString('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2})+' MT';
 const notice='O restaurante utiliza o nome e o WhatsApp para identificar e acompanhar este atendimento. O contacto é declarado por si e não fica automaticamente verificado. Esta autorização não inclui mensagens de marketing.';
 
@@ -17,13 +27,34 @@ export function createPendingRestaurantOrderStore({storage=globalThis.sessionSto
 }
 
 export function normalizeRestaurantGuestOrder(value){
- if(!value||!uuid.test(value.id||'')||!uuid.test(value.key||'')||!['pending','cancelled'].includes(value.status)||!Number.isFinite(Date.parse(value.created_at))||!Number.isSafeInteger(value.total_cents)||value.total_cents<0||!Array.isArray(value.items)||!value.items.length||value.items.length>20)throw Error('restaurant_order_response');
- const items=value.items.map(item=>{
-  if(typeof item.name!=='string'||!Number.isFinite(Number(item.quantity))||Number(item.quantity)<=0||!Number.isSafeInteger(item.line_total_cents)||item.line_total_cents<0||!Array.isArray(item.extras))throw Error('restaurant_order_response');
-  return {name:item.name,quantity:Number(item.quantity),unit:String(item.unit||''),line_total_cents:item.line_total_cents,note:String(item.note||''),extras:item.extras.map(extra=>({name:String(extra.name||''),quantity:Number(extra.quantity)||1}))};
+ if(!value||!uuid.test(value.id||'')||!uuid.test(value.key||'')||!orderStatuses.has(value.status)||!validDate(value.created_at)||
+  !Number.isSafeInteger(value.revision)||value.revision<1||value.revision>2147483647||typeof value.actionable!=='boolean'||
+  !nullableDate(value.decided_at)||(value.reason!==null&&!textValue(value.reason,180))||!cents(value.total_cents)||value.total_cents<1||
+  (value.accepted_total_cents!==null&&!cents(value.accepted_total_cents))||!Array.isArray(value.items)||!value.items.length||value.items.length>20)throw Error('restaurant_order_response');
+ const items=value.items.map((item,index)=>{
+  if(!textValue(item?.name,200)||!textValue(item.unit,30)||!Number.isFinite(item.quantity)||item.quantity<=0||item.quantity>20||
+   !cents(item.line_total_cents)||item.line_total_cents<1||!textValue(item.note,300)||item.line_index!==index||
+   !['pending','accepted','rejected'].includes(item.decision_status)||(item.service_status!==null&&!serviceStatuses.has(item.service_status))||
+   !['preparing_at','ready_at','delivered_at','cancelled_at'].every(key=>nullableDate(item[key]))||!Array.isArray(item.extras)||item.extras.length>15)throw Error('restaurant_order_response');
+  if(item.decision_status!=='accepted'&&(item.service_status!==null||['preparing_at','ready_at','delivered_at','cancelled_at'].some(key=>item[key]!==null)))throw Error('restaurant_order_response');
+  const extras=item.extras.map(extra=>{
+   if(!textValue(extra?.name,80)||!Number.isInteger(extra.quantity)||extra.quantity<1||extra.quantity>5)throw Error('restaurant_order_response');
+   return {name:extra.name,quantity:extra.quantity};
+  });
+  return {name:item.name,quantity:item.quantity,unit:item.unit,line_total_cents:item.line_total_cents,note:item.note,extras,
+   line_index:item.line_index,decision_status:item.decision_status,service_status:item.service_status,
+   preparing_at:item.preparing_at,ready_at:item.ready_at,delivered_at:item.delivered_at,cancelled_at:item.cancelled_at};
  });
  if(items.reduce((sum,item)=>sum+item.line_total_cents,0)!==value.total_cents)throw Error('restaurant_order_response');
- return {id:value.id,key:value.key,status:value.status,actionable:value.actionable===true,invalid_reason:value.invalid_reason||null,created_at:value.created_at,total_cents:value.total_cents,items};
+ const accepted=items.filter(item=>item.decision_status==='accepted'),decided=['accepted','partially_accepted','rejected'].includes(value.status);
+ if(!decided&&(value.revision!==1||value.decided_at!==null||value.reason!==null||value.accepted_total_cents!==null||items.some(item=>item.decision_status!=='pending')))throw Error('restaurant_order_response');
+ if(decided&&(value.revision<2||value.decided_at===null||value.actionable||items.some(item=>item.decision_status==='pending')||
+  accepted.reduce((sum,item)=>sum+item.line_total_cents,0)!==value.accepted_total_cents))throw Error('restaurant_order_response');
+ if(value.status==='accepted'&&accepted.length!==items.length||value.status==='partially_accepted'&&(!accepted.length||accepted.length===items.length)||value.status==='rejected'&&accepted.length)throw Error('restaurant_order_response');
+ if(['partially_accepted','rejected'].includes(value.status)&&(!value.reason||Array.from(value.reason.trim()).length<3))throw Error('restaurant_order_response');
+ if(value.status==='cancelled'&&value.actionable)throw Error('restaurant_order_response');
+ return {id:value.id,key:value.key,status:value.status,revision:value.revision,actionable:value.actionable,invalid_reason:value.invalid_reason||null,
+  created_at:value.created_at,decided_at:value.decided_at,reason:value.reason,total_cents:value.total_cents,accepted_total_cents:value.accepted_total_cents,items};
 }
 
 export function restaurantOrderError(error){
@@ -81,9 +112,26 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  function history(){
   const section=make('section',null,'restaurant-order-history');section.append(make('h2','Os meus pedidos'));
   if(!orders.length)section.append(make('p','Ainda não há pedidos registados nesta sessão.','guest-note'));
-  for(const order of orders){const card=make('article',null,'restaurant-order-record');card.dataset.orderId=order.id;const title=make('h3',order.status==='cancelled'?'Pedido cancelado':'A aguardar confirmação do balcão');card.append(title,make('p',new Date(order.created_at).toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'}),'guest-note'));
-   for(const item of order.items){card.append(make('p',item.quantity+' '+item.unit+' · '+item.name+' · '+money(item.line_total_cents)));for(const extra of item.extras)card.append(make('p','Extra: '+extra.name+' × '+extra.quantity,'guest-note'));if(item.note)card.append(make('p','Observação: '+item.note,'guest-note'));}
-   card.append(make('strong','Total do pedido: '+money(order.total_cents)));
+  for(const order of orders){
+   const card=make('article',null,'restaurant-order-record');card.dataset.orderId=order.id;card.dataset.orderState=order.status;
+   card.append(make('h3',orderLabels[order.status]),make('p','Enviado em '+timestamp(order.created_at),'guest-note'));
+   if(order.decided_at)card.append(make('p','Decisão do balcão em '+timestamp(order.decided_at),'guest-note'));
+   if(order.reason){const reason=make('p','Motivo comunicado pelo balcão: '+order.reason,'restaurant-order-reason');reason.dataset.orderReason='';card.append(reason);}
+   for(const item of order.items){
+    const line=make('section',null,'restaurant-order-receipt-line');line.dataset.orderLine=String(item.line_index);line.dataset.decisionState=item.decision_status;
+    line.append(make('h4',item.quantity+' '+item.unit+' · '+item.name),make('p','Valor solicitado para esta linha: '+money(item.line_total_cents),'guest-note'));
+    const decision=make('p',order.status==='cancelled'?'Pedido sem efeito':decisionLabels[item.decision_status],'restaurant-order-decision-label');line.append(decision);
+    if(item.service_status){const service=make('p',serviceLabels[item.service_status],'restaurant-order-service');service.dataset.orderService=item.service_status;line.append(service);
+     const timeField={preparing:'preparing_at',ready:'ready_at',delivered:'delivered_at',cancelled:'cancelled_at'}[item.service_status];
+     if(timeField&&item[timeField])line.append(make('p','Registado em '+timestamp(item[timeField]),'guest-note'));
+    }
+    for(const extra of item.extras)line.append(make('p','Extra: '+extra.name+' × '+extra.quantity,'guest-note'));
+    if(item.note)line.append(make('p','Observação: '+item.note,'guest-note'));card.append(line);
+   }
+   const totals=make('dl',null,'restaurant-order-receipt-totals'),requested=make('dd',money(order.total_cents)),confirmed=make('dd',order.accepted_total_cents===null?'Sem confirmação':money(order.accepted_total_cents));
+   requested.dataset.orderRequested='';confirmed.dataset.orderAccepted='';totals.append(make('dt','Valor solicitado'),requested,make('dt','Valor confirmado pelo balcão'),confirmed);card.append(totals);
+   if(order.items.some(item=>item.service_status==='cancelled'))card.append(make('p','O valor confirmado corresponde à decisão inicial. Há artigos cancelados depois dessa decisão; confirme o acerto com o balcão.','guest-note'));
+   else if(order.accepted_total_cents!==null)card.append(make('p','O pagamento é tratado pelo balcão.','guest-note'));
    if(order.status==='pending')card.append(make('p',order.actionable?'O balcão irá conferir o pedido antes de aceitar.':'Este pedido precisa de verificação pelo balcão antes de continuar.','guest-note'));
    section.append(card);
   }
@@ -92,7 +140,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  function renderTerminal(){
   if(stopped||!terminalRecovery){root.replaceChildren();return;}
   const panel=make('section',null,'restaurant-order-panel');panel.dataset.orderTerminal='';panel.append(make('h2','A sessão terminou'));
-  const message=terminalBusy?'A consultar o resultado do último envio…':({inactive:'O pedido foi registado e já não tem efeito nesta sessão.',found:'O pedido foi registado. Confirme a situação com o balcão.',missing:'Não foi encontrado um pedido com esta referência. Pode voltar a consultar o resultado ou pedir ajuda ao balcão.',error:'Não foi possível confirmar o resultado. Verifique a ligação e tente novamente.'})[terminalOutcome]||'Um envio anterior ficou por confirmar. Pode consultar apenas o resultado desse envio.';
+  const message=terminalBusy?'A consultar o resultado do último envio…':({found:'O pedido foi registado. Confirme a situação com o balcão.',missing:'Não foi encontrado um pedido com esta referência. Pode voltar a consultar o resultado ou pedir ajuda ao balcão.',error:'Não foi possível confirmar o resultado. Verifique a ligação e tente novamente.'})[terminalOutcome]||'Um envio anterior ficou por confirmar. Pode consultar apenas o resultado desse envio.';
   const status=make('p',message);status.setAttribute('role','status');panel.append(status);
   if(!terminalResolved){const check=action('Consultar resultado do último envio','terminal-recover',true);check.disabled=terminalBusy||windowObject.navigator?.onLine===false;panel.append(check);}
   if(windowObject.navigator?.onLine===false)panel.append(make('p','Sem internet. Volte a consultar quando recuperar a ligação.','guest-note'));
@@ -107,8 +155,8 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
    if(!response||!Array.isArray(response.orders)||response.orders.length>1)throw Error('restaurant_order_response');
    const receipt=response.orders[0];
    if(!receipt){terminalOutcome='missing';return;}
-   if(receipt.key!==key||!uuid.test(receipt.id||'')||!['pending','cancelled'].includes(receipt.status)||typeof receipt.actionable!=='boolean')throw Error('restaurant_order_response');
-   terminalOutcome=receipt.status==='cancelled'||!receipt.actionable?'inactive':'found';
+   if(receipt.key!==key||!uuid.test(receipt.id||'')||!orderStatuses.has(receipt.status)||typeof receipt.actionable!=='boolean')throw Error('restaurant_order_response');
+   terminalOutcome='found';
    terminalResolved=ensureStore().clear(slug,sessionId,key);
   }catch(error){if(!currentTerminal(sessionId,epoch)||error.name==='AbortError')return;terminalOutcome='error';}
   finally{if(currentTerminal(sessionId,epoch)){terminalBusy=false;renderTerminal();}}
@@ -162,7 +210,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
  function completed(order){
   if(record&&order.key!==record.key)throw Error('restaurant_order_response');
   const cleared=ensureStore().clear(slug,scope,order.key);record=cleared?null:{version:1,key:order.key};payload=null;recoveryChecked=false;phase=cleared?'idle':'uncertain';cart=menu?createRestaurantCart(menu):null;
-  orders=[order,...orders.filter(item=>item.id!==order.id)].slice(0,20);feedback=order.status==='pending'?'Pedido registado. Aguarda confirmação do balcão.':'Este pedido foi cancelado. Confirme o atendimento com o balcão.';
+  orders=[order,...orders.filter(item=>item.id!==order.id)].slice(0,20);feedback=order.status==='pending'?'Pedido registado. Aguarda confirmação do balcão.':orderLabels[order.status]+'. Consulte a decisão nos seus pedidos.';
   if(!cleared)feedback+=' O navegador não conseguiu concluir a recuperação. Consulte novamente o resultado antes de preparar outro envio.';
  }
  async function recover(){
@@ -207,7 +255,7 @@ export function mountRestaurantOrder({root,menuRoot,slug,client,storage,cryptoOb
   if(!scope)return;
   if(name==='recover'){await recover();return;}
   if(name==='history'){
-   if(['loading','submitting','recovering'].includes(phase))return;const id=scope,epoch=generation;
+   if(['loading','submitting','recovering'].includes(phase))return;const id=scope,epoch=++generation;
    try{const result=await readOrders(null,epoch,id);if(result){orders=result;render();}}catch(error){if(current(id,epoch)){feedback=restaurantOrderError(error);render();}}return;
   }
   if(name==='retry'&&record&&recoveryChecked){if(payload)await submit({retry:true});else await loadMenu({recompose:true});return;}

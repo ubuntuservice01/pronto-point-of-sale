@@ -13,6 +13,9 @@ vendas, pagamentos ou documentos fiscais. A decisão do balcão e o encaminhamen
 para cozinha/bar pertencem à Fase 06. A previsão por fila e capacidade pertence
 à Fase 07; acompanhamento completo, chamadas e conta à Fase 08.
 
+A continuação implementada de confirmação, preparação e entrega está descrita
+em `restaurant-counter-preparation-phase-06.md`.
+
 ## Utilização
 
 1. O cliente lê o QR permanente e consulta/pesquisa a ementa. Antes da autorização,
