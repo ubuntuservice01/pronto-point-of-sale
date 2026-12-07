@@ -157,9 +157,9 @@ produção nem outra aplicação administrativa.
 
 ## Migrações
 
-1. `20261207123930_restaurant_preparation_eta.sql`: configuração, cálculo,
+1. `20261207140519_restaurant_preparation_eta.sql`: configuração, cálculo,
    histórico, projecção, captura inicial, prioridade e RPCs de previsão.
-2. `20261207124415_restaurant_kitchen_eta_queue.sql`: paginação autorizada da
+2. `20261207140534_restaurant_kitchen_eta_queue.sql`: paginação autorizada da
    cozinha por estado e prioridade, mantendo os endpoints anteriores.
 
 São migrações aditivas. A interface anterior continua a funcionar com as novas
@@ -189,3 +189,29 @@ Os resultados finais de CI, instalação e publicação são registados no Pull
 Request desta fase. Uma compilação local ou um push não constitui confirmação
 de publicação: a entrega exige conferir o commit sincronizado e os ficheiros
 efectivamente servidos pelo endereço publicado.
+
+## Instalação definitiva
+
+As duas migrações foram instaladas no projecto `prontopos` em 7 de Dezembro de
+2026, após autorização específica para a instalação de produção, integração do
+PR #138 e publicação da Fase 07. Os nomes acima correspondem às versões
+registadas pelo servidor; o conteúdo SQL é exactamente o aprovado.
+
+- Motor ETA: SHA-256 `b6e0b98613baa053f888e502655b4121336d7a56b759d57109f572bef08aa950`.
+- Fila da cozinha: SHA-256 `5a14c21b9a5786029385fc92aa356e384d96e4b5557f9bf79bff239d18b8dd7a`.
+
+As duas suites SQL da Fase 07 e cinco suites de regressão passaram também no
+esquema instalado, com dados sintéticos e rollback. A revisão independente
+confirmou as duas tabelas privadas com RLS, os treze auxiliares sem acesso dos
+perfis da aplicação, as cinco RPCs com grants explícitos, os três triggers
+activos e os índices/constraints válidos. As chamadas HTTP sem autorização
+foram rejeitadas nas cinco RPCs. Não ficaram empresas ou planos sintéticos.
+
+Os novos avisos do advisor correspondem às RPCs privilegiadas deliberadas,
+às duas tabelas privadas fechadas por RLS sem políticas públicas e aos índices
+novos ainda sem utilização normal. Não foram introduzidas chaves estrangeiras
+sem índice nem índices duplicados; o advisor de saúde não reportou problemas.
+Os avisos preexistentes do projecto permanecem fora desta alteração.
+
+O estado de integração e a verificação do endereço publicado são registados
+no PR #138.
