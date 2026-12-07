@@ -336,11 +336,31 @@ begin
    values(p_business,(p_data->>'enabled')::boolean,actor)
   on conflict(business_id) do update set enabled=excluded.enabled,updated_by=excluded.updated_by,updated_at=now();
  elsif p_action='reward_create' then
-  -- Financial rewards are not offered until fiscal checkout integration is verified.
-  if (p_data->>'name') is null or length(btrim(p_data->>'name')) not between 3 and 120
-   or (p_data->>'points_cost') is null or
-    coalesce(p_data->>'points_cost','') !~ '^[1-9][0-9]{0,6}
-  if (p_data->>'rule_key') is null
+  if jsonb_typeof(p_data->'name')<>'string'
+    or length(btrim(p_data->>'name')) not between 3 and 120
+    or coalesce(p_data->>'points_cost','') !~ '^[1-9][0-9]{0,6}$'
+    or length(coalesce(p_data->>'description',''))>1000
+    or p_data-array['name','description','points_cost']<>'{}'::jsonb then
+   raise exception 'loyalty_invalid_reward' using errcode='22023'; end if;
+  insert into pronto_private.loyalty_rewards
+   (business_id,branch_id,name,description,kind,points_cost,enabled)
+  values(p_business,p_branch,btrim(p_data->>'name'),coalesce(p_data->>'description',''),
+   'benefit',(p_data->>'points_cost')::integer,false)
+  returning id into existing_rule;
+ elsif p_action='reward_toggle' then
+  if coalesce(p_data->>'reward_id','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+   or jsonb_typeof(p_data->'enabled')<>'boolean'
+   or p_data-array['reward_id','enabled']<>'{}'::jsonb then
+    raise exception 'loyalty_invalid_reward' using errcode='22023'; end if;
+  update pronto_private.loyalty_rewards r
+   set enabled=(p_data->>'enabled')::boolean
+   where r.id=(p_data->>'reward_id')::uuid and r.business_id=p_business
+    and r.branch_id=p_branch and r.kind='benefit'
+  returning id into existing_rule;
+  if existing_rule is null then
+    raise exception 'loyalty_reward_not_found' using errcode='42501'; end if;
+ elsif p_action='pause' then
+  if coalesce(p_data->>'rule_key','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
    or coalesce(p_data->>'expected_version','') !~ '^[1-9][0-9]{0,8}$'
    or p_data-array['rule_key','expected_version']<>'{}'::jsonb then
     raise exception 'loyalty_rule_invalid' using errcode='22023'; end if;
