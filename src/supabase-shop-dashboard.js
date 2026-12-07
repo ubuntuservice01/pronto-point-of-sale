@@ -2204,6 +2204,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(action==='configure'&&!await confirmShop('Confirmar alteração do programa de pontos da empresa?'))return;
    if(action==='verify'&&!await confirmShop('Confirmou presencialmente a referência e o contacto deste cliente?'))return;
    if(action==='pause'&&!await confirmShop('Suspender esta campanha a partir de agora? Os pontos já atribuídos serão preservados.'))return;
+   if(action==='reward_toggle'&&!await confirmShop('Confirmar a alteração da disponibilidade deste benefício não monetário?'))return;
    const same=()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===business&&branchId===branch&&view==='restaurant';
    busy=true;
    try{

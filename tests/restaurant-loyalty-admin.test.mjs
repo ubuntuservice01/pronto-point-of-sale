@@ -49,3 +49,23 @@ test('campaign suspension validates version and identity without deleting rules'
   rules:[{rule_key:id,version:2,enabled:true,kind:'visit',points:5,min_spend_cents:100,visits_required:1,window_days:30}]});
  assert.match(html,/Suspender/);
 });
+
+test('only non-financial rewards can be authored in merchant form',()=>{
+ assert.deepEqual(parse({name:'Atendimento VIP',description:'Prioridade de atendimento',points_cost:'3'},'reward_create'),
+  {name:'Atendimento VIP',description:'Prioridade de atendimento',points_cost:3});
+ assert.throws(()=>parse({name:'X',description:'',points_cost:'3'},'reward_create'));
+ assert.throws(()=>parse({name:'Prémio',description:'',points_cost:'0'},'reward_create'));
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ assert.deepEqual(parse({reward_id:id,enabled:'true'},'reward_toggle'),{reward_id:id,enabled:true});
+ assert.throws(()=>parse({reward_id:'fake',enabled:'true'},'reward_toggle'));
+});
+test('merchant sees only benefit names escaped and catalog activation controls',()=>{
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ const state={enabled:true,total_members:0,total_visits:0,points_issued:0,rules:[],
+  rewards:[{id,name:'<svg onload=alert(1)>',points_cost:3,enabled:false}]};
+ const html=renderRestaurantLoyaltyAdmin(state,{role:'owner'});
+ assert.ok(!html.includes('<svg'));
+ assert.match(html,/Criar benefício/);
+ assert.match(html,/Activar/);
+ assert.doesNotMatch(renderRestaurantLoyaltyAdmin(state,{role:'cashier'}),/Criar benefício/);
+});

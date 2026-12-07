@@ -46,8 +46,18 @@ begin
  update pronto_private.restaurant_tabs set state='paid',closed_at=now(),sale_id=sale1 where id=tab1;
  if (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger
   where business_id=b and member_id=member)<>5 then raise exception 'seed grant failed'; end if;
+ perform public.pronto_restaurant_loyalty(b,f,'reward_create',
+   '{"name":"Benefício de fidelização","description":"Atendimento preferencial","points_cost":3}'::jsonb);
+ -- The new catalogue reward is inactive until authorised by management.
+ if (select count(*) from pronto_private.loyalty_rewards where business_id=b and enabled)<>0
+  then raise exception 'reward must start inactive'; end if;
+ delete from pronto_private.loyalty_rewards where business_id=b;
  insert into pronto_private.loyalty_rewards(id,business_id,branch_id,name,kind,points_cost,enabled)
- values(reward,b,f,'Benefício de fidelização','benefit',3,true);
+ values(reward,b,f,'Benefício de fidelização','benefit',3,false);
+ perform public.pronto_restaurant_loyalty(b,f,'reward_toggle',
+  jsonb_build_object('reward_id',reward,'enabled',true));
+ if not exists(select 1 from pronto_private.loyalty_rewards where id=reward and enabled)
+  then raise exception 'reward toggle failed'; end if;
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'reserve',
   jsonb_build_object('request_key',key1,'tab_id',tab2,'reward_id',reward));
  if response->>'status'<>'reserved' or response->>'remaining_points'<>'2' then
