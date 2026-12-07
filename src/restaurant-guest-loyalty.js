@@ -109,8 +109,8 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
   loading=true;const token=++seq;render();
   void (async()=>{
    try{
-    requests=normalizeLoyaltyRequests(await client.rewardRequests(slug,action,data,{signal}));
-    if(current(token)){error='';if(rewardId)requestKeys.delete(rewardId);}
+    const response=normalizeLoyaltyRequests(await client.rewardRequests(slug,action,data,{signal}));
+    if(current(token)){requests=response;error='';if(rewardId)requestKeys.delete(rewardId);}
    }catch{if(current(token)){error='Não foi possível confirmar o pedido. Actualize o estado antes de repetir.';}}
    finally{if(current(token)){loading=false;render();}}
   })();
