@@ -124,3 +124,35 @@ test('invalid API data and rate limits fail closed without exposing backend deta
  const limited=fixture(()=>response({message:'restaurant_guest_rate_limited'},429));await assert.rejects(limited.client.request(slug),/rate_limited/);
  assert.ok(!guestErrorMessage(Error('private secret value')).includes('private secret value'));
 });
+
+test('own terminal closure is optional, read only and strips payment/account data from the response',async()=>{
+ const closed={...pending,status:'closed',credential_rotated:true};
+ let payload={...closed,closure:{kind:'paid',closed_at:'2026-12-07T17:30:00Z',sale_id:otherSlug,total_cents:999999,customer:'OTHER CUSTOMER'}};
+ const {client,calls,saved}=fixture(call=>response(call.payload.p_action==='request'?pending:payload));
+ await client.request(slug);
+ const result=await client.resume(slug);
+ assert.deepEqual(result,{...closed,closure:{kind:'paid',closed_at:'2026-12-07T17:30:00Z'}});
+ assert.equal(calls.at(-1).payload.p_action,'status');
+ const persisted=JSON.stringify([...saved.values.values()]);
+ for(const text of ['paid','closed_at','OTHER CUSTOMER','999999',otherSlug])assert.ok(!persisted.includes(text));
+ payload={...closed,closure:{kind:'cancelled',closed_at:'2026-12-07T17:30:00Z'}};
+ assert.equal((await client.resume(slug)).closure.kind,'cancelled');
+ payload=closed;assert.deepEqual(await client.resume(slug),closed,'old servers return a generic closure without inferring payment');
+ payload={...closed,closure:null};assert.deepEqual(await client.resume(slug),closed);
+ payload={...closed,status:'expired'};assert.equal((await client.resume(slug)).closure,undefined);
+});
+
+test('a payment label requires consistent closed-session evidence and rejects malformed or unrelated closure',async()=>{
+ const closure={kind:'paid',closed_at:'2026-12-07T17:30:00Z'},base={...pending,status:'closed',credential_rotated:true,closure};
+ for(const value of [
+  {...base,status:'authorized'}, {...base,status:'expired'}, {...base,status:'revoked'}, {...base,status:'blocked'},
+  {...base,credential_rotated:false}, {...base,digital_enabled:true}, {...base,can_claim:true},
+  {...base,closure:{...closure,kind:'refunded'}}, {...base,closure:{...closure,closed_at:'invalid'}},
+  {...base,closure:{...closure,closed_at:'2026-12-07T18:05:00Z'}},
+  {...base,closure:{...closure,closed_at:'2026-12-07T18:06:00Z'}}, {...base,closure:{...closure,closed_at:0}},
+  {...base,closure:[]}, {...base,closure:'paid'}
+ ]){
+  const {client}=fixture(call=>response(call.payload.p_action==='request'?pending:value));
+  await client.request(slug);await assert.rejects(client.resume(slug),/guest_invalid_response/);
+ }
+});
