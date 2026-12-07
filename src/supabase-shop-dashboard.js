@@ -1,3 +1,4 @@
+import {menuInput} from './restaurant-menu.js';
 import {openHumanResources} from './human-resources.js';
 import {renderHeaderAnnouncements} from './header-announcements.js';
 import {openPersonalProfile,openStaffPersonalProfile} from './personal-profile.js';
@@ -112,7 +113,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    state.request++;
   }
  };
- let premiumScope=null,restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false,restaurantSelection='';
+ let menuScope=null,premiumScope=null,restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false,restaurantSelection='';
  const initialOperations=()=>{
   const today=maputoDate();
   return {filters:{...operationsPeriod('week',today),branchId:null,category:'all'},snapshot:null,branches:null,
@@ -343,7 +344,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
-  root.innerHTML=renderShopScreen({premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
+  root.innerHTML=renderShopScreen({menuSnapshot:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.snapshot:null,menuPhotos:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.photos:{},premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
@@ -420,11 +421,16 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const nextCatalog=loadSaleCatalog();
   data=await client.merchantSnapshot(grant.id,branchId,grant.businessType);
   if(view==='shift_handover')shiftHandover=await client.shiftHandoverSnapshot(grant.id,branchId);
-  premiumScope=null;
+  menuScope=null;premiumScope=null;
   if(grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)&&typeof client.restaurantPremiumStatus==='function'){
    const business=grant.id,branch=branchId;
    try{const status=await client.restaurantPremiumStatus(business,branch);
     if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)premiumScope={business,branch,status};
+    if(status?.status==='active'&&view==='restaurant'&&typeof client.restaurantMenu==='function'){
+     const snapshot=await client.restaurantMenu(business,branch),photos={};
+     await Promise.all((data?.products||[]).filter(p=>p.photoPath||p.photo_path).slice(0,200).map(async p=>{try{photos[p.id]=await client.productPhotoUrl(p.photoPath||p.photo_path);}catch{}}));
+     if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)menuScope={business,branch,snapshot,photos};
+    }
    }catch{/* An unavailable optional add-on must not interrupt conventional POS. */}
   }
   if(['restaurant','kitchen','counter'].includes(view))restaurant=await client.restaurantSnapshot(grant.id,branchId);
@@ -2151,6 +2157,20 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   // Prevent browser navigation on every submit, including duplicate taps during an async save.
   event.preventDefault();
   if(busy)return;
+  if(form.id==='restaurant-menu-form'){
+   if(disconnected()||client.isScreenLocked?.()||view!=='restaurant'||menuScope?.business!==grant.id||menuScope?.branch!==branchId)return showMessage('Ementa indisponível. Actualize os dados.',true);
+   const action=event.submitter?.value||'save',current=menuScope,business=grant.id,branch=branchId;
+   if(!['save','publish','unpublish'].includes(action))return;
+   let content;try{content=menuInput(form,action,current.snapshot.content);}catch{return showMessage('Verifique os links YouTube e os preços dos extras.',true);}
+   busy=true;
+   try{
+    if(action!=='save'&&!await confirmShop(action==='publish'?'Publicar esta versão da ementa?':'Retirar a ementa publicada?'))return;
+    const snapshot=await client.saveRestaurantMenu(business,branch,current.snapshot.revision,action,content);
+    if(grant.id===business&&branchId===branch){menuScope={...current,snapshot};render();showMessage('Ementa actualizada.');}
+   }catch{showMessage('Não foi possível guardar. Verifique a licença, os produtos e actualize os dados.',true);}
+   finally{finishBusy();}
+   return;
+  }
   if(form.id==='shop-receipt-settings-form'){
    if(!receiptSettingsOpen())return;
    if(disconnected())return showMessage('Ligue-se à internet para guardar as preferências de impressão.',true);

@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {youtubeId,renderMenuEditor} from '../src/restaurant-menu.js';
+test('YouTube watch, short, share and ID normalization',()=>{for(const value of ['https://youtu.be/dQw4w9WgXcQ','https://www.youtube.com/watch?v=dQw4w9WgXcQ','https://youtube.com/shorts/dQw4w9WgXcQ','dQw4w9WgXcQ'])assert.equal(youtubeId(value),'dQw4w9WgXcQ');});
+test('rejects non-YouTube and deceptive links',()=>{for(const value of ['javascript:alert(1)','https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ','https://youtube.com@evil.test/watch?v=dQw4w9WgXcQ','http://youtu.be/dQw4w9WgXcQ'])assert.throws(()=>youtubeId(value));});
+test('menu editor escapes content and uses existing product',()=>{const html=renderMenuEditor({revision:0,content:{title:'<script>',items:[]}},[{id:'p',name:'<b>Frango</b>',priceCents:65000}]);assert.ok(!html.includes('<script>'));assert.match(html,/Frango/);assert.match(html,/Incluir na ementa/);});
