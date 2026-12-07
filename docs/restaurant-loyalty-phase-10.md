@@ -38,3 +38,11 @@ através de uma função ainda não homologada.
 ## Referência
 
 PRD Pronto Restaurante Premium v1.0, secções LOY-01 a LOY-11 e DB-01/DB-02.
+
+## Continuação da implementação
+
+- Consulta do saldo individual, últimos 20 movimentos e catálogo informativo no telemóvel apenas com token rodado e identidade verificada no balcão. Após pagamento, leitura disponível por uma janela limitada a 30 minutos, sem permissão para alterar consentimento ou repetir pedidos.
+- Preferência de marketing separada, por decisão explícita do cliente e com registo de revogação. Desactivar o marketing não desactiva pontos nem a compra.
+- Suspensão individual de campanha: cria versão nova inactiva; preserva créditos históricos e exige a versão esperada para evitar decisões concorrentes.
+- Uma falha interna do módulo opcional de pontos gera evento de auditoria para conciliação, sem impedir a venda ou devolução confirmada.
+- **Permanecem pendentes:** resgates operacionais/financeiros e respectiva reserva até ao pagamento, expiracão FIFO por lote, testes SQL isolados, investigação de concorrência, ferramentas de conciliação e publicação autorizada. O CI de navegador não comprova essas condições.

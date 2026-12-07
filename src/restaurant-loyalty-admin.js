@@ -4,6 +4,11 @@ const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 export function loyaltyFormData(form,action){
  const f=new FormData(form),get=k=>String(f.get(k)||'').trim();
  if(action==='configure')return {enabled:f.has('enabled')};
+ if(action==='pause'){
+  if(!uuid.test(get('rule_key'))||!Number.isInteger(Number(get('expected_version')))||Number(get('expected_version'))<1)
+   throw Error('Actualize a regra antes de a suspender.');
+  return {rule_key:get('rule_key'),expected_version:Number(get('expected_version'))};
+ }
  if(action==='verify'){
   if(!uuid.test(get('session_id'))||!f.has('present'))throw Error('Seleccione uma sessão autorizada e confirme presencialmente a identidade.');
   return {session_id:get('session_id'),present:true};
@@ -28,7 +33,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  const formStart=(action)=>'<form class="shop-form" data-shop-form="restaurant_loyalty" data-loyalty-action="'+action+'">';
  const points=Number.isSafeInteger(snapshot.points_issued)?snapshot.points_issued:0;
  const info='<p class="shop-help">Só contam visitas pagas com identidade validada presencialmente. O nome e o WhatsApp declarados no QR não são uma verificação. Uma mesa partilhada com vários clientes verificados não recebe pontos automaticamente.</p>';
- const ruleRows=rules.map(r=>'<tr><td>'+esc(r.kind==='frequency'?'Frequência':'Por visita')+'</td><td>'+esc(r.visits_required)+' visita(s) em '+esc(r.window_days)+' dias</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.points)+'</td><td>v'+esc(r.version)+'</td></tr>').join('');
+ const ruleRows=rules.map(r=>'<tr><td>'+esc(r.kind==='frequency'?'Frequência':'Por visita')+'</td><td>'+esc(r.visits_required)+' visita(s) em '+esc(r.window_days)+' dias</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.points)+'</td><td>v'+esc(r.version)+(r.enabled?' · Activa':' · Suspensa')+'</td><td>'+(['owner','manager'].includes(role)&&r.enabled?formStart('pause')+'<input type="hidden" name="rule_key" value="'+esc(r.rule_key)+'"><input type="hidden" name="expected_version" value="'+esc(r.version)+'"><button type="submit">Suspender</button></form>':'')+'</td></tr>').join('');
  const verify=sessions.length?formStart('verify')+'<h4>Validar cliente presencialmente</h4><label>Sessão autorizada<select name="session_id" required>'+sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.table_name)+' · '+esc(s.reference)+'</option>').join('')+'</select></label><label><input type="checkbox" name="present" required> Comparei a referência no telemóvel e confirmei o contacto do cliente pessoalmente.</label><button type="submit">Confirmar identidade</button></form>':'<p>Sem sessões autorizadas nesta filial para verificação.</p>';
  const management=['owner','manager'].includes(role)?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>'+
   '<details><summary>Nova regra de fidelização</summary>'+formStart('rule')+
@@ -42,6 +47,6 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
  info+management+verify+
- '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
+ '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Catálogo e resgates ainda não estão activos. Os benefícios financeiros precisam de validação da cobrança e do tratamento fiscal antes de serem oferecidos ao cliente.</p></section>';
 }

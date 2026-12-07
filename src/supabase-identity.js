@@ -1399,7 +1399,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    method:'POST',signal,payload:{p_business:businessId,p_branch:branchId,p_request:requestId,p_key:key}}),{requestId});
  }
  async function restaurantLoyalty(businessId,branchId,action,data={}, {signal}={}){
-  if(!uuid(businessId)||!uuid(branchId)||!['snapshot','configure','rule','verify'].includes(action)||
+  if(!uuid(businessId)||!uuid(branchId)||!['snapshot','configure','rule','verify','pause'].includes(action)||
    !data||typeof data!=='object'||Array.isArray(data))throw Error('loyalty_invalid');
   const userId=session?.user?.id,generation=checkoutContextGeneration;
   if(!uuid(userId)||sessionLocked)throw Error('supabase_unauthorized');

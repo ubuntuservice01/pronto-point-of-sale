@@ -2203,6 +2203,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    let payload;try{payload=loyaltyFormData(form,action);}catch(e){return showMessage(e.message,true);}
    if(action==='configure'&&!await confirmShop('Confirmar alteração do programa de pontos da empresa?'))return;
    if(action==='verify'&&!await confirmShop('Confirmou presencialmente a referência e o contacto deste cliente?'))return;
+   if(action==='pause'&&!await confirmShop('Suspender esta campanha a partir de agora? Os pontos já atribuídos serão preservados.'))return;
    const same=()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===business&&branchId===branch&&view==='restaurant';
    busy=true;
    try{
@@ -2210,7 +2211,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     if(!same())return;
     const snapshot=await client.restaurantLoyalty(business,branch,'snapshot');
     if(!same())return;
-    loyaltyScope={business,branch,snapshot};render();showMessage(action==='verify'?'Cliente verificado. Os pontos contam apenas após pagamento elegível.':'Fidelização actualizada.');
+    loyaltyScope={business,branch,snapshot};render();showMessage(action==='verify'?'Cliente verificado. Os pontos contam apenas após pagamento elegível.':action==='pause'?'Campanha suspensa. Pontos anteriores preservados.':'Fidelização actualizada.');
    }catch{
     if(!same())return;
     try{const snapshot=await client.restaurantLoyalty(business,branch,'snapshot');

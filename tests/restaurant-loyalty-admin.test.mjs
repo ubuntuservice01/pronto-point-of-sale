@@ -39,3 +39,13 @@ test('escapes user-supplied labels and hides management from cashier',()=>{
  assert.ok(!html.includes('<img src=x'));
  assert.ok(!html.includes('Nova regra de fidelização'));
 });
+
+test('campaign suspension validates version and identity without deleting rules',()=>{
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ assert.deepEqual(parse({rule_key:id,expected_version:'2'},'pause'),{rule_key:id,expected_version:2});
+ assert.throws(()=>parse({rule_key:id,expected_version:'0'},'pause'));
+ assert.throws(()=>parse({rule_key:'wrong',expected_version:'1'},'pause'));
+ const html=renderRestaurantLoyaltyAdmin({enabled:true,total_members:0,total_visits:0,points_issued:0,
+  rules:[{rule_key:id,version:2,enabled:true,kind:'visit',points:5,min_spend_cents:100,visits_required:1,window_days:30}]});
+ assert.match(html,/Suspender/);
+});
