@@ -2,7 +2,7 @@ import {merchantCounts,merchantState,merchantLabel,merchantStates} from './admin
 import {renderAdmin360Overview,renderAdmin360Businesses,renderAdmin360Members,renderAdmin360Licenses,renderAdmin360Plans,renderAdmin360Finance,renderAdmin360Audit,renderAdmin360Security} from './supabase-admin-360.js';
 import {ADMIN_TABS,adminSummary,licenseState,matchAdminBusiness} from './supabase-admin-model.js';
 import {icon} from './icons.js';
-const adminIcons={overview:'home',businesses:'branches',members:'team',licenses:'audit',plans:'products',trials:'held',finance:'cash',audit:'history',security:'audit',compliance:'audit',vat_catalog:'reports',pgc_catalog:'inventory',fiscal_control:'suppliers',documentation:'shopping_list'};
+const adminIcons={overview:'home',businesses:'branches',members:'team',licenses:'audit',restaurant_premium:'products',plans:'products',trials:'held',finance:'cash',audit:'history',security:'audit',compliance:'audit',vat_catalog:'reports',pgc_catalog:'inventory',fiscal_control:'suppliers',documentation:'shopping_list'};
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const date=s=>{
@@ -16,12 +16,12 @@ const empty=(title,help)=>'<div class="pronto-admin-empty"><strong>'+esc(title)+
 const sub='Registos, associações e licenças são protegidos por permissões e histórico de alterações.';
 const tabs=[
  ['overview','Visão geral','layout-dashboard'],['businesses','Comerciantes','store'],['members','Utilizadores','users'],
- ['licenses','Licenças','shield-check'],['plans','Planos','package'],['trials','Testes gratuitos','gift'],['finance','Financeiro','wallet'],['audit','Auditoria','clipboard-list'],['security','Segurança','lock-keyhole'],['compliance','Conformidade fiscal','shield-check'],['vat_catalog','IVA e regras fiscais','percent'],['pgc_catalog','Plano Geral de Contas','book-open'],['fiscal_control','Documentos e séries fiscais','files'],['documentation','Documentação','file-text']
+ ['licenses','Licenças','shield-check'],['restaurant_premium','Restaurante Premium','package'],['plans','Planos','package'],['trials','Testes gratuitos','gift'],['finance','Financeiro','wallet'],['audit','Auditoria','clipboard-list'],['security','Segurança','lock-keyhole'],['compliance','Conformidade fiscal','shield-check'],['vat_catalog','IVA e regras fiscais','percent'],['pgc_catalog','Plano Geral de Contas','book-open'],['fiscal_control','Documentos e séries fiscais','files'],['documentation','Documentação','file-text']
 ];
 
 const adminNavGroups=[
  ['Plataforma',['overview','businesses','members']],
- ['Comercial',['licenses','plans','trials','finance']],
+ ['Comercial',['licenses','restaurant_premium','plans','trials','finance']],
  ['Fiscal e conformidade',['compliance','vat_catalog','pgc_catalog','fiscal_control','documentation']],
  ['Controlo',['audit','security']]
 ];

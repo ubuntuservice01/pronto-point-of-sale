@@ -112,7 +112,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    state.request++;
   }
  };
- let restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false,restaurantSelection='';
+ let premiumScope=null,restaurant=null,pendingRestaurant=null,kitchenRefreshBusy=false,restaurantSelection='';
  const initialOperations=()=>{
   const today=maputoDate();
   return {filters:{...operationsPeriod('week',today),branchId:null,category:'all'},snapshot:null,branches:null,
@@ -343,7 +343,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(root.querySelector('[data-personal-profile-dialog][open]'))return;
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
-  root.innerHTML=renderShopScreen({hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
+  root.innerHTML=renderShopScreen({premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
@@ -420,6 +420,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const nextCatalog=loadSaleCatalog();
   data=await client.merchantSnapshot(grant.id,branchId,grant.businessType);
   if(view==='shift_handover')shiftHandover=await client.shiftHandoverSnapshot(grant.id,branchId);
+  premiumScope=null;
+  if(grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)&&typeof client.restaurantPremiumStatus==='function'){
+   const business=grant.id,branch=branchId;
+   try{const status=await client.restaurantPremiumStatus(business,branch);
+    if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)premiumScope={business,branch,status};
+   }catch{/* An unavailable optional add-on must not interrupt conventional POS. */}
+  }
   if(['restaurant','kitchen','counter'].includes(view))restaurant=await client.restaurantSnapshot(grant.id,branchId);
   if(view==='restock')restock=await client.restockSnapshot(grant.id,branchId);
   if(view==='stock_usage'){
