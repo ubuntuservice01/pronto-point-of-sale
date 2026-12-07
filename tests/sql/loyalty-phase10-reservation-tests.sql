@@ -15,6 +15,8 @@ guest2 uuid:='aaaa2222-cccc-4aaa-8aaa-aaaaaaaaaaaa';
 reward uuid:='aaaa1111-dddd-4aaa-8aaa-aaaaaaaaaaaa';
 key1 uuid:='aaaa1111-eeee-4aaa-8aaa-aaaaaaaaaaaa';
 key2 uuid:='aaaa2222-eeee-4aaa-8aaa-aaaaaaaaaaaa';
+key3 uuid:='aaaa3333-eeee-4aaa-8aaa-aaaaaaaaaaaa';
+request_id uuid;
 member uuid; response jsonb; response2 jsonb; slug2 uuid;
 begin
  perform public.pronto_restaurant_loyalty(b,f,'configure','{"enabled":true}'::jsonb);
@@ -58,6 +60,36 @@ begin
   jsonb_build_object('reward_id',reward,'enabled',true));
  if not exists(select 1 from pronto_private.loyalty_rewards where id=reward and enabled)
   then raise exception 'reward toggle failed'; end if;
+ select q.slug into slug2 from pronto_private.restaurant_table_qr q
+ join pronto_private.restaurant_tabs t on t.table_id=q.table_id where t.id=tab2;
+ -- A QR guest requests a real benefit. This does not reserve or debit points yet.
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'request',
+  jsonb_build_object('request_key',key3,'reward_id',reward));
+ if jsonb_array_length(response->'requests')<>1
+  or response->'requests'->0->>'status'<>'pending' then
+  raise exception 'guest selection not recorded'; end if;
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'request',
+  jsonb_build_object('request_key',key3,'reward_id',reward));
+ if jsonb_array_length(response->'requests')<>1 then
+  raise exception 'guest repeated request created duplicates'; end if;
+ response:=public.pronto_restaurant_loyalty_reward_decision(b,f,'queue','{}'::jsonb);
+ if jsonb_array_length(response->'pending')<>1 then
+  raise exception 'staff queue missing request'; end if;
+ request_id:=(response->'pending'->0->>'id')::uuid;
+ response:=public.pronto_restaurant_loyalty_reward_decision(b,f,'approve',
+  jsonb_build_object('request_id',request_id));
+ if jsonb_array_length(response->'pending')<>0 then
+  raise exception 'staff approval left request pending'; end if;
+ response:=public.pronto_restaurant_guest_reward_request(slug2,repeat('a',64),'list','{}'::jsonb);
+ if response->'requests'->0->>'status'<>'reserved' then
+  raise exception 'guest did not see approved benefit'; end if;
+ response:=public.pronto_restaurant_loyalty_reservation(b,f,'lookup',
+  jsonb_build_object('request_key',key3));
+ if response->>'status'<>'reserved' then raise exception 'approval did not hold points'; end if;
+ response:=public.pronto_restaurant_loyalty_reservation(b,f,'release',
+  jsonb_build_object('request_key',key3));
+ if response->>'status'<>'released' then raise exception 'approved release failed'; end if;
+ -- The released hold restores availability for the checkout test below.
  response:=public.pronto_restaurant_loyalty_reservation(b,f,'reserve',
   jsonb_build_object('request_key',key1,'tab_id',tab2,'reward_id',reward));
  if response->>'status'<>'reserved' or response->>'remaining_points'<>'2' then
