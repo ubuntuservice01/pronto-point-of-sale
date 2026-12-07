@@ -101,6 +101,8 @@ Migração: `supabase/migrations/20261207104521_restaurant_table_qr_guest_sessio
 Projecto de destino: `prontopos` (`xgtpvszwzvkwysrswkek`).
 Aplicada definitivamente em 7 de Dezembro de 2026; versão registada
 `20261207104521`. O nome do ficheiro corresponde à versão confirmada no servidor.
+O índice complementar `20261207104933_restaurant_guest_scope_index.sql`
+também está instalado e cobre as duas chaves estrangeiras compostas das sessões.
 A validação SQL voltou a passar depois da instalação, com zero fixtures
 residuais e acesso directo às duas tabelas negado a `anon` e `authenticated`.
 
