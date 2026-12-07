@@ -34,7 +34,8 @@ create table public.pronto_audit_events(
 create table auth.users(id uuid primary key);
 create table pronto_private.restaurant_tabs(
  id uuid primary key,business_id uuid not null,branch_id uuid not null,table_id uuid,
- state text not null default 'open',sale_id uuid,closed_at timestamptz
+ state text not null default 'open',sale_id uuid,closed_at timestamptz,
+ bill_requested_at timestamptz
 );
 create table pronto_private.restaurant_table_qr(
  table_id uuid primary key,business_id uuid not null,branch_id uuid not null,

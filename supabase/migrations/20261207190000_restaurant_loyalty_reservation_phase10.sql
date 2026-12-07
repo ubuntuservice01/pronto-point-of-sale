@@ -72,6 +72,10 @@ begin
  -- Lookup may be performed after a lost HTTP response or disabled licence.
  select * into hold from pronto_private.loyalty_redemptions
   where business_id=p_business and request_key=key;
+ if hold.id is not null and not exists(select 1
+   from pronto_private.restaurant_tabs t where t.id=hold.tab_id
+    and t.business_id=p_business and t.branch_id=p_branch) then
+  raise exception 'loyalty_access_denied' using errcode='42501'; end if;
  if p_action='lookup' then
   return jsonb_build_object('matched',hold.id is not null,'status',hold.status,
    'redemption_id',hold.id,'points_cost',hold.points_cost,'expires_at',hold.expires_at);
