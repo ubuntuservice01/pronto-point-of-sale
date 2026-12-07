@@ -3,6 +3,10 @@ const money=cents=>(Number(cents||0)/100).toLocaleString('pt-MZ',{minimumFractio
 const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 export function loyaltyFormData(form,action){
  const f=new FormData(form),get=k=>String(f.get(k)||'').trim();
+ if(['reward_approve','reward_reject'].includes(action)){
+  if(!uuid.test(get('request_id')))throw Error('Actualize a lista de pedidos.');
+  return {request_id:get('request_id')};
+ }
  if(action==='configure')return {enabled:f.has('enabled')};
  if(action==='reward_create'){
   const name=get('name'),description=get('description'),points=Number(get('points_cost'));
@@ -41,11 +45,18 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  if(!snapshot)return '<section class="shop-box"><h3>Pronto Rewards</h3><p>Consulta de fidelização indisponível. A cobrança convencional continua disponível.</p></section>';
  const rules=Array.isArray(snapshot.rules)?snapshot.rules:[];
  const rewards=Array.isArray(snapshot.rewards)?snapshot.rewards:[];
+ const pendingRewards=Array.isArray(snapshot.pendingRewards)?snapshot.pendingRewards:null;
  const sessions=(guestQueue?.sessions||[]).filter(s=>s.status==='authorized'&&uuid.test(s.id));
  const formStart=(action)=>'<form class="shop-form" data-shop-form="restaurant_loyalty" data-loyalty-action="'+action+'">';
  const points=Number.isSafeInteger(snapshot.points_issued)?snapshot.points_issued:0;
  const info='<p class="shop-help">Só contam visitas pagas com identidade validada presencialmente. O nome e o WhatsApp declarados no QR não são uma verificação. Uma mesa partilhada com vários clientes verificados não recebe pontos automaticamente.</p>';
  const ruleRows=rules.map(r=>'<tr><td>'+esc(r.kind==='frequency'?'Frequência':'Por visita')+'</td><td>'+esc(r.visits_required)+' visita(s) em '+esc(r.window_days)+' dias</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.points)+'</td><td>v'+esc(r.version)+(r.enabled?' · Activa':' · Suspensa')+'</td><td>'+(['owner','manager'].includes(role)&&r.enabled?formStart('pause')+'<input type="hidden" name="rule_key" value="'+esc(r.rule_key)+'"><input type="hidden" name="expected_version" value="'+esc(r.version)+'"><button type="submit">Suspender</button></form>':'')+'</td></tr>').join('');
+ const requestPanel='<h4>Pedidos de recompensas</h4>'+
+  (pendingRewards===null?'<p>Não foi possível consultar os pedidos. Actualize o painel.</p>':
+   pendingRewards.length===0?'<p>Sem pedidos pendentes.</p>':
+   '<div class="restaurant-guest-queue">'+pendingRewards.map(r=>'<article class="restaurant-guest-session"><strong>'+esc(r.reward_name)+'</strong><p>Referência '+esc(r.session_reference)+' · '+esc(r.points_cost)+' pontos</p>'+
+    formStart('reward_approve')+'<input type="hidden" name="request_id" value="'+esc(r.id)+'"><button type="submit">Autorizar benefício</button></form>'+
+    formStart('reward_reject')+'<input type="hidden" name="request_id" value="'+esc(r.id)+'"><button type="submit">Recusar pedido</button></form></article>').join('')+'</div>');
  const rewardRows=rewards.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.points_cost)+' pontos</td><td>'+esc(r.enabled?'Disponível':'Inactivo')+'</td><td>'+(['owner','manager'].includes(role)?formStart('reward_toggle')+'<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="enabled" value="'+(!r.enabled)+'"><button type="submit">'+(r.enabled?'Desactivar':'Activar')+'</button></form>':'')+'</td></tr>').join('');
  const rewardsPanel='<h4>Benefícios não monetários</h4><div style="overflow-x:auto"><table><thead><tr><th>Benefício</th><th>Custo</th><th>Estado</th><th>Gestão</th></tr></thead><tbody>'+rewardRows+'</tbody></table></div>'+
   (['owner','manager'].includes(role)?'<details><summary>Criar benefício</summary>'+formStart('reward_create')+
@@ -65,7 +76,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
- info+management+verify+rewardsPanel+
+ info+management+verify+requestPanel+rewardsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
 }

@@ -443,8 +443,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    try{const status=await client.restaurantPremiumStatus(business,branch);
     if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)premiumScope={business,branch,status};
     if(status?.status==='active'&&view==='restaurant'&&typeof client.restaurantLoyalty==='function'){
-     try{const snapshot=await client.restaurantLoyalty(business,branch,'snapshot');
-      if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)loyaltyScope={business,branch,snapshot};
+     try{const [snapshot,decisions]=await Promise.all([
+       client.restaurantLoyalty(business,branch,'snapshot'),
+       client.restaurantLoyaltyDecision(business,branch,'queue')]);
+      if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)
+       loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending}};
      }catch{/* No missing optional module may interrupt the conventional POS. */}
     }
     if(status?.status==='active'&&view==='restaurant'&&typeof client.restaurantMenu==='function'){
@@ -2199,24 +2202,31 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(view!=='restaurant'||grant.businessType!=='restaurant'||!['owner','manager','cashier'].includes(grant.role)||
     !loyaltyScope||loyaltyScope.business!==grant.id||loyaltyScope.branch!==branchId||
     disconnected()||accessBlocked||client.isScreenLocked?.())return showMessage('Actualize a fidelização antes de continuar.',true);
-   const action=form.dataset.loyaltyAction,business=grant.id,branch=branchId,original=loyaltyScope;
+   const action=form.dataset.loyaltyAction,business=grant.id,branch=branchId;
    let payload;try{payload=loyaltyFormData(form,action);}catch(e){return showMessage(e.message,true);}
    if(action==='configure'&&!await confirmShop('Confirmar alteração do programa de pontos da empresa?'))return;
    if(action==='verify'&&!await confirmShop('Confirmou presencialmente a referência e o contacto deste cliente?'))return;
    if(action==='pause'&&!await confirmShop('Suspender esta campanha a partir de agora? Os pontos já atribuídos serão preservados.'))return;
    if(action==='reward_toggle'&&!await confirmShop('Confirmar a alteração da disponibilidade deste benefício não monetário?'))return;
+   if(action==='reward_approve'&&!await confirmShop('Confirma presencialmente este pedido de benefício? Os pontos serão reservados até à cobrança.'))return;
+   if(action==='reward_reject'&&!await confirmShop('Recusar o pedido de benefício do cliente?'))return;
    const same=()=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&grant.id===business&&branchId===branch&&view==='restaurant';
    busy=true;
    try{
-    await client.restaurantLoyalty(business,branch,action,payload);
+    if(['reward_approve','reward_reject'].includes(action))
+     await client.restaurantLoyaltyDecision(business,branch,action==='reward_approve'?'approve':'reject',payload);
+    else await client.restaurantLoyalty(business,branch,action,payload);
     if(!same())return;
-    const snapshot=await client.restaurantLoyalty(business,branch,'snapshot');
+    const [snapshot,decisions]=await Promise.all([
+     client.restaurantLoyalty(business,branch,'snapshot'),
+     client.restaurantLoyaltyDecision(business,branch,'queue')]);
     if(!same())return;
-    loyaltyScope={business,branch,snapshot};render();showMessage(action==='verify'?'Cliente verificado. Os pontos contam apenas após pagamento elegível.':action==='pause'?'Campanha suspensa. Pontos anteriores preservados.':'Fidelização actualizada.');
+    loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending}};render();showMessage(action==='verify'?'Cliente verificado. Os pontos contam apenas após pagamento elegível.':action==='pause'?'Campanha suspensa. Pontos anteriores preservados.':'Fidelização actualizada.');
    }catch{
     if(!same())return;
     try{const snapshot=await client.restaurantLoyalty(business,branch,'snapshot');
-     if(same())loyaltyScope={business,branch,snapshot};}catch{loyaltyScope=null;}
+     const decisions=await client.restaurantLoyaltyDecision(business,branch,'queue');
+     if(same())loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending}};}catch{loyaltyScope=null;}
     if(same()){render();showMessage('Não foi possível confirmar a alteração. Consulte o estado antes de repetir.',true);}
    }finally{finishBusy();}
    return;

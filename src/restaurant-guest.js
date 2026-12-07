@@ -123,6 +123,16 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
   },
   resume,
   orderCatalog(slug,options={}){return capability('pronto_restaurant_guest_catalog',slug,{},options);},
+  rewardRequests(slug,action='list',data={},options={}){
+   if(!['list','request','cancel'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))
+    throw Error('loyalty_request_invalid');
+   if(action!=='list'&&(!uuid.test(data.request_key||'')||
+      action==='request'&&!uuid.test(data.reward_id||'')))throw Error('loyalty_request_invalid');
+   const payload=action==='list'?{}:action==='cancel'?{request_key:data.request_key}:
+    {request_key:data.request_key,reward_id:data.reward_id};
+   return capability('pronto_restaurant_guest_reward_request',slug,
+    {p_action:action,p_data:payload},options);
+  },
   loyalty(slug,action='snapshot',data={},options={}){
    if(!['snapshot','consent'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('loyalty_invalid');
    return capability('pronto_restaurant_guest_loyalty',slug,{p_action:action,p_data:data},options);
