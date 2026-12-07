@@ -28,6 +28,9 @@ create unique index loyalty_ledger_redemption_event
 create index loyalty_reservations_member_pending
  on pronto_private.loyalty_redemptions(business_id,member_id,expires_at)
  where status='reserved';
+create unique index loyalty_one_active_reward_per_tab
+ on pronto_private.loyalty_redemptions(business_id,tab_id,reward_id)
+ where status='reserved';
 
 -- Capture a 0-point immutable release in the ledger; reservations themselves
 -- have no financial effect and are counted separately from posted points.

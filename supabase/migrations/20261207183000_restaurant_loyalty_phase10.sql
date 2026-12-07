@@ -386,7 +386,7 @@ create function public.pronto_restaurant_guest_loyalty(
  p_slug uuid,p_secret text,p_action text default 'snapshot',p_data jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare s pronto_private.restaurant_guest_sessions%rowtype; member uuid; v_enabled boolean;
- v_available bigint; v_marketing boolean; v_consent pronto_private.loyalty_consents%rowtype;
+ v_available bigint; v_reserved bigint; v_marketing boolean; v_consent pronto_private.loyalty_consents%rowtype;
  v_history jsonb; v_rewards jsonb; v_want boolean;
 begin
  perform pronto_private.restaurant_guest_require_post();
@@ -451,6 +451,10 @@ begin
  order by event_seq desc limit 1;
  select coalesce(sum(points_delta),0) into v_available
  from pronto_private.loyalty_ledger where business_id=s.business_id and member_id=member;
+ select coalesce(sum(points_cost),0) into v_reserved
+ from pronto_private.loyalty_redemptions
+ where business_id=s.business_id and member_id=member
+  and status='reserved' and expires_at>now();
  select coalesce(jsonb_agg(jsonb_build_object(
   'kind',x.kind,'points',x.points_delta,'at',x.created_at) order by x.created_at desc,x.id desc),'[]'::jsonb)
  into v_history from (
@@ -466,8 +470,8 @@ begin
   and (r.branch_id is null or r.branch_id=s.branch_id)
   and r.starts_at<=now() and (r.ends_at is null or r.ends_at>now());
  return jsonb_build_object('enabled',true,'verified',true,
-  'points',greatest(v_available,0),'points_debt',greatest(-v_available,0),
-  'reserved',0,'marketing_consent',coalesce(v_marketing,false),
+  'points',greatest(v_available-v_reserved,0),'points_debt',greatest(-v_available,0),
+  'reserved',v_reserved,'marketing_consent',coalesce(v_marketing,false),
   'history',v_history,'rewards',v_rewards,'generated_at',now());
 end $$;
 revoke all on function public.pronto_restaurant_guest_loyalty(uuid,text,text,jsonb)
