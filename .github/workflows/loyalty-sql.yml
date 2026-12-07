@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**restaurant_loyalty_phase10.sql"
+      - "supabase/migrations/**restaurant_loyalty_reservation_phase10.sql"
       - "tests/sql/loyalty-phase10-*.sql"
       - ".github/workflows/loyalty-sql.yml"
   workflow_dispatch:
@@ -38,4 +39,5 @@ jobs:
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fixture.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261207183000_restaurant_loyalty_phase10.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261207190000_restaurant_loyalty_reservation_phase10.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-tests.sql
