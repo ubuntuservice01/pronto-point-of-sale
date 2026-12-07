@@ -94,3 +94,56 @@ Os testes são **descartáveis** e usam `BEGIN … ROLLBACK`. Não substituem
 testes de integração no esquema integral de produção, concorrência
 com duas transacções reais e validação da cobrança/IVA. O PR continua
 em rascunho até essas lacunas estarem resolvidas.
+
+
+## Continuação: pedido pelo QR, autorização e entrega no balcão
+
+**Estado: implementado no PR #141 em rascunho; não instalado nem publicado.**
+As referências a funcionalidades pendentes nas secções anteriores descrevem o
+estado das entregas intermédias, não o estado actual do código.
+
+A segunda migração inclui agora a tabela privada
+`pronto_private.loyalty_reward_requests`, controlada por uma credencial
+rodada de uma sessão já autorizada e **verificada presencialmente**.
+
+Fluxo operacional:
+1. O cliente identifica-se pela sessão autorizada e vê no telemóvel os
+   benefícios não monetários disponíveis, saldo disponível e saldo reservado.
+2. Escolhe **Pedir benefício ao balcão**, gerando uma referência de pedido.
+   O pedido não consome nem reserva pontos.
+3. O caixa abre **Pedidos de recompensas** em Mesas e pedidos, actualiza a
+   fila e confirma presencialmente ou recusa a solicitação.
+4. A autorização faz uma reserva atómica e idempotente (15 minutos),
+   impedindo a utilização dupla dos pontos.
+5. Depois de prestar efectivamente o benefício, o funcionário selecciona
+   **Confirmar benefício entregue**. Esta operação é auditada, e é distinta
+   da aprovação do pedido.
+6. Apenas quando o benefício foi entregue e a comanda foi paga é
+   lançado o débito imutável dos pontos.
+7. Reserva expirada, comanda cancelada ou comanda paga sem entrega
+   confirmada **libertam** os pontos. Pedidos ainda pendentes são
+   cancelados automaticamente no encerramento da comanda.
+8. Perda de ligação permite consultar os pedidos pela mesma sessão;
+   o balcão recupera as autorizações pela lista de pendências.
+
+Os campos, referências e decisões são restritos à empresa, filial e sessão.
+A entrada do cliente é a credencial secreta rotacionada, não o QR público.
+Não são expostos nomes, números de telefone nem livros de pontos na fila.
+
+### Âmbito e riscos ainda pendentes
+
+- Não foram habilitados descontos em MT, percentagens, brindes com produto,
+  alterações de stock ou documentos fiscais; estes casos exigem integração
+  explícita com os motores contabilístico e de facturação.
+- Não foi implementada a expiração FIFO de **pontos ganhos**, acumulados em
+  diferentes visitas, nem a gestão de campanhas de aniversário/regresso.
+- Falta conciliação operacional de falhas assinaladas em auditoria,
+  simulação de transacções concorrentes reais em duas ligações, aprovação
+  formal e validação das migrações no esquema Supabase integral.
+- Não se podem apresentar benefícios como certificados pela Autoridade
+  Tributária. A Fase 09 publicada não foi alterada.
+
+Este código é submetido a testes PostgreSQL 16 descartáveis do GitHub
+Actions e à suite JavaScript do POS. Estes testes são úteis mas não
+equivalem a um ensaio fiscal, à validação de RLS no esquema integral,
+nem à publicação em produção.
