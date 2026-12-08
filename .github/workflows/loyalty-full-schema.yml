@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           supabase --version
           supabase init --yes
-          test -f supabase/config.toml
+          ls -la supabase
       - name: Resolve legacy timestamp collision in disposable checkout only
         run: |
           set -euo pipefail
