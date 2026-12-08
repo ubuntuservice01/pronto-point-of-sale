@@ -25,7 +25,7 @@ guest3 uuid:='aaaa3333-cccc-4aaa-8aaa-aaaaaaaaaaaa';
 slug3 uuid:='aaaa3333-dddd-4aaa-8aaa-aaaaaaaaaaaa';
 request_id uuid;
 member uuid; response jsonb; response2 jsonb; slug2 uuid;
- lot uuid; grant_id uuid; test_lot uuid; expired integer; new_sale uuid:=gen_random_uuid(); new_tab uuid:=gen_random_uuid(); v_visit uuid; v_rule uuid;
+ lot uuid; grant_id uuid; test_lot uuid; expired integer; batch_result jsonb; new_sale uuid:=gen_random_uuid(); new_tab uuid:=gen_random_uuid(); v_visit uuid; v_rule uuid;
  fifo_sale_a uuid:=gen_random_uuid(); fifo_sale_b uuid:=gen_random_uuid();
  fifo_tab_a uuid:=gen_random_uuid(); fifo_tab_b uuid:=gen_random_uuid();
  fifo_visit_a uuid; fifo_visit_b uuid; fifo_ledger_a uuid; fifo_ledger_b uuid;
@@ -170,6 +170,27 @@ begin
  perform public.pronto_restaurant_loyalty_reservation(b,f,'release',
    jsonb_build_object('request_key',fifo_key));
 
+ -- Periodic executor is bounded, idempotent and never has direct API access.
+ begin
+  perform pronto_private.loyalty_expire_due_batch(0);
+  raise exception 'invalid expiry batch size was accepted';
+ exception when sqlstate '22023' then null;
+ end;
+ begin
+  perform pronto_private.loyalty_expire_due_batch(501);
+  raise exception 'oversized expiry batch size was accepted';
+ exception when sqlstate '22023' then null;
+ end;
+ batch_result:=pronto_private.loyalty_expire_due_batch(10);
+ if batch_result->>'points_expired'<>'0' then
+  raise exception 'idempotent expiry batch charged previously processed lots';
+ end if;
+ if has_function_privilege('anon',
+  'pronto_private.loyalty_expire_due_batch(integer)','EXECUTE')
+  or has_function_privilege('authenticated',
+  'pronto_private.loyalty_expire_due_batch(integer)','EXECUTE') then
+  raise exception 'expiry batch exposed to API roles';
+ end if;
  -- Other tenant must not be able to create or see a valid loyalty lot.
  if exists(select 1 from pronto_private.loyalty_point_lots
     where business_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then
