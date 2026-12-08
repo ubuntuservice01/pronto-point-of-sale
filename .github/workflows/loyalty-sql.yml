@@ -42,3 +42,4 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261207190000_restaurant_loyalty_reservation_phase10.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-reservation-tests.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fifo-tests.sql
