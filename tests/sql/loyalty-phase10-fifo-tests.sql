@@ -76,7 +76,7 @@ begin
   set granted_at=now()-interval '2 days',
       expires_at=now()-interval '1 day' where id=lot;
  expired:=pronto_private.loyalty_expire_member(b,member);
- if expired<>2 then raise exception 'expiry consumed protected reservation',expired; end if;
+ if expired<>2 then raise exception 'expiry consumed protected reservation: %',expired; end if;
  if (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger
   where business_id=b and member_id=member)<>3 then
   raise exception 'expiry over-debited';
@@ -88,7 +88,7 @@ begin
  perform public.pronto_restaurant_loyalty_reservation(b,f,'release',
   jsonb_build_object('request_key',key1));
  expired:=pronto_private.loyalty_expire_member(b,member);
- if expired<>3 then raise exception 'released expired points restored instead of expiring',expired; end if;
+ if expired<>3 then raise exception 'released expired points restored instead of expiring: %',expired; end if;
  if pronto_private.loyalty_expire_member(b,member)<>0 then
   raise exception 'expiry not idempotent';
  end if;
