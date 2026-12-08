@@ -9,6 +9,7 @@ declare b uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; f uuid:='aaaaaaaa-aaaa-4
  old_tab2 uuid:=gen_random_uuid(); sale2 uuid:=gen_random_uuid();
  t uuid:=gen_random_uuid(); tbl uuid:=gen_random_uuid(); slug uuid:=gen_random_uuid();
  g1 uuid:=gen_random_uuid(); g2 uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); campaign uuid;
+ r2 uuid:=gen_random_uuid(); r3 uuid:=gen_random_uuid(); r4 uuid:=gen_random_uuid();
  k1 uuid:=gen_random_uuid(); k2 uuid:=gen_random_uuid(); k3 uuid:=gen_random_uuid();
  k4 uuid:=gen_random_uuid(); k5 uuid:=gen_random_uuid(); k6 uuid:=gen_random_uuid(); k7 uuid:=gen_random_uuid();
  req uuid; resp jsonb; hold uuid;
@@ -30,12 +31,17 @@ begin
  values(b,f,m,old_tab,sale,now(),1000) returning id into v;
  insert into pronto_private.loyalty_ledger(business_id,member_id,kind,points_delta,rule_version_id,completed_visit_id,source_visits)
  values(b,m,'grant',20,rule_id,v,array[v]);
- insert into pronto_private.loyalty_rewards(id,business_id,branch_id,name,kind,points_cost,enabled) values(r,b,f,'Benefit fixture','benefit',5,true);
+ insert into pronto_private.loyalty_rewards(id,business_id,branch_id,name,kind,points_cost,enabled) values(r,b,f,'Benefit fixture','benefit',5,true),
+ (r2,b,f,'Benefit two','benefit',5,true),(r3,b,f,'Benefit three','benefit',5,true),(r4,b,f,'Benefit four','benefit',5,true);
  perform public.pronto_restaurant_guest_reward_request(slug,repeat('a',64),'request',jsonb_build_object('request_key',k1,'reward_id',r));
- perform public.pronto_restaurant_guest_reward_request(slug,repeat('a',64),'request',jsonb_build_object('request_key',k2,'reward_id',r));
- perform public.pronto_restaurant_guest_reward_request(slug,repeat('b',64),'request',jsonb_build_object('request_key',k3,'reward_id',r));
  begin
   perform public.pronto_restaurant_guest_reward_request(slug,repeat('b',64),'request',jsonb_build_object('request_key',k4,'reward_id',r));
+  raise exception 'other device duplicated pending reward';
+ exception when invalid_parameter_value then if sqlerrm<>'loyalty_reward_already_pending' then raise; end if; end;
+ perform public.pronto_restaurant_guest_reward_request(slug,repeat('a',64),'request',jsonb_build_object('request_key',k2,'reward_id',r2));
+ perform public.pronto_restaurant_guest_reward_request(slug,repeat('b',64),'request',jsonb_build_object('request_key',k3,'reward_id',r3));
+ begin
+  perform public.pronto_restaurant_guest_reward_request(slug,repeat('b',64),'request',jsonb_build_object('request_key',k4,'reward_id',r4));
   raise exception 'second device bypassed pending limit';
  exception when invalid_parameter_value then if sqlerrm<>'loyalty_too_many_requests' then raise; end if; end;
  begin
@@ -44,7 +50,7 @@ begin
  exception when insufficient_privilege then null; end;
  perform public.pronto_restaurant_guest_reward_request(slug,repeat('a',64),'cancel',jsonb_build_object('request_key',k2));
  begin
-  perform public.pronto_restaurant_loyalty_reservation(b,f,'reserve',jsonb_build_object('request_key',k2,'tab_id',t,'reward_id',r));
+  perform public.pronto_restaurant_loyalty_reservation(b,f,'reserve',jsonb_build_object('request_key',k2,'tab_id',t,'reward_id',r2));
   raise exception 'cancelled request reserved';
  exception when insufficient_privilege then if sqlerrm<>'loyalty_request_not_approved' then raise; end if; end;
  select id into req from pronto_private.loyalty_reward_requests where business_id=b and request_key=k1;

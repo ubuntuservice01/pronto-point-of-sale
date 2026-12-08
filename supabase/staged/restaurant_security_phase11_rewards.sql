@@ -132,6 +132,8 @@ begin
    or (p_action='cancel' and p_data-array['request_key']<>'{}'::jsonb)
    then raise exception 'loyalty_request_invalid' using errcode='22023'; end if;
   k:=(p_data->>'request_key')::uuid;
+  -- One shared key namespace across requests and holds, even across tabs.
+  perform pg_advisory_xact_lock(hashtextextended('loyalty-request:'||s.business_id::text||':'||k::text,0));
   select * into req from pronto_private.loyalty_reward_requests
    where business_id=s.business_id and request_key=k;
   if found and (req.session_id<>s.id or req.member_id<>m or
@@ -150,6 +152,9 @@ begin
    if not found then raise exception 'loyalty_reward_unavailable' using errcode='42501'; end if;
    if exists(select 1 from pronto_private.loyalty_redemptions d where d.business_id=s.business_id and d.request_key=k)
    then raise exception 'loyalty_request_conflict' using errcode='42501'; end if;
+   if exists(select 1 from pronto_private.loyalty_reward_requests r
+     where r.business_id=s.business_id and r.tab_id=s.tab_id and r.member_id=m and r.reward_id=reward.id and r.status='pending')
+   then raise exception 'loyalty_reward_already_pending' using errcode='22023'; end if;
    if (select count(*) from pronto_private.loyalty_reward_requests r
       where r.business_id=s.business_id and r.tab_id=s.tab_id and r.member_id=m and r.status='pending')>=3 then
       raise exception 'loyalty_too_many_requests' using errcode='22023'; end if;
@@ -227,6 +232,7 @@ begin
   perform 1 from pronto_private.restaurant_tabs t where t.id=hold.tab_id and t.business_id=p_business
    and t.branch_id=p_branch and t.state='open' for update;
   if not found then raise exception 'loyalty_fulfillment_unavailable' using errcode='42501'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('loyalty-request:'||p_business::text||':'||key::text,0));
   select * into req from pronto_private.loyalty_reward_requests
    where business_id=p_business and request_key=key for update;
   perform 1 from pronto_private.loyalty_members where business_id=p_business
@@ -300,6 +306,7 @@ begin
   and s.branch_id=p_branch and s.tab_id=visit.id;
  if member_count<>1 or member is null then
   raise exception 'loyalty_unverified_visit' using errcode='42501'; end if;
+ perform pg_advisory_xact_lock(hashtextextended('loyalty-request:'||p_business::text||':'||key::text,0));
  select * into req from pronto_private.loyalty_reward_requests where business_id=p_business and request_key=key for update;
  if req.id is not null and (req.status not in ('pending','reserved') or req.tab_id<>visit.id
   or req.branch_id<>p_branch or req.member_id<>member or req.reward_id<>reward.id)
@@ -372,6 +379,7 @@ begin
   perform 1 from pronto_private.restaurant_tabs t where t.id=req.tab_id
    and t.business_id=p_business and t.branch_id=p_branch for update;
   if not found then raise exception 'loyalty_decision_denied' using errcode='42501'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('loyalty-request:'||p_business::text||':'||req.request_key::text,0));
   select * into req from pronto_private.loyalty_reward_requests
    where id=(p_data->>'request_id')::uuid and business_id=p_business and branch_id=p_branch for update;
   if not found then raise exception 'loyalty_decision_denied' using errcode='42501'; end if;
