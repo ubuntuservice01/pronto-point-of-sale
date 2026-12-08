@@ -78,15 +78,23 @@ jobs:
           test -f docs/sql/pronto_fiscal_experimental_xml.sql && cp docs/sql/pronto_fiscal_experimental_xml.sql supabase/migrations/20261202144252_pronto_fiscal_experimental_xml.sql
           test -f docs/sql/pronto_fiscal_export_history.sql && cp docs/sql/pronto_fiscal_export_history.sql supabase/migrations/20261202145605_pronto_fiscal_export_history.sql
           test -f docs/sql/pronto_audit_critical_coverage.sql && cp docs/sql/pronto_audit_critical_coverage.sql supabase/migrations/20261202150122_pronto_audit_critical_coverage.sql
-          test -f docs/sql/pronto_audit_integrity_chain.sql && cp docs/sql/pronto_audit_integrity_chain.sql supabase/migrations/20261202150609_pronto_audit_integrity_chain.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_audit_integrity_chain.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_audit_integrity_chain.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261202150609_pronto_audit_integrity_chain.sql
           test -f docs/sql/pronto_tenant_isolation_hardening.sql && cp docs/sql/pronto_tenant_isolation_hardening.sql supabase/migrations/20261202151549_pronto_tenant_isolation_hardening.sql
           test -f docs/sql/pronto_software_memory_publication.sql && cp docs/sql/pronto_software_memory_publication.sql supabase/migrations/20261202153643_pronto_software_memory_publication.sql
           test -f docs/sql/pronto_software_manual_publication.sql && cp docs/sql/pronto_software_manual_publication.sql supabase/migrations/20261202154458_pronto_software_manual_publication.sql
           test -f docs/sql/pronto_fiscal_procedure_manual.sql && cp docs/sql/pronto_fiscal_procedure_manual.sql supabase/migrations/20261202155432_pronto_fiscal_procedure_manual.sql
           test -f docs/sql/pronto_admin_fiscal_compliance_center.sql && cp docs/sql/pronto_admin_fiscal_compliance_center.sql supabase/migrations/20261203023831_pronto_admin_fiscal_compliance_center.sql
-          test -f docs/sql/pronto_central_vat_catalog.sql && cp docs/sql/pronto_central_vat_catalog.sql supabase/migrations/20261203024406_pronto_central_vat_catalog.sql
-          test -f docs/sql/pronto_central_pgc_governance.sql && cp docs/sql/pronto_central_pgc_governance.sql supabase/migrations/20261203025110_pronto_central_pgc_governance.sql
-          test -f docs/sql/pronto_central_fiscal_document_control.sql && cp docs/sql/pronto_central_fiscal_document_control.sql supabase/migrations/20261203025542_pronto_central_fiscal_document_control.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_central_vat_catalog.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_central_vat_catalog.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261203024406_pronto_central_vat_catalog.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_central_pgc_governance.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_central_pgc_governance.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261203025110_pronto_central_pgc_governance.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_central_fiscal_document_control.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_central_fiscal_document_control.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261203025542_pronto_central_fiscal_document_control.sql
           # Restore the missing public import table and its original protected API.
           # The pending-photo migration is already present under an older replay filename.
           cp supabase/staged/ci-history/20261015175946_pronto_product_import.sql supabase/migrations/20261015175946_pronto_product_import.sql
