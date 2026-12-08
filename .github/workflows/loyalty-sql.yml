@@ -89,6 +89,63 @@ jobs:
            ) then raise exception 'lot state corrupted by concurrent expiry'; end if;
           end $assert$;
           SQL
+      - name: Verify two simultaneous reward reservations cannot overspend one lot
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-reservation-race-seed.sql
+          # Both transactions compete for the same 7-point lot. Each wants 5.
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/hold-a.txt &
+          begin;
+          insert into pronto_private.loyalty_redemptions
+           (business_id,member_id,reward_id,tab_id,request_key,points_cost,expires_at)
+          values(
+           'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+           'aaaaaaaa-7777-4777-8777-aaaaaaaaaaaa',
+           'aaaaaaaa-bbbb-4bbb-8bbb-aaaaaaaaaaaa',
+           'aaaaaaaa-9999-4999-8999-aaaaaaaaaaaa',
+           'aaaaaaaa-cccc-4ccc-8ccc-aaaaaaaaaaaa',5,now()+interval '1 hour');
+          select pg_sleep(3);
+          commit;
+          SQL
+          first=$!
+          sleep 1
+          set +e
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/hold-b.txt 2> /tmp/hold-b-error.txt
+          begin;
+          insert into pronto_private.loyalty_redemptions
+           (business_id,member_id,reward_id,tab_id,request_key,points_cost,expires_at)
+          values(
+           'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+           'aaaaaaaa-7777-4777-8777-aaaaaaaaaaaa',
+           'aaaaaaaa-bbbb-4bbb-8bbb-aaaaaaaaaaaa',
+           'aaaaaaaa-9999-4999-8999-aaaaaaaaaaaa',
+           'aaaaaaaa-dddd-4ddd-8ddd-aaaaaaaaaaaa',5,now()+interval '1 hour');
+          commit;
+          SQL
+          second_status=$?
+          set -e
+          wait "$first"
+          test "$second_status" -ne 0
+          grep -q 'loyalty_fifo_insufficient_points' /tmp/hold-b-error.txt
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $assert$
+          declare held integer; allocated integer;
+          begin
+            select count(*),coalesce(sum(points_cost),0) into held,allocated
+             from pronto_private.loyalty_redemptions
+             where member_id='aaaaaaaa-7777-4777-8777-aaaaaaaaaaaa'
+              and status='reserved';
+            if held<>1 or allocated<>5 then
+              raise exception 'overspend by competing holds, holds: %, allocated: %',held,allocated;
+            end if;
+            if (select coalesce(sum(points),0)
+                from pronto_private.loyalty_lot_allocations
+                where member_id='aaaaaaaa-7777-4777-8777-aaaaaaaaaaaa'
+                  and status='reserved')<>5 then
+              raise exception 'competing lot allocation lost consistency';
+            end if;
+          end $assert$;
+          SQL
       - name: Verify private tables and internal jobs cannot be called directly
         run: |
           set -euo pipefail
