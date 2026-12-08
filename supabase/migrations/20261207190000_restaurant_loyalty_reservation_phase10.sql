@@ -484,3 +484,200 @@ revoke all on function pronto_private.loyalty_closed_tab_cleanup() from public,a
 create trigger loyalty_closed_tab_cleanup after update of state on pronto_private.restaurant_tabs
  for each row when(old.state='open' and new.state is distinct from old.state)
  execute function pronto_private.loyalty_closed_tab_cleanup();
+
+
+-- Fase 10.1: expiring FIFO grants, backed reservations, and refund-safe expiry.
+-- Append-only movement ledger; all mutable allocation metadata remains private.
+-- This migration is on the draft PR and has not been deployed to production.
+alter table pronto_private.loyalty_programs
+ add column points_validity_days integer not null default 365
+ check (points_validity_days between 1 and 730);
+
+create table pronto_private.loyalty_point_lots (
+ id uuid primary key default gen_random_uuid(),
+ business_id uuid not null,
+ member_id uuid not null,
+ grant_ledger_id uuid not null unique references pronto_private.loyalty_ledger(id),
+ original_points integer not null check (original_points>0),
+ reversed_points integer not null default 0 check (reversed_points>=0),
+ expired_points integer not null default 0 check (expired_points>=0),
+ granted_at timestamptz not null,
+ expires_at timestamptz not null,
+ foreign key (business_id,member_id) references pronto_private.loyalty_members(business_id,id),
+ unique (business_id,member_id,id),
+ constraint loyalty_lot_bounds check (reversed_points+expired_points<=original_points),
+ constraint loyalty_lot_dates check (expires_at>granted_at)
+);
+create index loyalty_point_lots_fifo
+ on pronto_private.loyalty_point_lots(business_id,member_id,expires_at,granted_at,id);
+
+create table pronto_private.loyalty_lot_allocations (
+ redemption_id uuid not null references pronto_private.loyalty_redemptions(id),
+ lot_id uuid not null references pronto_private.loyalty_point_lots(id),
+ business_id uuid not null,
+ member_id uuid not null,
+ points integer not null check(points>0),
+ status text not null default 'reserved' check(status in ('reserved','consumed','released')),
+ created_at timestamptz not null default now(),
+ primary key(redemption_id,lot_id),
+ foreign key(business_id,member_id,lot_id)
+  references pronto_private.loyalty_point_lots(business_id,member_id,id)
+);
+create index loyalty_lot_allocations_active
+ on pronto_private.loyalty_lot_allocations(lot_id,status) where status in ('reserved','consumed');
+
+alter table pronto_private.loyalty_point_lots enable row level security;
+alter table pronto_private.loyalty_lot_allocations enable row level security;
+revoke all on pronto_private.loyalty_point_lots from public,anon,authenticated;
+revoke all on pronto_private.loyalty_lot_allocations from public,anon,authenticated;
+
+alter table pronto_private.loyalty_ledger
+ add column point_lot_id uuid references pronto_private.loyalty_point_lots(id);
+alter table pronto_private.loyalty_ledger
+ drop constraint loyalty_ledger_kind_check,
+ drop constraint loyalty_ledger_points_delta_check,
+ drop constraint loyalty_grant_shape;
+alter table pronto_private.loyalty_ledger
+ add constraint loyalty_ledger_kind_check
+  check(kind in ('grant','refund_reversal','reserve','release','consume','expire')),
+ add constraint loyalty_ledger_points_delta_check
+  check(points_delta<>0 or kind in ('reserve','release','refund_reversal')),
+ add constraint loyalty_grant_shape check(
+   (kind='grant' and points_delta>0 and reverses_id is null
+    and rule_version_id is not null and completed_visit_id is not null
+    and redemption_id is null and point_lot_id is null)
+   or (kind='refund_reversal' and points_delta<=0 and reverses_id is not null
+    and redemption_id is null and point_lot_id is null)
+   or (kind in ('reserve','release') and points_delta=0 and redemption_id is not null
+    and reverses_id is null and point_lot_id is null)
+   or (kind='consume' and points_delta<0 and redemption_id is not null
+    and reverses_id is null and point_lot_id is null)
+   or (kind='expire' and points_delta<0 and point_lot_id is not null
+    and redemption_id is null and reverses_id is null)
+ );
+
+-- Every immutable credit generates a lot with a fixed, historic expiry.
+create function pronto_private.loyalty_lots_on_ledger()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare days_valid integer; affected uuid;
+begin
+ if new.kind='grant' then
+  select points_validity_days into days_valid
+   from pronto_private.loyalty_programs where business_id=new.business_id;
+  insert into pronto_private.loyalty_point_lots
+   (business_id,member_id,grant_ledger_id,original_points,granted_at,expires_at)
+  values(new.business_id,new.member_id,new.id,new.points_delta,new.created_at,
+   new.created_at+make_interval(days=>coalesce(days_valid,365)));
+ elsif new.kind='refund_reversal' then
+  -- Expired points have already been deducted. A refund must not charge them twice.
+  update pronto_private.loyalty_point_lots l
+   set reversed_points=-new.points_delta
+   where l.grant_ledger_id=new.reverses_id and l.business_id=new.business_id
+    and l.member_id=new.member_id
+   returning id into affected;
+  -- Previously approved benefits backed by a reversed lot cannot remain payable.
+  if affected is not null then
+   update pronto_private.loyalty_redemptions d set status='released'
+    where d.business_id=new.business_id and d.member_id=new.member_id
+     and d.status='reserved'
+     and exists(select 1 from pronto_private.loyalty_lot_allocations a
+       where a.redemption_id=d.id and a.lot_id=affected and a.status='reserved');
+  end if;
+ end if;
+ return new;
+end $$;
+create trigger loyalty_lots_on_ledger after insert on pronto_private.loyalty_ledger
+ for each row execute function pronto_private.loyalty_lots_on_ledger();
+revoke all on function pronto_private.loyalty_lots_on_ledger()
+ from public,anon,authenticated;
+
+-- At reservation time, pin exact points to the oldest expiring grants.
+-- The existing staff RPC already locks the member before INSERT; lock each lot
+-- additionally and refuse a reservation which cannot be funded by valid lots.
+create function pronto_private.loyalty_lots_on_reservation()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare lot pronto_private.loyalty_point_lots%rowtype;
+ spent integer; blocked integer; free_points integer; take_points integer;
+ remainder integer:=new.points_cost;
+begin
+ if new.status<>'reserved' then return new; end if;
+ for lot in select * from pronto_private.loyalty_point_lots
+  where business_id=new.business_id and member_id=new.member_id and expires_at>now()
+  order by expires_at,granted_at,id for update
+ loop
+  select coalesce(sum(points) filter(where status='consumed'),0),
+         coalesce(sum(points) filter(where status='reserved'),0)
+    into spent,blocked from pronto_private.loyalty_lot_allocations
+   where lot_id=lot.id;
+  free_points:=greatest(0,lot.original_points-lot.reversed_points-
+    lot.expired_points-spent-blocked);
+  take_points:=least(free_points,remainder);
+  if take_points>0 then
+   insert into pronto_private.loyalty_lot_allocations
+    (redemption_id,lot_id,business_id,member_id,points)
+   values(new.id,lot.id,new.business_id,new.member_id,take_points);
+   remainder:=remainder-take_points;
+  end if;
+  exit when remainder=0;
+ end loop;
+ if remainder<>0 then
+  raise exception 'loyalty_fifo_insufficient_points' using errcode='22023';
+ end if;
+ return new;
+end $$;
+create trigger loyalty_lots_on_reservation after insert on pronto_private.loyalty_redemptions
+ for each row execute function pronto_private.loyalty_lots_on_reservation();
+revoke all on function pronto_private.loyalty_lots_on_reservation()
+ from public,anon,authenticated;
+
+create function pronto_private.loyalty_lots_reservation_status()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if old.status='reserved' and new.status in ('consumed','released') then
+  update pronto_private.loyalty_lot_allocations
+   set status=new.status
+   where redemption_id=new.id and status='reserved';
+ end if;
+ return new;
+end $$;
+create trigger loyalty_lots_reservation_status
+ after update of status on pronto_private.loyalty_redemptions
+ for each row execute function pronto_private.loyalty_lots_reservation_status();
+revoke all on function pronto_private.loyalty_lots_reservation_status()
+ from public,anon,authenticated;
+
+-- Explicit, repeat-safe expiry. Run under the same member lock as checkout.
+-- Points allocated to a live hold survive the lot deadline until the hold is
+-- fulfilled or released; a later release will be expired at the next sweep.
+create function pronto_private.loyalty_expire_member(p_business uuid,p_member uuid)
+returns integer language plpgsql security definer set search_path='' as $$
+declare lot pronto_private.loyalty_point_lots%rowtype;
+ spent integer; blocked integer; free_points integer; processed integer:=0;
+begin
+ perform 1 from pronto_private.loyalty_members
+  where business_id=p_business and id=p_member for update;
+ if not found then return 0; end if;
+ perform pronto_private.loyalty_release_expired(p_business,p_member);
+ for lot in select * from pronto_private.loyalty_point_lots
+  where business_id=p_business and member_id=p_member and expires_at<=now()
+  order by expires_at,granted_at,id for update
+ loop
+  select coalesce(sum(points) filter(where status='consumed'),0),
+         coalesce(sum(points) filter(where status='reserved'),0)
+   into spent,blocked
+   from pronto_private.loyalty_lot_allocations where lot_id=lot.id;
+  free_points:=greatest(0,lot.original_points-lot.reversed_points-
+   lot.expired_points-spent-blocked);
+  if free_points>0 then
+   update pronto_private.loyalty_point_lots
+    set expired_points=expired_points+free_points where id=lot.id;
+   insert into pronto_private.loyalty_ledger
+    (business_id,member_id,kind,points_delta,point_lot_id)
+   values(p_business,p_member,'expire',-free_points,lot.id);
+   processed:=processed+free_points;
+  end if;
+ end loop;
+ return processed;
+end $$;
+revoke all on function pronto_private.loyalty_expire_member(uuid,uuid)
+ from public,anon,authenticated;
