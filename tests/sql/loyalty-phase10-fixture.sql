@@ -1,7 +1,14 @@
 -- Disposable PostgreSQL 16 contract fixtures for the Fase 10 migration.
 -- Never load into the actual Supabase project.
-create role anon nologin;
-create role authenticated nologin;
+-- PostgreSQL roles are shared by all databases in the disposable CI cluster.
+do $roles$
+begin
+ if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+ if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+ if exists(select 1 from pg_roles where rolname in ('anon','authenticated') and (rolsuper or rolbypassrls or rolcanlogin)) then
+  raise exception 'unexpected privileged fixture roles';
+ end if;
+end $roles$;
 create schema auth;
 create schema extensions;
 create schema pronto_private;

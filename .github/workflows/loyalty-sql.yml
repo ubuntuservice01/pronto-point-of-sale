@@ -233,7 +233,7 @@ jobs:
            then raise exception 'reservation audit history incomplete'; end if;
           end $assert$;
           SQL
-          dropdb pronto_rewards_offer_race
+          dropdb --maintenance-db=postgres pronto_rewards_offer_race
       - name: Verify private tables and internal jobs cannot be called directly
         run: |
           set -euo pipefail
