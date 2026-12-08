@@ -7,6 +7,8 @@ on:
       - "supabase/staged/restaurant_loyalty_settlement_phase104.sql"
       - "supabase/staged/restaurant_loyalty_refund_core_phase104.sql"
       - "supabase/staged/restaurant_loyalty_refund_hook_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_offer_stock_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_gl_config_fix_phase104.sql"
       - "supabase/staged/ci-history/**"
       - "tests/sql/loyalty-phase10-financial-settlement-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
@@ -108,7 +110,7 @@ jobs:
           supabase migration new restaurant_loyalty_financial_phase104
           candidate=$(find supabase/migrations -name '*_restaurant_loyalty_financial_phase104.sql')
           test -f "$candidate"
-          cat supabase/staged/restaurant_loyalty_financial_phase104.sql supabase/staged/restaurant_loyalty_settlement_phase104.sql supabase/staged/restaurant_loyalty_refund_core_phase104.sql supabase/staged/restaurant_loyalty_refund_hook_phase104.sql > "$candidate"
+          cat supabase/staged/restaurant_loyalty_financial_phase104.sql supabase/staged/restaurant_loyalty_settlement_phase104.sql supabase/staged/restaurant_loyalty_refund_core_phase104.sql supabase/staged/restaurant_loyalty_refund_hook_phase104.sql supabase/staged/restaurant_loyalty_gl_config_fix_phase104.sql supabase/staged/restaurant_loyalty_offer_stock_phase104.sql > "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
