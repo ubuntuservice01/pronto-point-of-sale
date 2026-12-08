@@ -43,6 +43,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-reservation-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fifo-tests.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208020729_restaurant_loyalty_spend_proportional.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-spend-tests.sql
       - name: Verify two independent sessions cannot double-expire points
         run: |
           set -euo pipefail
