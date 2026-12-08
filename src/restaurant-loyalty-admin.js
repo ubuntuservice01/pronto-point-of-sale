@@ -8,6 +8,22 @@ export function loyaltyFormData(form,action){
   if(!uuid.test(get('request_id')))throw Error('Actualize a lista de pedidos.');
   return {request_id:get('request_id')};
  }
+ if(action==='campaign_create'){
+  const kind=get('kind'),title=get('title'),rewardId=get('reward_id');
+  const windowDays=Number(get('window_days')),inactive=Number(get('inactive_days')),visits=Number(get('min_visits'));
+  if(!['winback','frequency','birthday'].includes(kind)||title.length<3||title.length>100||
+   !uuid.test(rewardId)||!Number.isSafeInteger(windowDays)||windowDays<1||windowDays>365||
+   (kind==='winback'&&(!Number.isSafeInteger(inactive)||inactive<1||inactive>365))||
+   (kind==='frequency'&&(!Number.isSafeInteger(visits)||visits<2||visits>100)))
+   throw Error('Informe um tipo, benefício não monetário e condições válidas.');
+  return {kind,title,reward_id:rewardId,window_days:windowDays,
+   ...(kind==='winback'?{inactive_days:inactive}:{}),
+   ...(kind==='frequency'?{min_visits:visits}:{})};
+ }
+ if(action==='campaign_toggle'){
+  if(!uuid.test(get('campaign_id')))throw Error('Actualize as campanhas antes de continuar.');
+  return {campaign_id:get('campaign_id'),enabled:get('enabled')==='true'};
+ }
  if(action==='configure')return {enabled:f.has('enabled')};
  if(action==='reward_create'){
   const name=get('name'),description=get('description'),points=Number(get('points_cost'));
@@ -46,6 +62,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  if(!snapshot)return '<section class="shop-box"><h3>Pronto Rewards</h3><p>Consulta de fidelização indisponível. A cobrança convencional continua disponível.</p></section>';
  const rules=Array.isArray(snapshot.rules)?snapshot.rules:[];
  const rewards=Array.isArray(snapshot.rewards)?snapshot.rewards:[];
+ const campaigns=Array.isArray(snapshot.campaigns)?snapshot.campaigns:[];
  const pendingRewards=Array.isArray(snapshot.pendingRewards)?snapshot.pendingRewards:null;
  const awaitingDelivery=Array.isArray(snapshot.awaitingDelivery)?snapshot.awaitingDelivery:null;
  const sessions=(guestQueue?.sessions||[]).filter(s=>s.status==='authorized'&&uuid.test(s.id));
@@ -63,6 +80,29 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
    '<div class="restaurant-guest-queue">'+pendingRewards.map(r=>'<article class="restaurant-guest-session"><strong>'+esc(r.reward_name)+'</strong><p>Referência '+esc(r.session_reference)+' · '+esc(r.points_cost)+' pontos</p>'+
     formStart('reward_approve')+'<input type="hidden" name="request_id" value="'+esc(r.id)+'"><button type="submit">Autorizar benefício</button></form>'+
     formStart('reward_reject')+'<input type="hidden" name="request_id" value="'+esc(r.id)+'"><button type="submit">Recusar pedido</button></form></article>').join('')+'</div>');
+ const campaignKinds={winback:'Regresso após ausência',frequency:'Visitas frequentes',birthday:'Aniversário'};
+ const campaignRows=campaigns.map(c=>'<tr><td>'+esc(c.title)+'</td><td>'+esc(campaignKinds[c.kind]||c.kind)+'</td>'+
+  '<td>'+esc(c.reward_name)+'</td><td>'+esc(c.eligible_count)+' cliente(s)</td>'+
+  '<td>'+esc(c.enabled?'Activa':'Desactivada')+'</td><td>'+
+  (['owner','manager'].includes(role)?formStart('campaign_toggle')+
+   '<input type="hidden" name="campaign_id" value="'+esc(c.id)+'">'+
+   '<input type="hidden" name="enabled" value="'+(!c.enabled)+'">'+
+   '<button type="submit">'+(c.enabled?'Desactivar':'Activar')+'</button></form>':'')+'</td></tr>').join('');
+ const availableCampaignRewards=rewards.filter(r=>r.kind==='benefit'&&r.branch_id&&!campaigns.some(c=>c.reward_id===r.id));
+ const campaignsPanel='<h4>Campanhas de fidelização personalizadas</h4>'+
+  '<p class="shop-help">Campanhas não enviam SMS ou WhatsApp automaticamente. O cliente precisa de consentimento de marketing; aniversário exige consentimento separado. As ofertas só são resgatáveis por clientes elegíveis.</p>'+
+  '<div style="overflow-x:auto"><table><thead><tr><th>Campanha</th><th>Tipo</th><th>Benefício</th><th>Elegíveis</th><th>Estado</th><th>Gestão</th></tr></thead><tbody>'+
+  (campaignRows||'<tr><td colspan="6">Nenhuma campanha criada.</td></tr>')+'</tbody></table></div>'+
+  (['owner','manager'].includes(role)?'<details><summary>Nova campanha (inactiva)</summary>'+formStart('campaign_create')+
+   '<label>Nome<input name="title" minlength="3" maxlength="100" required></label>'+
+   '<label>Tipo<select name="kind"><option value="winback">Regresso após ausência</option>'+
+   '<option value="frequency">Visitas frequentes</option><option value="birthday">Aniversário</option></select></label>'+
+   '<label>Benefício não monetário<select name="reward_id" required>'+
+   availableCampaignRewards.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('')+'</select></label>'+
+   '<label>Dias sem visitar (regresso)<input type="number" name="inactive_days" min="1" max="365" value="30"></label>'+
+   '<label>Número de visitas (frequência)<input type="number" name="min_visits" min="2" max="100" value="3"></label>'+
+   '<label>Janela em dias<input type="number" name="window_days" min="1" max="365" value="30" required></label>'+
+   '<button type="submit">Criar campanha desactivada</button></form></details>':'');
  const rewardRows=rewards.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.points_cost)+' pontos</td><td>'+esc(r.enabled?'Disponível':'Inactivo')+'</td><td>'+(['owner','manager'].includes(role)?formStart('reward_toggle')+'<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="enabled" value="'+(!r.enabled)+'"><button type="submit">'+(r.enabled?'Desactivar':'Activar')+'</button></form>':'')+'</td></tr>').join('');
  const rewardsPanel='<h4>Benefícios não monetários</h4><div style="overflow-x:auto"><table><thead><tr><th>Benefício</th><th>Custo</th><th>Estado</th><th>Gestão</th></tr></thead><tbody>'+rewardRows+'</tbody></table></div>'+
   (['owner','manager'].includes(role)?'<details><summary>Criar benefício</summary>'+formStart('reward_create')+
@@ -82,7 +122,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
- info+management+verify+requestPanel+deliveryPanel+rewardsPanel+
+ info+management+verify+requestPanel+deliveryPanel+rewardsPanel+campaignsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
 }
