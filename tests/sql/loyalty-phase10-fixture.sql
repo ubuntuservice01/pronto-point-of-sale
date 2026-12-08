@@ -17,7 +17,7 @@ create table public.pronto_branches(
 );
 create table public.pronto_products(
  id uuid primary key,business_id uuid not null references public.pronto_businesses(id),
- branch_id uuid references public.pronto_branches(id),unique(business_id,id)
+ branch_id uuid references public.pronto_branches(id),name text not null default 'Produto de teste',active boolean not null default true,unique(business_id,id)
 );
 create table public.pronto_sales(
  id uuid primary key,business_id uuid not null references public.pronto_businesses(id),

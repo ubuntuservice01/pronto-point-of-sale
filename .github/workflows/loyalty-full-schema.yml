@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "supabase/staged/restaurant_loyalty_financial_phase104.sql"
       - ".github/workflows/loyalty-full-schema.yml"
   workflow_dispatch:
 permissions:
@@ -35,6 +36,13 @@ jobs:
           test ! -e "$target"
           mv "$source" "$target"
           echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
+      - name: Generate candidate migration in disposable checkout
+        run: |
+          set -euo pipefail
+          supabase migration new restaurant_loyalty_financial_phase104
+          candidate=$(find supabase/migrations -name '*_restaurant_loyalty_financial_phase104.sql')
+          test -f "$candidate"
+          cp supabase/staged/restaurant_loyalty_financial_phase104.sql "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail

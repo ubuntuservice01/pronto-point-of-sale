@@ -25,6 +25,24 @@ export function loyaltyFormData(form,action){
   return {campaign_id:get('campaign_id'),enabled:get('enabled')==='true'};
  }
  if(action==='configure')return {enabled:f.has('enabled')};
+ if(action==='reward_financial_create'){
+  const name=get('name'),description=get('description'),kind=get('kind'),points=Number(get('points_cost')),days=Number(get('valid_days'));
+  const units=(value,max,allowZero=false)=>{
+   if(!/^\d+(?:[.,]\d{1,2})?$/.test(value))throw Error('Informe um valor com até duas casas decimais.');
+   const [whole,frac='']=value.replace(',','.').split('.');
+   const n=Number(whole)*100+Number(frac.padEnd(2,'0'));
+   if(!Number.isSafeInteger(n)||n<(allowZero?0:1)||n>max)throw Error('Valor fora do limite.');
+   return n;
+  };
+  if(name.length<3||name.length>120||description.length>1000||!['fixed_discount','percent_discount','free_product'].includes(kind)||
+    !Number.isSafeInteger(points)||points<1||points>1000000||!Number.isInteger(days)||days<1||days>365)
+   throw Error('Informe nome, pontos e validade correctos.');
+  const result={name,description,kind,points_cost:points,min_spend_cents:units(get('min_spend'),100000000,true),valid_days:days};
+  if(kind==='fixed_discount')result.discount_cents=units(get('discount'),100000000);
+  else if(kind==='percent_discount')result.discount_bps=units(get('discount'),10000);
+  else {if(!uuid.test(get('product_id')))throw Error('Seleccione um produto desta filial.');result.product_id=get('product_id');}
+  return result;
+ }
  if(action==='reward_create'){
   const name=get('name'),description=get('description'),points=Number(get('points_cost'));
   if(name.length<3||name.length>120||description.length>1000||
@@ -103,13 +121,29 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
    '<label>Número de visitas (frequência)<input type="number" name="min_visits" min="2" max="100" value="3"></label>'+
    '<label>Janela em dias<input type="number" name="window_days" min="1" max="365" value="30" required></label>'+
    '<button type="submit">Criar campanha desactivada</button></form></details>':'');
- const rewardRows=rewards.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.points_cost)+' pontos</td><td>'+esc(r.enabled?'Disponível':'Inactivo')+'</td><td>'+(['owner','manager'].includes(role)?formStart('reward_toggle')+'<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="enabled" value="'+(!r.enabled)+'"><button type="submit">'+(r.enabled?'Desactivar':'Activar')+'</button></form>':'')+'</td></tr>').join('');
+ const rewardRows=rewards.filter(r=>!r.kind||r.kind==='benefit').map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.points_cost)+' pontos</td><td>'+esc(r.enabled?'Disponível':'Inactivo')+'</td><td>'+(['owner','manager'].includes(role)?formStart('reward_toggle')+'<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="enabled" value="'+(!r.enabled)+'"><button type="submit">'+(r.enabled?'Desactivar':'Activar')+'</button></form>':'')+'</td></tr>').join('');
  const rewardsPanel='<h4>Benefícios não monetários</h4><div style="overflow-x:auto"><table><thead><tr><th>Benefício</th><th>Custo</th><th>Estado</th><th>Gestão</th></tr></thead><tbody>'+rewardRows+'</tbody></table></div>'+
   (['owner','manager'].includes(role)?'<details><summary>Criar benefício</summary>'+formStart('reward_create')+
    '<label>Nome<input name="name" maxlength="120" minlength="3" required></label>'+
    '<label>Descrição<input name="description" maxlength="1000"></label>'+
    '<label>Pontos necessários<input type="number" name="points_cost" min="1" max="1000000" required></label>'+
    '<button type="submit">Criar benefício (inactivo)</button></form></details>':'');
+ const financialLabels={fixed_discount:'Desconto em meticais',percent_discount:'Desconto percentual',free_product:'Produto gratuito'};
+ const products=Array.isArray(snapshot.financial_products)?snapshot.financial_products:[];
+ const financialRows=rewards.filter(r=>Object.hasOwn(financialLabels,r.kind)).map(r=>{
+  const value=r.kind==='fixed_discount'?money(r.discount_cents):r.kind==='percent_discount'?(Number(r.discount_bps)/100).toLocaleString('pt-MZ')+'%':(products.find(p=>p.id===r.product_id)?.name||r.product_id||'Produto');
+  return '<tr><td>'+esc(r.name)+'</td><td>'+esc(financialLabels[r.kind])+'</td><td>'+esc(value)+'</td><td>'+esc(r.points_cost)+'</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.ends_at?new Date(r.ends_at).toLocaleDateString('pt-MZ',{timeZone:'Africa/Maputo'}):'—')+'</td><td>Bloqueado para resgate</td></tr>';
+ }).join('');
+ const financialPanel=snapshot.financial_drafts_supported===true?'<h4>Recompensas financeiras · Configuração</h4><p class="shop-help">Rascunhos por filial. Não são resgatáveis, não alteram preços, stock, IVA ou pontos enquanto a integração fiscal estiver pendente. A validade começa no cadastro; até 500 produtos activos por filial são apresentados.</p>'+
+ '<div style="overflow-x:auto"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Valor</th><th>Pontos</th><th>Consumo mínimo</th><th>Validade</th><th>Estado</th></tr></thead><tbody>'+ (financialRows||'<tr><td colspan="7">Sem rascunhos.</td></tr>')+'</tbody></table></div>'+
+ (['owner','manager'].includes(role)?Object.keys(financialLabels).map(kind=>'<details><summary>Criar rascunho: '+financialLabels[kind]+'</summary>'+formStart('reward_financial_create')+
+ '<input type="hidden" name="kind" value="'+kind+'"><label>Nome<input name="name" maxlength="120" minlength="3" required></label>'+
+ '<label>Descrição<input name="description" maxlength="1000"></label><label>Pontos<input name="points_cost" type="number" min="1" max="1000000" required></label>'+
+ '<label>Consumo mínimo (MT)<input name="min_spend" type="number" min="0" max="1000000" step="0.01" value="0" required></label>'+
+ '<label>Validade (dias)<input name="valid_days" type="number" min="1" max="365" value="30" required></label>'+
+ (kind==='free_product'?'<label>Produto desta filial<select name="product_id" required><option value="">Seleccione</option>'+products.filter(p=>uuid.test(p.id)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></label>':
+ '<label>'+financialLabels[kind]+'<input name="discount" type="number" min="0.01" max="'+(kind==='percent_discount'?'100':'1000000')+'" step="0.01" required></label>')+
+ '<button type="submit">Guardar rascunho bloqueado</button></form></details>').join(''):''):'';
  const verify=!snapshot.enabled?'<p>Active primeiro o programa de fidelização para verificar clientes.</p>':sessions.length?formStart('verify')+'<h4>Validar cliente presencialmente</h4><label>Sessão autorizada<select name="session_id" required>'+sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.table_name)+' · '+esc(s.reference)+'</option>').join('')+'</select></label><label><input type="checkbox" name="present" required> Comparei a referência no telemóvel e confirmei o contacto do cliente pessoalmente.</label><button type="submit">Confirmar identidade</button></form>':'<p>Sem sessões autorizadas nesta filial para verificação.</p>';
  const management=['owner','manager'].includes(role)?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>'+
   '<details><summary>Nova regra de fidelização</summary>'+formStart('rule')+
@@ -122,7 +156,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
- info+management+verify+requestPanel+deliveryPanel+rewardsPanel+campaignsPanel+
+ info+management+verify+requestPanel+deliveryPanel+rewardsPanel+financialPanel+campaignsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
 }

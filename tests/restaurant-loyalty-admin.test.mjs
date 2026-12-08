@@ -90,3 +90,19 @@ test('cashier can confirm delivery but not mark benefits as paid',()=>{
  assert.match(html,/Confirmar benefício entregue/);
  assert.match(html,/ABCD1234/);
 });
+
+test('financial drafts validate decimal amounts, points and validity',()=>{
+ const base={name:'Desconto cliente',kind:'fixed_discount',points_cost:'10',min_spend:'100,00',valid_days:'30',discount:'25.50'};
+ assert.deepEqual(parse(base,'reward_financial_create'),{name:'Desconto cliente',description:'',kind:'fixed_discount',points_cost:10,min_spend_cents:10000,valid_days:30,discount_cents:2550});
+ assert.equal(parse({...base,kind:'percent_discount',discount:'12.50'},'reward_financial_create').discount_bps,1250);
+ for(const patch of [{discount:'0'},{discount:'1.005'},{points_cost:'-1'},{valid_days:'366'},{kind:'percent_discount',discount:'100.01'},{kind:'free_product',product_id:'wrong'}])assert.throws(()=>parse({...base,...patch},'reward_financial_create'));
+});
+test('financial catalog is locked and only owners or managers can create drafts',()=>{
+ const s={financial_drafts_supported:true,rewards:[{id:'aaaabbbb-cccc-4ddd-8eee-ffffffffffff',kind:'fixed_discount',name:'<svg onload=alert(1)>',points_cost:10,discount_cents:1000,enabled:false}]};
+ const html=renderRestaurantLoyaltyAdmin(s);
+ assert.match(html,/Bloqueado para resgate/);
+ assert.match(html,/Guardar rascunho bloqueado/);
+ assert.doesNotMatch(html,/<svg/);
+ assert.doesNotMatch(html,/data-loyalty-action="reward_toggle"/);
+ assert.doesNotMatch(renderRestaurantLoyaltyAdmin(s,{role:'cashier'}),/Guardar rascunho bloqueado/);
+});
