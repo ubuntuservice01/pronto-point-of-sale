@@ -709,3 +709,98 @@ begin
 end $$;
 revoke all on function pronto_private.loyalty_expire_member(uuid,uuid)
  from public,anon,authenticated;
+
+-- Refresh expired lots before exposing any QR wallet balance. No new public API.
+create or replace function public.pronto_restaurant_guest_loyalty(
+ p_slug uuid,p_secret text,p_action text default 'snapshot',p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare s pronto_private.restaurant_guest_sessions%rowtype; member uuid; v_enabled boolean;
+ v_available bigint; v_reserved bigint; v_marketing boolean; v_consent pronto_private.loyalty_consents%rowtype;
+ v_history jsonb; v_rewards jsonb; v_want boolean;
+begin
+ perform pronto_private.restaurant_guest_require_post();
+ if coalesce(p_secret,'') !~ '^[a-f0-9]{64}$'
+  or p_action not in ('snapshot','consent') or jsonb_typeof(p_data) is distinct from 'object'
+  or pg_column_size(p_data)>512 then raise exception 'loyalty_invalid' using errcode='22023'; end if;
+ if p_action='snapshot' and p_data<>'{}'::jsonb then
+  raise exception 'loyalty_invalid' using errcode='22023'; end if;
+ select gs.* into s from pronto_private.restaurant_guest_sessions gs
+ where gs.qr_slug=p_slug and gs.token_hash=extensions.digest(p_secret,'sha256')
+  and gs.credential_rotated and gs.expires_at>now()
+  and (gs.status='authorized'
+   or (gs.status='closed' and gs.last_decision='tab_closed' and
+    exists(select 1 from pronto_private.restaurant_tabs t
+     join public.pronto_sales a on a.id=t.sale_id and a.business_id=t.business_id
+      and a.branch_id=t.branch_id
+     where t.id=gs.tab_id and t.business_id=gs.business_id and t.branch_id=gs.branch_id
+      and t.state='paid' and t.closed_at>now()-interval '30 minutes')));
+ if not found then raise exception 'loyalty_session_unavailable' using errcode='42501'; end if;
+ if not exists(select 1 from pronto_private.restaurant_table_qr q
+   where q.slug=p_slug and q.table_id=s.table_id and q.business_id=s.business_id
+    and q.branch_id=s.branch_id and q.active)
+  or pronto_private.restaurant_premium_state(s.business_id,s.branch_id)<>'active'
+  or not exists(select 1 from pronto_private.restaurant_tabs t
+   where t.id=s.tab_id and t.business_id=s.business_id and t.branch_id=s.branch_id
+    and (t.state='open' or (s.status='closed' and t.state='paid'
+     and t.closed_at>now()-interval '30 minutes'))) then
+   raise exception 'loyalty_session_unavailable' using errcode='42501'; end if;
+ select coalesce(p.enabled,false) into v_enabled
+ from pronto_private.loyalty_programs p where p.business_id=s.business_id;
+ if not coalesce(v_enabled,false) then
+  return jsonb_build_object('enabled',false,'verified',false); end if;
+ select m.member_id into member from pronto_private.loyalty_verified_sessions m
+ where m.session_id=s.id and m.business_id=s.business_id;
+ if member is null then
+  return jsonb_build_object('enabled',true,'verified',false); end if;
+ if p_action='consent' then
+  if s.status<>'authorized' then
+   raise exception 'loyalty_session_closed' using errcode='42501'; end if;
+  if (p_data ? 'marketing') is not true or jsonb_typeof(p_data->'marketing')<>'boolean'
+   or p_data-array['marketing'] <> '{}'::jsonb then
+   raise exception 'loyalty_invalid' using errcode='22023'; end if;
+  v_want:=(p_data->>'marketing')::boolean;
+  perform 1 from pronto_private.loyalty_members
+    where business_id=s.business_id and id=member for update;
+  select * into v_consent from pronto_private.loyalty_consents
+   where business_id=s.business_id and member_id=member and purpose='marketing'
+   order by event_seq desc limit 1;
+  if coalesce(v_consent.revoked_at is null and v_consent.id is not null,false)<>v_want then
+   insert into pronto_private.loyalty_consents
+     (business_id,member_id,purpose,notice_version,revoked_at)
+   values(s.business_id,member,'marketing','pronto-rewards-2026-12',
+     case when v_want then null else now() end);
+  end if;
+  insert into public.pronto_audit_events(business_id,actor_id,event,payload)
+   values(s.business_id,null,'restaurant.loyalty_marketing_consent',
+    jsonb_build_object('session_id',s.id,'enabled',v_want));
+ end if;
+ select (id is not null and revoked_at is null) into v_marketing
+ from pronto_private.loyalty_consents
+ where business_id=s.business_id and member_id=member and purpose='marketing'
+ order by event_seq desc limit 1;
+ perform pronto_private.loyalty_expire_member(s.business_id,member);
+ select coalesce(sum(points_delta),0) into v_available
+ from pronto_private.loyalty_ledger where business_id=s.business_id and member_id=member;
+ select coalesce(sum(points_cost),0) into v_reserved
+ from pronto_private.loyalty_redemptions
+ where business_id=s.business_id and member_id=member
+  and status='reserved' and expires_at>now();
+ select coalesce(jsonb_agg(jsonb_build_object(
+  'kind',x.kind,'points',x.points_delta,'at',x.created_at) order by x.created_at desc,x.id desc),'[]'::jsonb)
+ into v_history from (
+  select l.id,l.kind,l.points_delta,l.created_at from pronto_private.loyalty_ledger l
+  where l.business_id=s.business_id and l.member_id=member
+  order by l.created_at desc,l.id desc limit 20
+ ) x;
+ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,
+  'description',r.description,'points_cost',r.points_cost,'kind',r.kind)
+  order by r.points_cost,r.id),'[]'::jsonb)
+ into v_rewards from pronto_private.loyalty_rewards r
+ where r.business_id=s.business_id and r.enabled
+  and (r.branch_id is null or r.branch_id=s.branch_id)
+  and r.starts_at<=now() and (r.ends_at is null or r.ends_at>now());
+ return jsonb_build_object('enabled',true,'verified',true,
+  'points',greatest(v_available-v_reserved,0),'points_debt',greatest(-v_available,0),
+  'reserved',v_reserved,'marketing_consent',coalesce(v_marketing,false),
+  'history',v_history,'rewards',v_rewards,'generated_at',now());
+end $$;
