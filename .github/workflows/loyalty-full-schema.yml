@@ -3,8 +3,6 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
-      - "supabase/staged/restaurant_security_phase11_scope.sql"
-      - "supabase/staged/restaurant_security_phase11_qr.sql"
       - "tests/sql/phase11-security-qr-full.sql"
       - "tests/sql/phase11-security-scope-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
@@ -39,13 +37,6 @@ jobs:
           test ! -e "$target"
           mv "$source" "$target"
           echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
-      - name: Stage phase 11 scope fix in disposable migration history
-        run: |
-          set -euo pipefail
-          supabase migration new restaurant_security_phase11_scope
-          candidate=$(find supabase/migrations -name '*_restaurant_security_phase11_scope.sql')
-          test -f "$candidate"
-          cat supabase/staged/restaurant_security_phase11_scope.sql supabase/staged/restaurant_security_phase11_qr.sql > "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
