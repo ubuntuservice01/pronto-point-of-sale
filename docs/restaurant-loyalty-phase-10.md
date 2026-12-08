@@ -147,3 +147,37 @@ Este código é submetido a testes PostgreSQL 16 descartáveis do GitHub
 Actions e à suite JavaScript do POS. Estes testes são úteis mas não
 equivalem a um ensaio fiscal, à validação de RLS no esquema integral,
 nem à publicação em produção.
+
+
+## Fase 10.1 — Processamento periódico de expiração (preparado, NÃO activado)
+
+O motor privado \`pronto_private.loyalty_expire_due_batch(p_limit integer default 100)\` selecciona um conjunto finito de membros cujos pontos já venceram ou cujas reservas caducaram. As linhas de membros são bloqueadas com \`FOR UPDATE SKIP LOCKED\` para reduzir conflitos entre execuções paralelas. A execução chama \`loyalty_expire_member\`, preserva os pontos associados a reservas válidas, regista movimentos imutáveis \`expire\` e pode ser repetida sem voltar a retirar os mesmos pontos.
+
+**Atenção:** a aplicação destas migrações em produção está proibida antes da revisão de integridade, concorrência, RLS e autorização explícita. A instalação do \`pg_cron\` também não é automática. O PR não activa nenhum agendamento.
+
+Após aprovação, num ambiente **isolado** com PostgreSQL/Supabase completo e extensão \`pg_cron\` disponível, verificar primeiro:
+
+\`\`\`sql
+select extname from pg_extension where extname = 'pg_cron';
+select pronto_private.loyalty_expire_due_batch(100);
+\`\`\`
+
+Exemplo de **activação manual e posterior à homologação**, executado exclusivamente pelo administrador da base de dados e apenas depois da publicação autorizada:
+
+\`\`\`sql
+select cron.schedule(
+  'pronto-rewards-expire-points',
+  '*/15 * * * *',
+  'select pronto_private.loyalty_expire_due_batch(100)'
+);
+\`\`\`
+
+Para desactivar:
+
+\`\`\`sql
+select cron.unschedule('pronto-rewards-expire-points');
+\`\`\`
+
+O job deve ser monitorizado nas execuções Cron; um lote não significa que todos os membros sejam processados numa única passagem. Ajustar a frequência e o limite à capacidade do projecto, sem executar a rotina com privilégios \`anon\` ou \`authenticated\`.
+
+**Validações obrigatórias antes da activação:** executar as migrações do PR sobre uma branch Supabase separada que replique o esquema real; exercitar concorrência com duas ligações; verificar revogação e acesso ao esquema privado; confirmar ausência de alterações fiscais, de caixa e de stock; executar o CI completo e uma reconciliação de saldos, reservas e lotes.
