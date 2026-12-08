@@ -33,3 +33,7 @@ No commit ed78070, os workflows de qualidade (47985803184) e PostgreSQL isolado 
 ## Teste adicional de concorrência
 
 Novo cenário dedicado a duas ligações PostgreSQL e dois clientes independentes, cada um com pontos suficientes, a disputar a mesma última unidade. O teste verifica a rejeição da segunda reserva, inexistência de alocações órfãs, bloqueio de uma saída de stock convencional, libertação por cancelamento e depois por expiração usando a rotina existente. A base de teste é separada e descartável, com pré-requisitos sintéticos apenas nessa base. Ainda requer execução CI. Não existe autorização nem entrega real de oferta.
+
+## Nova evidência fiscal integrada
+
+No commit 815f3f0, qualidade (47987880508) e PostgreSQL isolado (47987880452) passaram. O workflow 47987880565 executou a venda sintética com desconto, as verificações da base/IVA, stock, reserva e consumo dos pontos, repetição da cobrança e persistência da identidade fiscal. A execução parou na pré-visualização da FR por erro 42702: sale_id é simultaneamente variável local e coluna de pronto_fiscal_sale_identity. A correcção qualifica essa coluna e os dados da tabela com alias fi, sem alterar o cálculo ou as permissões. A emissão, GL, devoluções e NC do teste completo ainda não foram executados com sucesso. A reserva concorrente das ofertas continua em teste. A correcção está apenas no candidato SQL, não em produção.
