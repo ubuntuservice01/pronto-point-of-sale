@@ -109,7 +109,7 @@ revoke all on function pronto_private.loyalty_campaign_guard_request()
 create function public.pronto_restaurant_campaigns(
  p_business uuid,p_branch uuid,p_action text,p_data jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare actor uuid:=auth.uid(); staff_role text; c pronto_private.loyalty_campaigns%rowtype;
+declare actor uuid:=auth.uid(); staff_role text;
  reward pronto_private.loyalty_rewards%rowtype; cid uuid; entries jsonb;
 begin
  perform pronto_private.restaurant_guest_require_post();
