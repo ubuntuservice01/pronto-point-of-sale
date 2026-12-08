@@ -51,6 +51,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-campaigns-tests.sql
           psql -v ON_ERROR_STOP=1 -f supabase/staged/restaurant_loyalty_financial_phase104.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-financial-drafts-tests.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-offer-review-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-financial-refunds-tests.sql
       - name: Verify two independent sessions cannot double-expire points
         run: |

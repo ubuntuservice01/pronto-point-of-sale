@@ -25,6 +25,26 @@ export function loyaltyFormData(form,action){
   return {campaign_id:get('campaign_id'),enabled:get('enabled')==='true'};
  }
  if(action==='configure')return {enabled:f.has('enabled')};
+ if(action==='offer_fiscal_review'){
+  const id=get('reward_id'),version=get('expected_version'),mode=get('tax_mode'),inputVat=get('input_vat'),reference=get('tax_reference'),note=get('accounting_note');
+  if(!uuid.test(id)||!/^(0|[1-9]\d{0,8})$/.test(version)||!['commercial_discount','gratuitous_taxable','gratuitous_other'].includes(mode)||
+   !['deducted','not_deducted','partial','unknown'].includes(inputVat)||reference.length<10||reference.length>500||note.length<10||note.length>500)
+   throw Error('Preencha a fundamentação fiscal e contabilística.');
+  const payload={reward_id:id,expected_version:Number(version),tax_mode:mode,input_vat:inputVat,tax_reference:reference,accounting_note:note};
+  const minor=value=>{
+   if(!/^\d+(?:[.,]\d{1,2})?$/.test(value))throw Error('Informe um valor positivo com até duas casas decimais.');
+   const [whole,frac='']=value.replace(',','.').split('.');
+   const n=Number(whole)*100+Number(frac.padEnd(2,'0'));
+   if(!Number.isSafeInteger(n)||n<1||n>999999999999)throw Error('Valor fora do limite.');
+   return n;
+  };
+  if(mode==='gratuitous_taxable'){
+   if(inputVat==='unknown')throw Error('Identifique a dedução do IVA na aquisição.');
+   payload.basis_cents=minor(get('basis'));payload.rate_bps=minor(get('rate'));
+   if(payload.rate_bps>3000)throw Error('Taxa proposta fora do limite.');
+  }else if(get('basis')||get('rate'))throw Error('Deixe base e taxa em branco quando não propõe IVA separado.');
+  return payload;
+ }
  if(action==='reward_financial_create'){
   const name=get('name'),description=get('description'),kind=get('kind'),points=Number(get('points_cost')),days=Number(get('valid_days'));
   const units=(value,max,allowZero=false)=>{
@@ -144,6 +164,27 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  (kind==='free_product'?'<label>Produto desta filial<select name="product_id" required><option value="">Seleccione</option>'+products.filter(p=>uuid.test(p.id)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></label>':
  '<label>'+financialLabels[kind]+'<input name="discount" type="number" min="0.01" max="'+(kind==='percent_discount'?'100':'1000000')+'" step="0.01" required></label>')+
  '<button type="submit">Guardar rascunho bloqueado</button></form></details>').join(''):''):'';
+ const offerModes={commercial_discount:'Desconto comercial a analisar',gratuitous_taxable:'Oferta com IVA proposto',gratuitous_other:'Outra classificação a analisar'};
+ const inputVatLabels={deducted:'Deduzido',not_deducted:'Não deduzido',partial:'Parcialmente deduzido',unknown:'Por confirmar'};
+ const offerPanel=snapshot.offer_review_supported===true&&['owner','manager'].includes(role)?'<h4>Gestão fiscal dos produtos gratuitos</h4>'+
+ '<p class="shop-help">Proposta para revisão fiscal, não aprovação. Consulta uma unidade (un), custo conhecido e lote não expirado, por ordem de validade. Não reserva nem movimenta stock, não emite documentos e não consome pontos.</p>'+
+ rewards.filter(r=>r.kind==='free_product'&&uuid.test(r.id)).map(r=>{
+  const review=r.offer_review, snap=review?.snapshot,proposal=review?.proposal;
+  return '<article class="restaurant-guest-session"><strong>'+esc(r.name)+'</strong><p>Bloqueado para resgate · '+esc(review?'Revisão v'+review.version+' · Pendente':'Sem revisão fiscal')+'</p>'+
+   (snap&&proposal?'<p>Registo histórico: '+esc(snap.product_name)+' · Lote '+esc(snap.lot_number)+' · Custo '+esc(money(snap.unit_cost_cents))+' · Preço de catálogo '+esc(money(snap.catalogue_price_cents))+'</p>'+
+    '<p>Stock observado: '+esc(snap.observed_stock)+' · IVA da aquisição: '+esc(inputVatLabels[proposal.input_vat]||'Por confirmar')+' · '+esc(offerModes[proposal.tax_mode]||'Pendente')+'</p>'+
+    '<p>IVA simulado: '+esc(proposal.proposed_vat_cents==null?'Por determinar':money(proposal.proposed_vat_cents))+' · Referência: '+esc(proposal.tax_reference)+'</p><p>Proposta contabilística: '+esc(proposal.accounting_note)+'</p>'+
+    '<p>Registado em '+esc(new Date(review.created_at).toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'}))+' · Não representa stock actual.</p>':'')+
+   (role==='owner'?'<details><summary>Registar proposta de enquadramento fiscal</summary>'+formStart('offer_fiscal_review')+
+    '<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="expected_version" value="'+esc(review?.version||0)+'">'+
+    '<label>Classificação proposta<select name="tax_mode" required><option value="">Seleccione</option>'+Object.entries(offerModes).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label>'+
+    '<label>IVA da aquisição<select name="input_vat" required>'+Object.entries(inputVatLabels).reverse().map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label>'+
+    '<label>Base tributável proposta (MT, apenas oferta com IVA)<input name="basis" type="number" min="0.01" step="0.01" max="9999999999.99"></label>'+
+    '<label>Taxa proposta (%, apenas oferta com IVA)<input name="rate" type="number" min="0.01" max="30" step="0.01"></label>'+
+    '<label>Referência e fundamento fiscal<textarea name="tax_reference" minlength="10" maxlength="500" required></textarea></label>'+
+    '<label>Proposta contabilística e documentos de suporte<textarea name="accounting_note" minlength="10" maxlength="500" required></textarea></label>'+
+    '<button type="submit">Guardar proposta pendente</button></form></details>':'')+'</article>';
+ }).join(''):'';
  const verify=!snapshot.enabled?'<p>Active primeiro o programa de fidelização para verificar clientes.</p>':sessions.length?formStart('verify')+'<h4>Validar cliente presencialmente</h4><label>Sessão autorizada<select name="session_id" required>'+sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.table_name)+' · '+esc(s.reference)+'</option>').join('')+'</select></label><label><input type="checkbox" name="present" required> Comparei a referência no telemóvel e confirmei o contacto do cliente pessoalmente.</label><button type="submit">Confirmar identidade</button></form>':'<p>Sem sessões autorizadas nesta filial para verificação.</p>';
  const management=['owner','manager'].includes(role)?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>'+
   '<details><summary>Nova regra de fidelização</summary>'+formStart('rule')+
@@ -156,7 +197,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
- info+management+verify+requestPanel+deliveryPanel+rewardsPanel+financialPanel+campaignsPanel+
+ info+management+verify+requestPanel+deliveryPanel+rewardsPanel+financialPanel+offerPanel+campaignsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
 }

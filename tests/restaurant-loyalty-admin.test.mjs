@@ -106,3 +106,18 @@ test('financial catalog is locked and only owners or managers can create drafts'
  assert.doesNotMatch(html,/data-loyalty-action="reward_toggle"/);
  assert.doesNotMatch(renderRestaurantLoyaltyAdmin(s,{role:'cashier'}),/Guardar rascunho bloqueado/);
 });
+
+test('offer fiscal proposal does not allow inferred VAT or injected approval',()=>{
+ const id='aaaabbbb-cccc-4ddd-8eee-ffffffffffff';
+ const base={reward_id:id,expected_version:'0',tax_mode:'gratuitous_taxable',input_vat:'deducted',tax_reference:'Fundamento de teste',accounting_note:'Proposta contabilística de teste',basis:'50,00',rate:'16'};
+ const parsed=parse({...base,approved:'true'},'offer_fiscal_review');
+ assert.equal(parsed.basis_cents,5000);assert.equal(parsed.rate_bps,1600);assert.equal(parsed.approved,undefined);
+ for(const patch of [{rate:'30.01'},{basis:'0'},{input_vat:'unknown'},{expected_version:'-1'},{tax_mode:'commercial_discount'}])assert.throws(()=>parse({...base,...patch},'offer_fiscal_review'));
+ const proposal=parse({...base,tax_mode:'commercial_discount',basis:'',rate:'',input_vat:'unknown'},'offer_fiscal_review');
+ assert.equal(proposal.basis_cents,undefined);assert.equal(proposal.rate_bps,undefined);
+ const state={offer_review_supported:true,rewards:[{id,kind:'free_product',name:'Oferta de teste',offer_review:{version:1,created_at:'2026-12-08T00:00:00Z',snapshot:{product_name:'Produto',lot_number:'<svg onload=alert(1)>',unit_cost_cents:5000},proposal:{tax_mode:'gratuitous_taxable',input_vat:'deducted',proposed_vat_cents:800,tax_reference:'<script>bad</script>',accounting_note:'Proposta'}}}]};
+ const html=renderRestaurantLoyaltyAdmin(state);
+ assert.match(html,/Guardar proposta pendente/);assert.match(html,/Bloqueado para resgate/);assert.doesNotMatch(html,/<svg|<script>/);
+ assert.doesNotMatch(renderRestaurantLoyaltyAdmin(state,{role:'manager'}),/Guardar proposta pendente/);
+ assert.doesNotMatch(renderRestaurantLoyaltyAdmin(state,{role:'cashier'}),/Gestão fiscal dos produtos gratuitos/);
+});
