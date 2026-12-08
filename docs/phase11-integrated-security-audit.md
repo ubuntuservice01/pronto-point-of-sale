@@ -31,3 +31,18 @@ Testes de regressão isolados de alterações globais, versões cruzadas, privac
 - RPC anon: https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable
 - RPC authenticated: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
 - Auth: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+
+## Fase 11 — Sessões QR, identidade e acessos
+
+A primeira etapa foi aprovada nos workflows do commit 95f86f78a628a45fe3005d2fc282eb7286523ee6: qualidade 47989075569, PostgreSQL isolado 47989075470 e full schema 47989075368. Não instalados em produção.
+
+Inspecção das funções instaladas: QR público permanente e token de 32 bytes gerado por crypto.getRandomValues no browser; hash SHA-256 armazenado, unicidade por slug/hash, rotação após autorização presencial, sessão de 4 horas após aprovação. Pedidos limitados por mesa e filial, referência de oito caracteres não é um token de acesso. O código usa sessionStorage, POST, no-store, credentials omit, referrerPolicy no-referrer. FKs compostas vinculam sessão, QR, mesa e tab à empresa/filial. A consulta agregada verificou zero perfis verificados com telefone divergente ou ausente. Não foi consultado o conteúdo de dados pessoais.
+
+Correcções candidatas:
+- Após a validação presencial de Rewards, a declaração de nome/telefone/versão de aviso fica bloqueada a alterações pelo cliente; repetição idêntica é permitida. O atendimento pode corrigir a identidade numa nova visita, não existe edição automática de identidade verificada. Verificação presencial é atestação humana, não OTP/prova de posse do número.
+- A validação do balcão adquire locks QR, tab e sessão nesta ordem e revalida escopo, rotação, validade e estado, impedindo a concorrência de verificações de membros distintos no mesmo tab no isolamento READ COMMITTED padrão. Teste de duas sessões no PostgreSQL isolado; não é garantia para alterações directas por administradores ou outros níveis de isolamento.
+- Troca de credencial escolhe primeiro a sessão da credencial anterior e recusa a colisão com outra sessão; recuperação de resposta perdida continua possível quando a nova credencial rotacionada é conhecida.
+- Escritas de consentimento de marketing/aniversário adquirem os locks da sessão antes de validar a autorização e alterar os dados. Validações adicionais de acção nula, booleano ausente/nulo e payload de consulta. Consulta de recuperação pós-pagamento não foi removida.
+- Teste no esquema integral descartável com papéis reais anon/authenticated: sessão pendente, rotação, credencial anterior e de outra filial, conflito de troca, validação presencial, tentativa de alteração de identidade verificada, consentimento, revogação, não divulgação de segredo/telefone, negação de acesso directo. Teste isolado de concorrência com dois clientes. Ainda em validação no novo commit.
+
+Próximos pontos: rever concorrência entre pedido/cancelamento/aprovação de benefícios (incluindo limite de pedidos pendentes e lock order), revalidação das campanhas na aprovação, limites de abuso via gateway, revogação de JWT do pessoal, retenção/minimização de dados após encerramento, segurança de storage e XSS/CSP em browser. Não aplicar uma mudança ampla ao acesso de recuperação de recibos sem testar contratos da UI. Não houve instalação/activação em produção.

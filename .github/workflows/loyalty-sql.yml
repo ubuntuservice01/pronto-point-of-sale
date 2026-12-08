@@ -153,6 +153,49 @@ jobs:
             end if;
           end $assert$;
           SQL
+      - name: Verify concurrent in-person identity checks cannot bind distinct members to one tab
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-verify-race-seed.sql
+          rm -f /tmp/pronto-verify-race-locked
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/verify-a.txt &
+          begin;
+          select set_config('pronto.test_uid','11111111-1111-4111-8111-111111111111',true);
+          select set_config('pronto.test_role','owner',true);
+          select public.pronto_restaurant_loyalty('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb','verify','{"session_id":"aaaa2222-aaaa-4aaa-8aaa-aaaaaaaaaaaa","present":true}');
+          \! touch /tmp/pronto-verify-race-locked
+          select pg_sleep(3);
+          commit;
+          SQL
+          first=$!
+          for attempt in $(seq 1 100); do
+            if test -f /tmp/pronto-verify-race-locked; then break; fi
+            sleep 0.1
+          done
+          test -f /tmp/pronto-verify-race-locked
+          set +e
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/verify-b.txt 2> /tmp/verify-b-error.txt
+          begin;
+          select set_config('pronto.test_uid','11111111-1111-4111-8111-111111111111',true);
+          select set_config('pronto.test_role','owner',true);
+          select public.pronto_restaurant_loyalty('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb','verify','{"session_id":"aaaa3333-aaaa-4aaa-8aaa-aaaaaaaaaaaa","present":true}');
+          commit;
+          SQL
+          second_status=$?
+          set -e
+          wait "$first"
+          test "$second_status" -ne 0
+          grep -q 'loyalty_shared_visit_requires_review' /tmp/verify-b-error.txt
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $assert$
+          begin
+           if (select count(distinct v.member_id) from pronto_private.loyalty_verified_sessions v
+              join pronto_private.restaurant_guest_sessions s on s.id=v.session_id
+              where s.tab_id='aaaa1111-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>1
+            or exists(select 1 from pronto_private.loyalty_members where phone_normalized='+258841230002')
+           then raise exception 'concurrent verification linked two members or left orphan member'; end if;
+          end $assert$;
+          SQL
       - name: Verify private tables and internal jobs cannot be called directly
         run: |
           set -euo pipefail

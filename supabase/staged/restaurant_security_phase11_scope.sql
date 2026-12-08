@@ -48,12 +48,31 @@ begin
    or p_data->'present' is distinct from 'true'::jsonb
    or p_data-array['session_id','present']<>'{}'::jsonb then
    raise exception 'loyalty_presence_required' using errcode='42501'; end if;
+  if coalesce(p_data->>'session_id','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then
+   raise exception 'loyalty_session_invalid' using errcode='42501'; end if;
   select * into sess from pronto_private.restaurant_guest_sessions
     where id=(p_data->>'session_id')::uuid and business_id=p_business and branch_id=p_branch
-     and status='authorized' and credential_rotated and expires_at>now() for update;
-  if not found or not exists(select 1 from pronto_private.restaurant_tabs t
-    where t.id=sess.tab_id and t.state='open') then
-   raise exception 'loyalty_session_invalid' using errcode='42501'; end if;
+     and status='authorized' and credential_rotated and expires_at>now();
+  if not found then raise exception 'loyalty_session_invalid' using errcode='42501'; end if;
+  -- Match guest approval/identity/closure lock order: QR -> tab -> session.
+  -- Serialize different devices in the same occupancy before checking members.
+  perform 1 from pronto_private.restaurant_table_qr q
+   where q.table_id=sess.table_id and q.business_id=p_business and q.branch_id=p_branch
+    and q.slug=sess.qr_slug and q.active for update;
+  if not found then raise exception 'loyalty_session_invalid' using errcode='42501'; end if;
+  perform 1 from pronto_private.restaurant_tabs t
+   where t.id=sess.tab_id and t.business_id=p_business and t.branch_id=p_branch
+    and t.table_id=sess.table_id and t.state='open' for update;
+  if not found then raise exception 'loyalty_session_invalid' using errcode='42501'; end if;
+  select * into sess from pronto_private.restaurant_guest_sessions s
+   where s.id=sess.id and s.business_id=p_business and s.branch_id=p_branch
+    and s.status='authorized' and s.credential_rotated and s.expires_at>now() for update;
+  if not found or pronto_private.restaurant_premium_state(p_business,p_branch) is distinct from 'active'
+   or not exists(select 1 from pronto_private.restaurant_table_qr q where q.table_id=sess.table_id
+    and q.business_id=p_business and q.branch_id=p_branch and q.slug=sess.qr_slug and q.active)
+   or not exists(select 1 from pronto_private.restaurant_tabs t where t.id=sess.tab_id
+    and t.business_id=p_business and t.branch_id=p_branch and t.table_id=sess.table_id and t.state='open')
+   then raise exception 'loyalty_session_invalid' using errcode='42501'; end if;
   select * into profile from pronto_private.restaurant_guest_profiles where session_id=sess.id;
   if not found or profile.phone !~ '^\+[1-9][0-9]{7,14}$' then
    raise exception 'loyalty_identity_required' using errcode='22023'; end if;
@@ -63,7 +82,8 @@ begin
    returning id into member;
   if exists(select 1 from pronto_private.loyalty_verified_sessions v
     join pronto_private.restaurant_guest_sessions s on s.id=v.session_id
-    where s.tab_id=sess.tab_id and s.business_id=p_business and v.member_id<>member) then
+    where s.tab_id=sess.tab_id and s.business_id=p_business and s.branch_id=p_branch
+     and v.business_id=p_business and v.member_id<>member) then
    raise exception 'loyalty_shared_visit_requires_review' using errcode='22023'; end if;
   insert into pronto_private.loyalty_verified_sessions(session_id,business_id,member_id,verified_by)
    values(sess.id,p_business,member,actor)
