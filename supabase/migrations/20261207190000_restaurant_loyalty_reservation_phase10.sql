@@ -804,3 +804,48 @@ begin
   'reserved',v_reserved,'marketing_consent',coalesce(v_marketing,false),
   'history',v_history,'rewards',v_rewards,'generated_at',now());
 end $$;
+
+
+-- Batch executor for a separate, opt-in pg_cron job. No scheduling happens
+-- in the migration itself: a production release must explicitly enable it.
+-- Each run is bounded and skips members already being processed elsewhere.
+create function pronto_private.loyalty_expire_due_batch(p_limit integer default 100)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare m record;
+  members_processed integer:=0;
+  points_expired bigint:=0;
+  batch_points integer;
+begin
+ if p_limit is null or p_limit<1 or p_limit>500 then
+  raise exception 'loyalty_expiry_batch_limit_invalid' using errcode='22023';
+ end if;
+ for m in
+  select lm.business_id, lm.id as member_id
+  from pronto_private.loyalty_members lm
+  where exists (
+   select 1 from pronto_private.loyalty_point_lots l
+   where l.business_id=lm.business_id and l.member_id=lm.id
+    and l.expires_at<=now()
+    and l.original_points-l.reversed_points-l.expired_points >
+      coalesce((select sum(a.points)
+        from pronto_private.loyalty_lot_allocations a
+        where a.lot_id=l.id and a.status in ('reserved','consumed')),0)
+  ) or exists (
+   select 1 from pronto_private.loyalty_redemptions d
+   where d.business_id=lm.business_id and d.member_id=lm.id
+    and d.status='reserved' and d.expires_at<=now()
+  )
+  order by lm.business_id,lm.id
+  limit p_limit
+  for update of lm skip locked
+ loop
+  batch_points:=pronto_private.loyalty_expire_member(m.business_id,m.member_id);
+  points_expired:=points_expired+batch_points;
+  members_processed:=members_processed+1;
+ end loop;
+ return jsonb_build_object('members_processed',members_processed,
+   'points_expired',points_expired,'batch_limit',p_limit,'completed_at',now());
+end $$;
+-- Internal only; do not grant Data API callers access to point mutation.
+revoke all on function pronto_private.loyalty_expire_due_batch(integer)
+ from public,anon,authenticated;
