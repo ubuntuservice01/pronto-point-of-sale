@@ -13,7 +13,7 @@ declare owner_id uuid:=gen_random_uuid(); b uuid; f uuid; plan uuid; p uuid; p2 
  tab1 uuid:=gen_random_uuid(); tab2 uuid:=gen_random_uuid(); cash uuid; m uuid;
  table1 uuid:=gen_random_uuid(); table2 uuid:=gen_random_uuid(); g1 uuid; g2 uuid;
  slug uuid; key uuid:=gen_random_uuid(); reward uuid; hold uuid; sale uuid; r jsonb; q jsonb; payment jsonb;
- i uuid; first_sale uuid; first_key uuid:=gen_random_uuid(); series uuid; document uuid; entry_id_result uuid; replay_entry uuid; fiscal_key uuid:=gen_random_uuid();
+ i uuid; first_sale uuid; first_key uuid:=gen_random_uuid(); series uuid; document uuid; entry_id_result uuid; replay_entry uuid; fiscal_key uuid:=gen_random_uuid(); nc_series uuid; note_id uuid; note_key uuid:=gen_random_uuid(); ret1 uuid; ret2 uuid; refund jsonb; adjustments jsonb;
 begin
  insert into auth.users(id,email,is_anonymous) values(owner_id,owner_id||'@example.test',false);
  insert into public.pronto_businesses(name,business_type) values('Phase104 disposable','restaurant') returning id into b;
@@ -48,11 +48,14 @@ begin
  values(b,'Fixture Restaurant','Fixture address','123456789');
  insert into public.pronto_fiscal_series(business_id,branch_id,document_type,series_code,fiscal_year,created_by)
  values(b,f,'FR','TEST104',extract(year from now() at time zone 'Africa/Maputo')::integer,owner_id) returning id into series;
+ insert into public.pronto_fiscal_series(business_id,branch_id,document_type,series_code,fiscal_year,created_by)
+ values(b,f,'NC','TEST104-NC',extract(year from now() at time zone 'Africa/Maputo')::integer,owner_id) returning id into nc_series;
  insert into pronto_private.restaurant_tables(id,business_id,branch_id,name) values(table1,b,f,'Mesa 1'),(table2,b,f,'Mesa 2');
  perform set_config('request.method','POST',true);
  set local role authenticated;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  perform public.pronto_admin_fiscal_series_action(series,'draft',0,'activate','DISPOSABLE TEST ONLY','Synthetic test activation');
+ perform public.pronto_admin_fiscal_series_action(nc_series,'draft',0,'activate','DISPOSABLE TEST ONLY','Synthetic test activation');
  perform public.pronto_pgc_initialize(b,'PGC-PE');
  perform public.pronto_gl_config_save(b,'7.1.1','1.1','1.2.1','1.2.1','1.2.1',true);
  perform public.pronto_restaurant_loyalty(b,f,'configure','{"enabled":true}'::jsonb);
@@ -153,6 +156,44 @@ begin
  or (select count(*) from public.pronto_gl_entries where business_id=b and source_document_id=document)<>1
  or (select last_number from public.pronto_fiscal_series where id=series)<>1 then raise exception 'duplicate FR or GL'; end if;
  perform pronto_private.loyalty_financial_assert_gl(b,document,entry_id_result);
+ set local role authenticated;
+ refund:=jsonb_build_object('business_id',b,'branch_id',f,'sale_id',sale,'session_id',cash,
+ 'idempotency_key',gen_random_uuid(),'method','cash','reason','Devolucao de teste','manually_confirmed',true,
+ 'items',jsonb_build_array(jsonb_build_object('product_id',p,'quantity',1,'resellable',true)));
+ r:=public.pronto_return_action('return_confirm',refund);
+ ret1:=(r->>'return_id')::uuid;
+ if r->>'amount_cents'<>'10440' or r->>'fully_returned'<>'false' then raise exception 'partial fiscal refund mismatch'; end if;
+ reset role;
+ if exists(select 1 from pronto_private.loyalty_ledger where redemption_id=hold and kind='redemption_refund') then raise exception 'partial refund restored reward'; end if;
+ set local role authenticated;
+ refund:=refund||jsonb_build_object('idempotency_key',gen_random_uuid(),'items',jsonb_build_array(jsonb_build_object('product_id',p2,'quantity',1,'resellable',false)));
+ r:=public.pronto_return_action('return_confirm',refund);
+ ret2:=(r->>'return_id')::uuid;
+ if r->>'amount_cents'<>'10440' or r->>'fully_returned'<>'true' then raise exception 'complete fiscal refund mismatch'; end if;
+ r:=public.pronto_return_action('return_confirm',refund);
+ if r->>'duplicate'<>'true' or r->>'return_id'<>ret2::text then raise exception 'refund replay mismatch'; end if;
+ reset role;
+ if (select status from pronto_private.loyalty_redemptions where id=hold)<>'reversed'
+ or (select count(*) from pronto_private.loyalty_ledger where redemption_id=hold and kind='redemption_refund' and points_delta=10)<>1
+ or (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger where business_id=b and member_id=m)<>20
+ or (select stock from public.pronto_products where id=p)<>9
+ or (select stock from public.pronto_products where id=p2)<>9
+ or (select sum(net_amount_cents) from public.pronto_return_headers where sale_id=sale)<>18000
+ or (select sum(vat_amount_cents) from public.pronto_return_headers where sale_id=sale)<>2880
+ then raise exception 'return reconciliation mismatch'; end if;
+ -- Existing authorized NC workflow, referencing immutable FR lines, not a second refund.
+ select jsonb_agg(jsonb_build_object('line_index',ord-1,'amount_cents',(ln->>'total_cents')::bigint) order by ord)
+ into adjustments from public.pronto_issued_fiscal_documents d cross join lateral jsonb_array_elements(d.lines_snapshot) with ordinality a(ln,ord)
+ where d.id=document;
+ set local role authenticated;
+ note_id:=public.pronto_fiscal_note_issue(b,'NC',document,'Devolucao integral de teste',adjustments,nc_series,note_key);
+ if public.pronto_fiscal_note_issue(b,'NC',document,'Devolucao integral de teste',adjustments,nc_series,note_key) is distinct from note_id
+ then raise exception 'NC replay mismatch'; end if;
+ reset role;
+ if not exists(select 1 from public.pronto_issued_fiscal_documents where id=note_id and original_document_id=document and document_type='NC' and net_cents=18000 and vat_cents=2880 and total_cents=20880)
+ or (select count(*) from public.pronto_gl_entries where business_id=b and source_document_id=note_id)<>1
+ or (select count(*) from public.pronto_return_headers where sale_id=sale)<>2
+ then raise exception 'NC or accounting reconciliation mismatch'; end if;
  set constraints all immediate;
  if pronto_private.loyalty_financial_amount('fixed_discount',10000,100,250,null)<>250 then raise exception 'fixed discount mismatch'; end if;
  begin

@@ -6,6 +6,7 @@ on:
       - "supabase/migrations/**restaurant_loyalty_reservation_phase10.sql"
       - "tests/sql/loyalty-phase10-*.sql"
       - "supabase/staged/restaurant_loyalty_financial_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_refund_core_phase104.sql"
       - ".github/workflows/loyalty-sql.yml"
   workflow_dispatch:
 permissions:
@@ -50,6 +51,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-campaigns-tests.sql
           psql -v ON_ERROR_STOP=1 -f supabase/staged/restaurant_loyalty_financial_phase104.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-financial-drafts-tests.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-financial-refunds-tests.sql
       - name: Verify two independent sessions cannot double-expire points
         run: |
           set -euo pipefail

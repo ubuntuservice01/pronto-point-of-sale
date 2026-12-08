@@ -5,6 +5,9 @@ on:
       - "supabase/migrations/**"
       - "supabase/staged/restaurant_loyalty_financial_phase104.sql"
       - "supabase/staged/restaurant_loyalty_settlement_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_refund_core_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_refund_hook_phase104.sql"
+      - "supabase/staged/ci-history/**"
       - "tests/sql/loyalty-phase10-financial-settlement-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
   workflow_dispatch:
@@ -84,13 +87,16 @@ jobs:
           test -f docs/sql/pronto_central_vat_catalog.sql && cp docs/sql/pronto_central_vat_catalog.sql supabase/migrations/20261203024406_pronto_central_vat_catalog.sql
           test -f docs/sql/pronto_central_pgc_governance.sql && cp docs/sql/pronto_central_pgc_governance.sql supabase/migrations/20261203025110_pronto_central_pgc_governance.sql
           test -f docs/sql/pronto_central_fiscal_document_control.sql && cp docs/sql/pronto_central_fiscal_document_control.sql supabase/migrations/20261203025542_pronto_central_fiscal_document_control.sql
+          # Two original schema scripts absent from the repository's historical replay.
+          cp supabase/staged/ci-history/20261015175946_pronto_product_import.sql supabase/migrations/20261015175946_pronto_product_import.sql
+          cp supabase/staged/ci-history/20261025231245_product_photo_before_activation.sql supabase/migrations/20261025231245_product_photo_before_activation.sql
       - name: Generate candidate migration in disposable checkout
         run: |
           set -euo pipefail
           supabase migration new restaurant_loyalty_financial_phase104
           candidate=$(find supabase/migrations -name '*_restaurant_loyalty_financial_phase104.sql')
           test -f "$candidate"
-          cat supabase/staged/restaurant_loyalty_financial_phase104.sql supabase/staged/restaurant_loyalty_settlement_phase104.sql > "$candidate"
+          cat supabase/staged/restaurant_loyalty_financial_phase104.sql supabase/staged/restaurant_loyalty_settlement_phase104.sql supabase/staged/restaurant_loyalty_refund_core_phase104.sql supabase/staged/restaurant_loyalty_refund_hook_phase104.sql > "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
