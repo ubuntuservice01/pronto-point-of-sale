@@ -43,3 +43,73 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-reservation-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fifo-tests.sql
+      - name: Verify two independent sessions cannot double-expire points
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-concurrency-seed.sql
+          # Session A locks the member while expiry is booked.
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/expiry-a.txt &
+          begin;
+          select pronto_private.loyalty_expire_member(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+            'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'::uuid);
+          select pg_sleep(3);
+          commit;
+          SQL
+          first=$!
+          sleep 1
+          # Session B must wait for A, then process 0 additional points.
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/expiry-b.txt &
+          begin;
+          select pronto_private.loyalty_expire_member(
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+            'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'::uuid);
+          commit;
+          SQL
+          second=$!
+          wait "$first"
+          wait "$second"
+          grep -qx '7' /tmp/expiry-a.txt
+          grep -qx '0' /tmp/expiry-b.txt
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $assert$
+          declare n integer; balance integer;
+          begin
+           select count(*),coalesce(sum(-points_delta),0) into n,balance
+           from pronto_private.loyalty_ledger
+           where member_id='aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
+             and kind='expire';
+           if n<>1 or balance<>7 then
+             raise exception 'double debit under concurrent expiry: %, %',n,balance;
+           end if;
+           if exists (
+             select 1 from pronto_private.loyalty_point_lots
+             where member_id='aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
+              and (original_points < reversed_points+expired_points or expired_points<>7)
+           ) then raise exception 'lot state corrupted by concurrent expiry'; end if;
+          end $assert$;
+          SQL
+      - name: Verify private tables and internal jobs cannot be called directly
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $assert$
+          declare t text;
+          begin
+           foreach t in array array[
+             'loyalty_ledger','loyalty_members','loyalty_point_lots',
+             'loyalty_lot_allocations','loyalty_redemptions'] loop
+             if has_table_privilege('anon', 'pronto_private.'||t,'SELECT')
+               or has_table_privilege('authenticated','pronto_private.'||t,'SELECT')
+               or has_table_privilege('authenticated','pronto_private.'||t,'UPDATE')
+               or not exists(select 1 from pg_class c
+                 join pg_namespace n on n.oid=c.relnamespace
+                 where n.nspname='pronto_private' and c.relname=t and c.relrowsecurity)
+             then raise exception 'private table access or RLS regression: %',t;
+             end if;
+           end loop;
+           if has_function_privilege('anon','pronto_private.loyalty_expire_due_batch(integer)','EXECUTE')
+              or has_function_privilege('authenticated','pronto_private.loyalty_expire_due_batch(integer)','EXECUTE')
+           then raise exception 'internal expiry endpoint is callable'; end if;
+          end $assert$;
+          SQL
