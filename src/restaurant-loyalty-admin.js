@@ -68,6 +68,8 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  const sessions=(guestQueue?.sessions||[]).filter(s=>s.status==='authorized'&&uuid.test(s.id));
  const formStart=(action)=>'<form class="shop-form" data-shop-form="restaurant_loyalty" data-loyalty-action="'+action+'">';
  const points=Number.isSafeInteger(snapshot.points_issued)?snapshot.points_issued:0;
+ const companyMetrics=snapshot.company_metrics_visible===true;
+ const canConfigure=snapshot.can_configure_program===true&&['owner','manager'].includes(role);
  const info='<p class="shop-help">Só contam visitas pagas com identidade validada presencialmente. O nome e o WhatsApp declarados no QR não são uma verificação. Uma mesa partilhada com vários clientes verificados não recebe pontos automaticamente.</p>';
  const ruleRows=rules.map(r=>'<tr><td>'+esc(r.kind==='frequency'?'Frequência':r.kind==='spend'?'Por consumo':'Por visita')+'</td><td>'+esc(r.kind==='spend'?'Por cada bloco completo de consumo':r.visits_required+' visita(s) em '+r.window_days+' dias')+'</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.points)+'</td><td>v'+esc(r.version)+(r.enabled?' · Activa':' · Suspensa')+'</td><td>'+(['owner','manager'].includes(role)&&r.enabled?formStart('pause')+'<input type="hidden" name="rule_key" value="'+esc(r.rule_key)+'"><input type="hidden" name="expected_version" value="'+esc(r.version)+'"><button type="submit">Suspender</button></form>':'')+'</td></tr>').join('');
  const deliveryPanel=awaitingDelivery===null?'<p>Entrega dos benefícios ainda não consultada.</p>':
@@ -111,7 +113,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
    '<label>Pontos necessários<input type="number" name="points_cost" min="1" max="1000000" required></label>'+
    '<button type="submit">Criar benefício (inactivo)</button></form></details>':'');
  const verify=!snapshot.enabled?'<p>Active primeiro o programa de fidelização para verificar clientes.</p>':sessions.length?formStart('verify')+'<h4>Validar cliente presencialmente</h4><label>Sessão autorizada<select name="session_id" required>'+sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.table_name)+' · '+esc(s.reference)+'</option>').join('')+'</select></label><label><input type="checkbox" name="present" required> Comparei a referência no telemóvel e confirmei o contacto do cliente pessoalmente.</label><button type="submit">Confirmar identidade</button></form>':'<p>Sem sessões autorizadas nesta filial para verificação.</p>';
- const management=['owner','manager'].includes(role)?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>'+
+ const management=['owner','manager'].includes(role)?(canConfigure?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>':'<p class="shop-help">A configuração global exige autorização para toda a empresa.</p>')+
   '<details><summary>Nova regra de fidelização</summary>'+formStart('rule')+
   '<label>Tipo<select name="kind"><option value="visit">Pontos por visita</option><option value="frequency">Desafio de frequência</option><option value="spend" selected>Pontos proporcionais por consumo</option></select></label>'+
   '<label>Consumo mínimo / valor de cada bloco (MT)<input name="min_spend" type="number" value="100" min="0.01" max="1000000" step="0.01" required></label>'+
@@ -121,7 +123,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
   '<label>Prioridade<input name="priority" type="number" value="0" min="0" max="1000" required></label>'+
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
- '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
+ '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_visits)+' visitas desta filial'+(companyMetrics?' · '+esc(snapshot.total_members)+' clientes verificados na empresa · '+esc(points)+' pontos líquidos na empresa':'')+'</p>'+
  info+management+verify+requestPanel+deliveryPanel+rewardsPanel+campaignsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';

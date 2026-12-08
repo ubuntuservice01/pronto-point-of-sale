@@ -90,3 +90,16 @@ test('cashier can confirm delivery but not mark benefits as paid',()=>{
  assert.match(html,/Confirmar benefício entregue/);
  assert.match(html,/ABCD1234/);
 });
+
+test('company settings and balances require explicit server-side company scope',()=>{
+ const base={enabled:true,total_members:12345,total_visits:4,points_issued:98765,company_metrics_visible:false,can_configure_program:false};
+ const html=renderRestaurantLoyaltyAdmin(base,{role:'manager'});
+ assert.doesNotMatch(html,/12345|98765|data-loyalty-action="configure"/);
+ assert.match(html,/4 visitas desta filial/);
+ assert.match(html,/Nova regra de fidelização/);
+ const allowed=renderRestaurantLoyaltyAdmin({...base,company_metrics_visible:true,can_configure_program:true},{role:'owner'});
+ assert.match(allowed,/12345/);
+ assert.match(allowed,/98765/);
+ assert.match(allowed,/data-loyalty-action="configure"/);
+ assert.doesNotMatch(renderRestaurantLoyaltyAdmin({...base,can_configure_program:true},{role:'cashier'}),/data-loyalty-action="configure"/);
+});

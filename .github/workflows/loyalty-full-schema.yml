@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "tests/sql/phase11-security-qr-full.sql"
+      - "tests/sql/phase11-security-scope-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
   workflow_dispatch:
 permissions:
@@ -60,6 +62,12 @@ jobs:
           end $check$;
           select pronto_private.loyalty_expire_due_batch(100);
           SQL
+      - name: Verify actual role and RLS separation across tenants and branches
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/phase11-security-scope-full.sql
+      - name: Verify QR capability, identity and consent security
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/phase11-security-qr-full.sql
       - name: Stop disposable stack
         if: always()
         run: supabase stop --no-backup || true

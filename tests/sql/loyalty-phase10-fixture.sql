@@ -55,6 +55,12 @@ create function pronto_private.restaurant_role(p_business uuid,p_branch uuid) re
   and exists(select 1 from public.pronto_branches f
    where f.business_id=p_business and f.id=p_branch)
   then coalesce(current_setting('pronto.test_role',true),'owner') else null end $$;
+-- Test-only company scope flag. Full-schema tests use the real membership table.
+create function pronto_private.branch_allowed(p_business uuid,p_branch uuid) returns boolean
+ language sql stable as $$ select auth.uid() is not null and (
+ p_branch is null and coalesce(current_setting('pronto.test_company_scope',true),'true')='true'
+ or p_branch is not null and exists(select 1 from public.pronto_branches f where f.business_id=p_business and f.id=p_branch and f.active)
+ ) $$;
 create function pronto_private.restaurant_premium_state(p_business uuid,p_branch uuid) returns text
  language sql stable as $$ select case when exists(select 1 from public.pronto_branches
   where business_id=p_business and id=p_branch and active)
