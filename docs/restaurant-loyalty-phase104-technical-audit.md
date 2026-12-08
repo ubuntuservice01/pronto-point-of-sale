@@ -29,3 +29,7 @@ Referências legais para revisão: https://www.pwc.pt/pt/pwcinforfisco/flash/moc
 ## Actualização da auditoria
 
 No commit ed78070, os workflows de qualidade (47985803184) e PostgreSQL isolado (47985803207) terminaram com sucesso. O workflow integrado (47985803188) confirmou a correcção da ambiguidade na configuração GL e parou na restrição pronto_gl_posting_config_check1. O cenário fictício usava a mesma conta para banco, M-Pesa e e-Mola. A restrição é correcta e não foi removida; a nova fixture testa a rejeição e utiliza três códigos distintos do catálogo exclusivamente como placeholders de teste. Não há pagamentos móveis neste cenário, nem recomendação de usar depósitos a prazo/pré-aviso como contas de carteiras reais. A prova de FR/NC e lançamento GL ponta-a-ponta continua pendente até passar o workflow integrado.
+
+## Teste adicional de concorrência
+
+Novo cenário dedicado a duas ligações PostgreSQL e dois clientes independentes, cada um com pontos suficientes, a disputar a mesma última unidade. O teste verifica a rejeição da segunda reserva, inexistência de alocações órfãs, bloqueio de uma saída de stock convencional, libertação por cancelamento e depois por expiração usando a rotina existente. A base de teste é separada e descartável, com pré-requisitos sintéticos apenas nessa base. Ainda requer execução CI. Não existe autorização nem entrega real de oferta.
