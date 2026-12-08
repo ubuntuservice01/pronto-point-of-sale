@@ -38,8 +38,8 @@ jobs:
         run: |
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fixture.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261207183000_restaurant_loyalty_phase10.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261207190000_restaurant_loyalty_reservation_phase10.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208012817_restaurant_loyalty_phase10.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208012829_restaurant_loyalty_reservation_phase10.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-reservation-tests.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fifo-tests.sql
