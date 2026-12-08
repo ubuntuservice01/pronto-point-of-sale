@@ -38,6 +38,49 @@ jobs:
           test ! -e "$target"
           mv "$source" "$target"
           echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
+      - name: Restore historical fiscal and accounting SQL in disposable checkout
+        run: |
+          set -euo pipefail
+          # These repository SQL scripts are installed on the project but historically
+          # stored under docs/sql, not the migration directory. Match applied timestamps.
+          test -f docs/sql/pronto_fiscal_series_foundation.sql && cp docs/sql/pronto_fiscal_series_foundation.sql supabase/migrations/20261202105611_pronto_fiscal_series_foundation.sql
+          test -f docs/sql/pronto_fiscal_series_management.sql && cp docs/sql/pronto_fiscal_series_management.sql supabase/migrations/20261202111200_pronto_fiscal_series_management.sql
+          test -f docs/sql/pronto_fiscal_series_activation.sql && cp docs/sql/pronto_fiscal_series_activation.sql supabase/migrations/20261202113555_pronto_fiscal_series_activation.sql
+          test -f docs/sql/pronto_issued_fiscal_document_immutability.sql && cp docs/sql/pronto_issued_fiscal_document_immutability.sql supabase/migrations/20261202114350_pronto_issued_fiscal_document_immutability.sql
+          test -f docs/sql/pronto_fiscal_document_types.sql && cp docs/sql/pronto_fiscal_document_types.sql supabase/migrations/20261202115422_pronto_fiscal_document_types.sql
+          test -f docs/sql/pronto_fiscal_workbench_release_gate.sql && cp docs/sql/pronto_fiscal_workbench_release_gate.sql supabase/migrations/20261202115621_pronto_fiscal_workbench_release_gate.sql
+          test -f docs/sql/pronto_fiscal_credit_debit_notes.sql && cp docs/sql/pronto_fiscal_credit_debit_notes.sql supabase/migrations/20261202120647_pronto_fiscal_credit_debit_notes.sql
+          test -f docs/sql/pronto_fiscal_required_fields.sql && cp docs/sql/pronto_fiscal_required_fields.sql supabase/migrations/20261202121722_pronto_fiscal_required_fields.sql
+          test -f docs/sql/pronto_pgc_pe_foundation.sql && cp docs/sql/pronto_pgc_pe_foundation.sql supabase/migrations/20261202123651_pronto_pgc_pe_foundation.sql
+          test -f docs/sql/pronto_pgc_pe_detailed_chart.sql && cp docs/sql/pronto_pgc_pe_detailed_chart.sql supabase/migrations/20261202124023_pronto_pgc_pe_detailed_chart.sql
+          test -f docs/sql/pronto_gl_double_entry_fiscal.sql && cp docs/sql/pronto_gl_double_entry_fiscal.sql supabase/migrations/20261202124526_pronto_gl_double_entry_fiscal.sql
+          test -f docs/sql/pronto_gl_operational_sources.sql && cp docs/sql/pronto_gl_operational_sources.sql supabase/migrations/20261202124841_pronto_gl_operational_sources.sql
+          test -f docs/sql/pronto_gl_owner_workbench.sql && cp docs/sql/pronto_gl_owner_workbench.sql supabase/migrations/20261202125304_pronto_gl_owner_workbench.sql
+          test -f docs/sql/pronto_gl_journal_ledger_reports.sql && cp docs/sql/pronto_gl_journal_ledger_reports.sql supabase/migrations/20261202131034_pronto_gl_journal_ledger_reports.sql
+          test -f docs/sql/pronto_gl_release_guard.sql && cp docs/sql/pronto_gl_release_guard.sql supabase/migrations/20261202131828_pronto_gl_release_guard.sql
+          test -f docs/sql/pronto_gl_trial_balance.sql && cp docs/sql/pronto_gl_trial_balance.sql supabase/migrations/20261202132831_pronto_gl_trial_balance.sql
+          test -f docs/sql/pronto_gl_vat_assessment.sql && cp docs/sql/pronto_gl_vat_assessment.sql supabase/migrations/20261202134731_pronto_gl_vat_assessment.sql
+          test -f docs/sql/pronto_gl_vat_adjustment_preview.sql && cp docs/sql/pronto_gl_vat_adjustment_preview.sql supabase/migrations/20261202135307_pronto_gl_vat_adjustment_preview.sql
+          test -f docs/sql/pronto_gl_vat_period_close.sql && cp docs/sql/pronto_gl_vat_period_close.sql supabase/migrations/20261202140226_pronto_gl_vat_period_close.sql
+          test -f docs/sql/pronto_fiscal_rule_precision_history.sql && cp docs/sql/pronto_fiscal_rule_precision_history.sql supabase/migrations/20261202140811_pronto_fiscal_rule_precision_history.sql
+          test -f docs/sql/pronto_fiscal_return_cumulative.sql && cp docs/sql/pronto_fiscal_return_cumulative.sql supabase/migrations/20261202141430_pronto_fiscal_return_cumulative.sql
+          test -f docs/sql/pronto_fiscal_net_price_entry.sql && cp docs/sql/pronto_fiscal_net_price_entry.sql supabase/migrations/20261202141506_pronto_fiscal_net_price_entry.sql
+          test -f docs/sql/pronto_fiscal_invoice_register.sql && cp docs/sql/pronto_fiscal_invoice_register.sql supabase/migrations/20261202142044_pronto_fiscal_invoice_register.sql
+          test -f docs/sql/pronto_fiscal_correction_register.sql && cp docs/sql/pronto_fiscal_correction_register.sql supabase/migrations/20261202142413_pronto_fiscal_correction_register.sql
+          test -f docs/sql/pronto_fiscal_monthly_maps.sql && cp docs/sql/pronto_fiscal_monthly_maps.sql supabase/migrations/20261202143107_pronto_fiscal_monthly_maps.sql
+          test -f docs/sql/pronto_fiscal_interchange_source.sql && cp docs/sql/pronto_fiscal_interchange_source.sql supabase/migrations/20261202143806_pronto_fiscal_interchange_source.sql
+          test -f docs/sql/pronto_fiscal_experimental_xml.sql && cp docs/sql/pronto_fiscal_experimental_xml.sql supabase/migrations/20261202144252_pronto_fiscal_experimental_xml.sql
+          test -f docs/sql/pronto_fiscal_export_history.sql && cp docs/sql/pronto_fiscal_export_history.sql supabase/migrations/20261202145605_pronto_fiscal_export_history.sql
+          test -f docs/sql/pronto_audit_critical_coverage.sql && cp docs/sql/pronto_audit_critical_coverage.sql supabase/migrations/20261202150122_pronto_audit_critical_coverage.sql
+          test -f docs/sql/pronto_audit_integrity_chain.sql && cp docs/sql/pronto_audit_integrity_chain.sql supabase/migrations/20261202150609_pronto_audit_integrity_chain.sql
+          test -f docs/sql/pronto_tenant_isolation_hardening.sql && cp docs/sql/pronto_tenant_isolation_hardening.sql supabase/migrations/20261202151549_pronto_tenant_isolation_hardening.sql
+          test -f docs/sql/pronto_software_memory_publication.sql && cp docs/sql/pronto_software_memory_publication.sql supabase/migrations/20261202153643_pronto_software_memory_publication.sql
+          test -f docs/sql/pronto_software_manual_publication.sql && cp docs/sql/pronto_software_manual_publication.sql supabase/migrations/20261202154458_pronto_software_manual_publication.sql
+          test -f docs/sql/pronto_fiscal_procedure_manual.sql && cp docs/sql/pronto_fiscal_procedure_manual.sql supabase/migrations/20261202155432_pronto_fiscal_procedure_manual.sql
+          test -f docs/sql/pronto_admin_fiscal_compliance_center.sql && cp docs/sql/pronto_admin_fiscal_compliance_center.sql supabase/migrations/20261203023831_pronto_admin_fiscal_compliance_center.sql
+          test -f docs/sql/pronto_central_vat_catalog.sql && cp docs/sql/pronto_central_vat_catalog.sql supabase/migrations/20261203024406_pronto_central_vat_catalog.sql
+          test -f docs/sql/pronto_central_pgc_governance.sql && cp docs/sql/pronto_central_pgc_governance.sql supabase/migrations/20261203025110_pronto_central_pgc_governance.sql
+          test -f docs/sql/pronto_central_fiscal_document_control.sql && cp docs/sql/pronto_central_fiscal_document_control.sql supabase/migrations/20261203025542_pronto_central_fiscal_document_control.sql
       - name: Generate candidate migration in disposable checkout
         run: |
           set -euo pipefail

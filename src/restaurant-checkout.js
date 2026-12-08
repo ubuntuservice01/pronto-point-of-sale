@@ -185,7 +185,9 @@ export function createRestaurantCheckout({root,client,getContext,signal,onBusy=(
   let ref=references.find(ref=>ref.tabId===tabId);
   if(ref&&(ref.status!=='not_found'||ref.payload)){showMessage('Consulte o resultado do pagamento por verificar antes de continuar.',true);return;}
   if(!ref&&references.length>=20){showMessage('Conclua a verificação dos pagamentos guardados antes de iniciar outro.',true);return;}
-  // Validate against the authoritative quote, not the undiscounted table snapshot.
+  // Only authorized management can settle a discounted tab; validate their input
+  // before network access without requiring the undiscounted local total.
+  try{restaurantCheckoutInput(fields,{total:['owner','manager'].includes(c.role)?1:Number(form.dataset.restaurantTotal),sessionId:c.sessionId,openingRequired:c.openingRequired});}catch(error){showMessage(error.message,true);return;}
   const key=scopeKey,epoch=generation;begin();
   try{
    const quote=await network(client.restaurantCheckoutQuote(c.businessId,c.branchId,tabId,{signal}));
