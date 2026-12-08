@@ -559,7 +559,7 @@ alter table pronto_private.loyalty_ledger
 -- Do not debit twice after an expiry. Keep a zero-value immutable refund
 -- record when the entire original grant has already expired.
 create function pronto_private.loyalty_refund_cap()
-returns trigger language plpgsql security definer set search_path='' as $
+returns trigger language plpgsql security definer set search_path='' as $$
 declare lot pronto_private.loyalty_point_lots%rowtype;
 begin
  if new.kind='refund_reversal' then
@@ -570,7 +570,7 @@ begin
   new.points_delta:=-greatest(0,lot.original_points-lot.expired_points);
  end if;
  return new;
-end $;
+end $$;
 create trigger loyalty_refund_cap before insert on pronto_private.loyalty_ledger
  for each row execute function pronto_private.loyalty_refund_cap();
 revoke all on function pronto_private.loyalty_refund_cap()
