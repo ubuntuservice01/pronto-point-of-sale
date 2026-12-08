@@ -133,6 +133,15 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
    return capability('pronto_restaurant_guest_reward_request',slug,
     {p_action:action,p_data:payload},options);
   },
+  birthday(slug,action='snapshot',data={},options={}){
+   if(!['snapshot','consent'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('loyalty_birthday_invalid');
+   if(action==='consent'&&(typeof data.enabled!=='boolean'||
+     (data.enabled&&(!Number.isInteger(data.month)||!Number.isInteger(data.day)||
+      data.month<1||data.month>12||data.day<1||data.day>31))))
+    throw Error('loyalty_birthday_invalid');
+   return capability('pronto_restaurant_guest_birthday',slug,
+    {p_action:action,p_data:data},options);
+  },
   loyalty(slug,action='snapshot',data={},options={}){
    if(!['snapshot','consent'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('loyalty_invalid');
    return capability('pronto_restaurant_guest_loyalty',slug,{p_action:action,p_data:data},options);
