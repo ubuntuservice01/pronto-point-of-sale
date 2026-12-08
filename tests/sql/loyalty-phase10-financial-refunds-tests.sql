@@ -65,7 +65,7 @@ begin
    (select sum(points) from pronto_private.loyalty_lot_allocations where redemption_id=h and status='restored')<>5 then
    raise exception 'restore journal mismatch'; end if;
   if (select sum(points_delta) from pronto_private.loyalty_ledger where business_id=b and member_id=m)
-   <>case when expired_case=0 then before_balance+5 else before_balance end then
+   <>(case when expired_case=0 then before_balance+5 else before_balance end) then
    raise exception 'expiry was renewed or legitimate points lost'; end if;
  end loop;
  if has_function_privilege('authenticated','pronto_private.loyalty_financial_restore_full(uuid,uuid)','EXECUTE') or
