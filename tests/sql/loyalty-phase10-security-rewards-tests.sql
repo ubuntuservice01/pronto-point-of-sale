@@ -98,7 +98,14 @@ begin
   perform public.pronto_restaurant_loyalty_reward_decision(b,f,'fulfill',jsonb_build_object('request_id',req));
   raise exception 'disabled campaign fulfilled';
  exception when insufficient_privilege then if sqlerrm<>'loyalty_campaign_not_eligible' then raise; end if; end;
+ perform public.pronto_restaurant_campaigns(b,f,'toggle',jsonb_build_object('campaign_id',campaign,'enabled',true));
+ perform public.pronto_restaurant_loyalty_reward_decision(b,f,'fulfill',jsonb_build_object('request_id',req));
  perform public.pronto_restaurant_loyalty_reservation(b,f,'release',jsonb_build_object('request_key',k5));
+ if not exists(select 1 from public.pronto_audit_events where business_id=b
+  and event='restaurant.loyalty_delivered_release_pending_review'
+  and payload->>'redemption_id'=hold::text) then
+  raise exception 'delivered release not flagged for review'; end if;
+
  perform public.pronto_restaurant_campaigns(b,f,'toggle',jsonb_build_object('campaign_id',campaign,'enabled',true));
  update pronto_private.loyalty_visits set eligible_cents=0 where id=v;
  if pronto_private.loyalty_campaign_eligible(campaign,b,f,m) then raise exception 'fully refunded visit counted as eligible'; end if;
