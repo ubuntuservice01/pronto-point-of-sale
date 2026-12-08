@@ -57,7 +57,14 @@ begin
  perform public.pronto_admin_fiscal_series_action(series,'draft',0,'activate','DISPOSABLE TEST ONLY','Synthetic test activation');
  perform public.pronto_admin_fiscal_series_action(nc_series,'draft',0,'activate','DISPOSABLE TEST ONLY','Synthetic test activation');
  perform public.pronto_pgc_initialize(b,'PGC-PE');
- perform public.pronto_gl_config_save(b,'7.1.1','1.1','1.2.1','1.2.1','1.2.1',true);
+ -- Explicitly test the separation rule. The following codes are disposable
+ -- placeholders from the existing PGC catalogue, not recommended wallet mappings.
+ -- Only cash is used by this fixture; no M-Pesa or e-Mola payment is made.
+ begin
+  perform public.pronto_gl_config_save(b,'7.1.1','1.1','1.2.1','1.2.1','1.2.1',true);
+  raise exception 'duplicate settlement accounts accepted';
+ exception when check_violation then null; end;
+ perform public.pronto_gl_config_save(b,'7.1.1','1.1','1.2.1','1.2.2','1.2.3',true);
  perform public.pronto_restaurant_loyalty(b,f,'configure','{"enabled":true}'::jsonb);
  perform public.pronto_restaurant_loyalty(b,f,'rule','{"kind":"visit","points":20,"min_spend_cents":100,"visits_required":1,"window_days":30,"priority":0}'::jsonb);
  cash:=(public.pronto_cash_control('open',jsonb_build_object('business_id',b,'branch_id',f,'device_id','Phase104 disposable','opening_cash_cents',0))->>'session_id')::uuid;

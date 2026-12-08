@@ -25,3 +25,7 @@ Reserva interna de uma unidade indivisível do lote revisto, vinculada à reserv
 5. Aprovar os três workflows no mesmo SHA; revisão de segurança, testes de reversão e idempotência integrados. Só depois avaliar migração/publicação. Os SQLs continuam em supabase/staged, não em migrações de produção.
 
 Referências legais para revisão: https://www.pwc.pt/pt/pwcinforfisco/flash/mocambique/mocambique-iva-alteracao-civa.html ; https://www.pwc.pt/pt/pwcinforfisco/flash/mocambique/mocambique-alteracao-republicacao-regulamento-codigo-iva.html.
+
+## Actualização da auditoria
+
+No commit ed78070, os workflows de qualidade (47985803184) e PostgreSQL isolado (47985803207) terminaram com sucesso. O workflow integrado (47985803188) confirmou a correcção da ambiguidade na configuração GL e parou na restrição pronto_gl_posting_config_check1. O cenário fictício usava a mesma conta para banco, M-Pesa e e-Mola. A restrição é correcta e não foi removida; a nova fixture testa a rejeição e utiliza três códigos distintos do catálogo exclusivamente como placeholders de teste. Não há pagamentos móveis neste cenário, nem recomendação de usar depósitos a prazo/pré-aviso como contas de carteiras reais. A prova de FR/NC e lançamento GL ponta-a-ponta continua pendente até passar o workflow integrado.
