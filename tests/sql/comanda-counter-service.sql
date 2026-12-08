@@ -108,6 +108,7 @@ begin
  perform public.pronto_restaurant_action('counter_review',v_scope||jsonb_build_object('item_id',v_c,'resolution','loss'));
  perform public.pronto_restaurant_action('counter_review',v_scope||jsonb_build_object('item_id',v_c,'resolution','loss'));
  perform set_config('request.jwt.claim.sub',v_cashier::text,true);
+ v_pay:=v_pay||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout((v_pay->>'business_id')::uuid,(v_pay->>'branch_id')::uuid,(v_pay->>'tab_id')::uuid,'quote')->>'fingerprint');
  v_result:=public.pronto_restaurant_action('tab_pay',v_pay);
  if (v_result->>'total_cents')::bigint is distinct from 5000 or
   (select stock from public.pronto_products where id=v_product) is distinct from 8 then

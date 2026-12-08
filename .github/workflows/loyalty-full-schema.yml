@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "tests/sql/phase11-security-payment-full.sql"
+      - "tests/sql/phase0*-restaurant-*.sql"
       - "tests/sql/phase11-security-qr-full.sql"
       - "tests/sql/phase11-security-scope-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
@@ -68,6 +70,15 @@ jobs:
       - name: Verify QR capability, identity and consent security
         run: |
           PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/phase11-security-qr-full.sql
+      - name: Re-run QR order and checkout regressions
+        run: |
+          set -euo pipefail
+          for test in tests/sql/phase04-restaurant-qr-sessions.sql tests/sql/phase05-restaurant-pending-orders.sql tests/sql/phase06-restaurant-checkout.sql tests/sql/phase09-restaurant-payment.sql; do
+            PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$test"
+          done
+      - name: Verify payment integrity, precision and replay ownership
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/phase11-security-payment-full.sql
       - name: Stop disposable stack
         if: always()
         run: supabase stop --no-backup || true
