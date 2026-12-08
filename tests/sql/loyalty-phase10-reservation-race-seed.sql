@@ -31,3 +31,8 @@ values('aaaaaaaa-bbbb-4bbb-8bbb-aaaaaaaaaaaa',
 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 'aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb','Beneficio concorrencia',
 'benefit',5,true);
+
+insert into pronto_private.restaurant_tabs(id,business_id,branch_id,table_id)
+values('aaaaaaaa-eeee-4eee-8eee-aaaaaaaaaaaa',
+'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+'aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb',gen_random_uuid());
