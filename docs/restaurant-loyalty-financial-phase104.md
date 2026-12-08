@@ -21,3 +21,5 @@ Only a fully returned discounted sale, with reconciled original fiscal net/VAT/t
 The full schema replay was missing historical public product-import and pending-photo schema objects. Two exact reviewed SQL scripts from the recorded migration history are restored in the disposable CI checkout only. Do not apply these historical copies to production.
 
 Free product activation remains locked: the current fiscal engine distributes a global discount proportionally, the return engine groups by product and disallows zero-value refunds, and a genuine free supply may have different VAT treatment than a commercial discount. A separately validated line-specific tax, stock and accounting model is required. Never represent a free product as a blanket discount or assume VAT zero.
+
+The pending-photo script was found to be byte-for-byte identical to the existing 20261026143000 replay migration; its duplicate staged copy has been removed. The full integration test issues two synthetic NCs (one per return), then uses the existing customer_refund GL posting for each amount, preserving its no-duplicate and balanced-entry guards.

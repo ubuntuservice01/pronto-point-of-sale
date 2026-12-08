@@ -13,7 +13,7 @@ declare owner_id uuid:=gen_random_uuid(); b uuid; f uuid; plan uuid; p uuid; p2 
  tab1 uuid:=gen_random_uuid(); tab2 uuid:=gen_random_uuid(); cash uuid; m uuid;
  table1 uuid:=gen_random_uuid(); table2 uuid:=gen_random_uuid(); g1 uuid; g2 uuid;
  slug uuid; key uuid:=gen_random_uuid(); reward uuid; hold uuid; sale uuid; r jsonb; q jsonb; payment jsonb;
- i uuid; first_sale uuid; first_key uuid:=gen_random_uuid(); series uuid; document uuid; entry_id_result uuid; replay_entry uuid; fiscal_key uuid:=gen_random_uuid(); nc_series uuid; note_id uuid; note_key uuid:=gen_random_uuid(); ret1 uuid; ret2 uuid; refund jsonb; adjustments jsonb;
+ i uuid; first_sale uuid; first_key uuid:=gen_random_uuid(); series uuid; document uuid; entry_id_result uuid; replay_entry uuid; fiscal_key uuid:=gen_random_uuid(); nc_series uuid; note_id uuid; note_id2 uuid; note_key uuid:=gen_random_uuid(); note_key2 uuid:=gen_random_uuid(); ret1 uuid; ret2 uuid; refund jsonb; adjustments jsonb; adjustments2 jsonb; gl_ret1 uuid; gl_ret2 uuid;
 begin
  insert into auth.users(id,email,is_anonymous) values(owner_id,owner_id||'@example.test',false);
  insert into public.pronto_businesses(name,business_type) values('Phase104 disposable','restaurant') returning id into b;
@@ -181,17 +181,28 @@ begin
  or (select sum(net_amount_cents) from public.pronto_return_headers where sale_id=sale)<>18000
  or (select sum(vat_amount_cents) from public.pronto_return_headers where sale_id=sale)<>2880
  then raise exception 'return reconciliation mismatch'; end if;
- -- Existing authorized NC workflow, referencing immutable FR lines, not a second refund.
+ -- Use one NC per actual return: the existing cash-refund GL contract requires
+ -- that each credit note match its corresponding refund amount and be used once.
  select jsonb_agg(jsonb_build_object('line_index',ord-1,'amount_cents',(ln->>'total_cents')::bigint) order by ord)
  into adjustments from public.pronto_issued_fiscal_documents d cross join lateral jsonb_array_elements(d.lines_snapshot) with ordinality a(ln,ord)
- where d.id=document;
+ where d.id=document and ln->>'description'='Artigo A';
+ select jsonb_agg(jsonb_build_object('line_index',ord-1,'amount_cents',(ln->>'total_cents')::bigint) order by ord)
+ into adjustments2 from public.pronto_issued_fiscal_documents d cross join lateral jsonb_array_elements(d.lines_snapshot) with ordinality a(ln,ord)
+ where d.id=document and ln->>'description'='Artigo B';
  set local role authenticated;
- note_id:=public.pronto_fiscal_note_issue(b,'NC',document,'Devolucao integral de teste',adjustments,nc_series,note_key);
- if public.pronto_fiscal_note_issue(b,'NC',document,'Devolucao integral de teste',adjustments,nc_series,note_key) is distinct from note_id
+ note_id:=public.pronto_fiscal_note_issue(b,'NC',document,'Devolucao do artigo A',adjustments,nc_series,note_key);
+ note_id2:=public.pronto_fiscal_note_issue(b,'NC',document,'Devolucao do artigo B',adjustments2,nc_series,note_key2);
+ if public.pronto_fiscal_note_issue(b,'NC',document,'Devolucao do artigo A',adjustments,nc_series,note_key) is distinct from note_id
  then raise exception 'NC replay mismatch'; end if;
+ gl_ret1:=public.pronto_gl_post_operation(b,'customer_refund',ret1,null,null,note_id::text);
+ gl_ret2:=public.pronto_gl_post_operation(b,'customer_refund',ret2,null,null,note_id2::text);
+ if public.pronto_gl_post_operation(b,'customer_refund',ret1,null,null,note_id::text) is distinct from gl_ret1
+ then raise exception 'refund GL replay mismatch'; end if;
  reset role;
- if not exists(select 1 from public.pronto_issued_fiscal_documents where id=note_id and original_document_id=document and document_type='NC' and net_cents=18000 and vat_cents=2880 and total_cents=20880)
- or (select count(*) from public.pronto_gl_entries where business_id=b and source_document_id=note_id)<>1
+ if (select count(*) from public.pronto_issued_fiscal_documents where id in (note_id,note_id2) and original_document_id=document and document_type='NC' and net_cents=9000 and vat_cents=1440 and total_cents=10440)<>2
+ or (select count(*) from public.pronto_gl_entries where business_id=b and source_document_id in (note_id,note_id2))<>2
+ or (select count(*) from public.pronto_gl_entries where business_id=b and source_kind='customer_refund' and source_record_id in (ret1,ret2)
+  and debit_cents=10440 and credit_cents=10440)<>2
  or (select count(*) from public.pronto_return_headers where sale_id=sale)<>2
  then raise exception 'NC or accounting reconciliation mismatch'; end if;
  set constraints all immediate;

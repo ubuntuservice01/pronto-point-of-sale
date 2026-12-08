@@ -87,9 +87,9 @@ jobs:
           test -f docs/sql/pronto_central_vat_catalog.sql && cp docs/sql/pronto_central_vat_catalog.sql supabase/migrations/20261203024406_pronto_central_vat_catalog.sql
           test -f docs/sql/pronto_central_pgc_governance.sql && cp docs/sql/pronto_central_pgc_governance.sql supabase/migrations/20261203025110_pronto_central_pgc_governance.sql
           test -f docs/sql/pronto_central_fiscal_document_control.sql && cp docs/sql/pronto_central_fiscal_document_control.sql supabase/migrations/20261203025542_pronto_central_fiscal_document_control.sql
-          # Two original schema scripts absent from the repository's historical replay.
+          # Restore the missing public import table and its original protected API.
+          # The pending-photo migration is already present under an older replay filename.
           cp supabase/staged/ci-history/20261015175946_pronto_product_import.sql supabase/migrations/20261015175946_pronto_product_import.sql
-          cp supabase/staged/ci-history/20261025231245_product_photo_before_activation.sql supabase/migrations/20261025231245_product_photo_before_activation.sql
       - name: Generate candidate migration in disposable checkout
         run: |
           set -euo pipefail
