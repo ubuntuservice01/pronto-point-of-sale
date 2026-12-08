@@ -163,7 +163,7 @@ begin
    raise exception 'loyalty_reservation_conflict' using errcode='40001'; end if;
   return jsonb_build_object('matched',true,'duplicate',true,'redemption_id',hold.id,'status',hold.status);
  end if;
- perform pronto_private.loyalty_release_expired(p_business,member);
+ perform pronto_private.loyalty_expire_member(p_business,member);
  select coalesce(sum(points_delta),0) into available
   from pronto_private.loyalty_ledger where business_id=p_business and member_id=member;
  select coalesce(sum(points_cost),0) into reserved from pronto_private.loyalty_redemptions
@@ -556,6 +556,26 @@ alter table pronto_private.loyalty_ledger
     and redemption_id is null and reverses_id is null)
  );
 
+-- Do not debit twice after an expiry. Keep a zero-value immutable refund
+-- record when the entire original grant has already expired.
+create function pronto_private.loyalty_refund_cap()
+returns trigger language plpgsql security definer set search_path='' as $
+declare lot pronto_private.loyalty_point_lots%rowtype;
+begin
+ if new.kind='refund_reversal' then
+  select * into lot from pronto_private.loyalty_point_lots
+   where grant_ledger_id=new.reverses_id and business_id=new.business_id
+    and member_id=new.member_id for update;
+  if not found then raise exception 'loyalty_lot_not_found' using errcode='22023'; end if;
+  new.points_delta:=-greatest(0,lot.original_points-lot.expired_points);
+ end if;
+ return new;
+end $;
+create trigger loyalty_refund_cap before insert on pronto_private.loyalty_ledger
+ for each row execute function pronto_private.loyalty_refund_cap();
+revoke all on function pronto_private.loyalty_refund_cap()
+ from public,anon,authenticated;
+
 -- Every immutable credit generates a lot with a fixed, historic expiry.
 create function pronto_private.loyalty_lots_on_ledger()
 returns trigger language plpgsql security definer set search_path='' as $$
@@ -569,19 +589,27 @@ begin
   values(new.business_id,new.member_id,new.id,new.points_delta,new.created_at,
    new.created_at+make_interval(days=>coalesce(days_valid,365)));
  elsif new.kind='refund_reversal' then
-  -- Expired points have already been deducted. A refund must not charge them twice.
-  update pronto_private.loyalty_point_lots l
-   set reversed_points=-new.points_delta
-   where l.grant_ledger_id=new.reverses_id and l.business_id=new.business_id
-    and l.member_id=new.member_id
-   returning id into affected;
-  -- Previously approved benefits backed by a reversed lot cannot remain payable.
+  -- Cancel holds tied to a refunded credit before recording the reversal.
+  select id into affected from pronto_private.loyalty_point_lots
+   where grant_ledger_id=new.reverses_id and business_id=new.business_id
+    and member_id=new.member_id for update;
   if affected is not null then
    update pronto_private.loyalty_redemptions d set status='released'
     where d.business_id=new.business_id and d.member_id=new.member_id
      and d.status='reserved'
      and exists(select 1 from pronto_private.loyalty_lot_allocations a
        where a.redemption_id=d.id and a.lot_id=affected and a.status='reserved');
+   insert into pronto_private.loyalty_ledger
+    (business_id,member_id,kind,points_delta,redemption_id)
+   select d.business_id,d.member_id,'release',0,d.id
+   from pronto_private.loyalty_redemptions d
+   where d.business_id=new.business_id and d.member_id=new.member_id
+    and d.status='released' and exists(
+      select 1 from pronto_private.loyalty_lot_allocations a
+      where a.redemption_id=d.id and a.lot_id=affected)
+   on conflict do nothing;
+   update pronto_private.loyalty_point_lots
+    set reversed_points=-new.points_delta where id=affected;
   end if;
  end if;
  return new;
