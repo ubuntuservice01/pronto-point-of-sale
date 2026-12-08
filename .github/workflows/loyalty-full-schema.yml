@@ -3,7 +3,6 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
-      - "supabase/staged/restaurant_security_phase11_payment.sql"
       - "tests/sql/phase11-security-payment-full.sql"
       - "tests/sql/phase0*-restaurant-*.sql"
       - "tests/sql/phase11-security-qr-full.sql"
@@ -40,13 +39,6 @@ jobs:
           test ! -e "$target"
           mv "$source" "$target"
           echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
-      - name: Stage candidate payment hardening in disposable checkout
-        run: |
-          set -euo pipefail
-          supabase migration new restaurant_security_phase11_payment
-          candidate=$(find supabase/migrations -name '*_restaurant_security_phase11_payment.sql')
-          test -f "$candidate"
-          cp supabase/staged/restaurant_security_phase11_payment.sql "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
