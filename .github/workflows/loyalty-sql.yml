@@ -118,7 +118,7 @@ jobs:
            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
            'aaaaaaaa-7777-4777-8777-aaaaaaaaaaaa',
            'aaaaaaaa-bbbb-4bbb-8bbb-aaaaaaaaaaaa',
-           'aaaaaaaa-9999-4999-8999-aaaaaaaaaaaa',
+           'aaaaaaaa-eeee-4eee-8eee-aaaaaaaaaaaa',
            'aaaaaaaa-dddd-4ddd-8ddd-aaaaaaaaaaaa',5,now()+interval '1 hour');
           commit;
           SQL
