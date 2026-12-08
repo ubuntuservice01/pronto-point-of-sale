@@ -26,6 +26,10 @@ slug3 uuid:='aaaa3333-dddd-4aaa-8aaa-aaaaaaaaaaaa';
 request_id uuid;
 member uuid; response jsonb; response2 jsonb; slug2 uuid;
  lot uuid; grant_id uuid; test_lot uuid; expired integer; new_sale uuid:=gen_random_uuid(); new_tab uuid:=gen_random_uuid(); v_visit uuid; v_rule uuid;
+ fifo_sale_a uuid:=gen_random_uuid(); fifo_sale_b uuid:=gen_random_uuid();
+ fifo_tab_a uuid:=gen_random_uuid(); fifo_tab_b uuid:=gen_random_uuid();
+ fifo_visit_a uuid; fifo_visit_b uuid; fifo_ledger_a uuid; fifo_ledger_b uuid;
+ fifo_lot_a uuid; fifo_lot_b uuid; fifo_reward uuid:=gen_random_uuid(); fifo_key uuid:=gen_random_uuid();
 begin
  perform public.pronto_restaurant_loyalty(b,f,'configure','{"enabled":true}'::jsonb);
  perform public.pronto_restaurant_loyalty(b,f,'rule',
@@ -128,6 +132,44 @@ begin
   where business_id=b and member_id=member)<>0 then
   raise exception 'expired refund made negative balance';
  end if;
+ -- FIFO with two different credits: the older 3-point lot must be
+ -- allocated before the later 4-point lot for a 5-point reward.
+ insert into public.pronto_sales(id,business_id,branch_id,status,total_cents)
+ values(fifo_sale_a,b,f,'completed',500),(fifo_sale_b,b,f,'completed',500);
+ insert into pronto_private.restaurant_tabs(id,business_id,branch_id,table_id)
+ values(fifo_tab_a,b,f,gen_random_uuid()),(fifo_tab_b,b,f,gen_random_uuid());
+ insert into pronto_private.loyalty_visits
+  (business_id,branch_id,member_id,tab_id,sale_id,paid_at,eligible_cents)
+ values(b,f,member,fifo_tab_a,fifo_sale_a,now()-interval '20 days',500)
+ returning id into fifo_visit_a;
+ insert into pronto_private.loyalty_visits
+  (business_id,branch_id,member_id,tab_id,sale_id,paid_at,eligible_cents)
+ values(b,f,member,fifo_tab_b,fifo_sale_b,now(),500)
+ returning id into fifo_visit_b;
+ insert into pronto_private.loyalty_ledger
+  (business_id,member_id,kind,points_delta,rule_version_id,completed_visit_id,source_visits,created_at)
+ values(b,member,'grant',3,v_rule,fifo_visit_a,array[fifo_visit_a],now()-interval '20 days')
+ returning id into fifo_ledger_a;
+ insert into pronto_private.loyalty_ledger
+  (business_id,member_id,kind,points_delta,rule_version_id,completed_visit_id,source_visits)
+ values(b,member,'grant',4,v_rule,fifo_visit_b,array[fifo_visit_b])
+ returning id into fifo_ledger_b;
+ select id into fifo_lot_a from pronto_private.loyalty_point_lots where grant_ledger_id=fifo_ledger_a;
+ select id into fifo_lot_b from pronto_private.loyalty_point_lots where grant_ledger_id=fifo_ledger_b;
+ insert into pronto_private.loyalty_rewards
+  (id,business_id,branch_id,name,kind,points_cost,enabled)
+ values(fifo_reward,b,f,'Benefício FIFO de teste','benefit',5,true);
+ perform public.pronto_restaurant_loyalty_reservation(b,f,'reserve',
+   jsonb_build_object('request_key',fifo_key,'tab_id',tab2,'reward_id',fifo_reward));
+ if (select coalesce(sum(points),0) from pronto_private.loyalty_lot_allocations
+   where lot_id=fifo_lot_a and status='reserved')<>3 or
+    (select coalesce(sum(points),0) from pronto_private.loyalty_lot_allocations
+   where lot_id=fifo_lot_b and status='reserved')<>2 then
+  raise exception 'FIFO did not allocate the older lot first';
+ end if;
+ perform public.pronto_restaurant_loyalty_reservation(b,f,'release',
+   jsonb_build_object('request_key',fifo_key));
+
  -- Other tenant must not be able to create or see a valid loyalty lot.
  if exists(select 1 from pronto_private.loyalty_point_lots
     where business_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then
