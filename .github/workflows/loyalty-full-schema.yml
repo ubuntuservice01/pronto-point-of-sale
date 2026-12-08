@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "supabase/staged/restaurant_security_phase11_scope.sql"
+      - "tests/sql/phase11-security-scope-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
   workflow_dispatch:
 permissions:
@@ -35,6 +37,13 @@ jobs:
           test ! -e "$target"
           mv "$source" "$target"
           echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
+      - name: Stage phase 11 scope fix in disposable migration history
+        run: |
+          set -euo pipefail
+          supabase migration new restaurant_security_phase11_scope
+          candidate=$(find supabase/migrations -name '*_restaurant_security_phase11_scope.sql')
+          test -f "$candidate"
+          cp supabase/staged/restaurant_security_phase11_scope.sql "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
@@ -60,6 +69,9 @@ jobs:
           end $check$;
           select pronto_private.loyalty_expire_due_batch(100);
           SQL
+      - name: Verify actual role and RLS separation across tenants and branches
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/phase11-security-scope-full.sql
       - name: Stop disposable stack
         if: always()
         run: supabase stop --no-backup || true
