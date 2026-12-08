@@ -6,6 +6,7 @@ select set_config('pronto.test_role','owner',true);
 do $test$
 declare b uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; f uuid:='aaaaaaaa-aaaa-4aaa-8aaa-bbbbbbbbbbbb';
  m uuid; old_tab uuid:=gen_random_uuid(); sale uuid:=gen_random_uuid(); v uuid; rule_id uuid;
+ old_tab2 uuid:=gen_random_uuid(); sale2 uuid:=gen_random_uuid();
  t uuid:=gen_random_uuid(); tbl uuid:=gen_random_uuid(); slug uuid:=gen_random_uuid();
  g1 uuid:=gen_random_uuid(); g2 uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); campaign uuid;
  k1 uuid:=gen_random_uuid(); k2 uuid:=gen_random_uuid(); k3 uuid:=gen_random_uuid();
@@ -55,8 +56,13 @@ begin
  perform public.pronto_restaurant_loyalty_reward_decision(b,f,'reject',jsonb_build_object('request_id',req));
  update pronto_private.restaurant_guest_sessions set status='authorized' where id=g1;
  -- Test campaign eligibility independently of the initial request trigger.
+ -- The existing frequency rule requires at least two positive paid visits.
+ insert into public.pronto_sales(id,business_id,branch_id,status,total_cents) values(sale2,b,f,'completed',1000);
+ insert into pronto_private.restaurant_tabs(id,business_id,branch_id,table_id) values(old_tab2,b,f,gen_random_uuid());
+ insert into pronto_private.loyalty_visits(business_id,branch_id,member_id,tab_id,sale_id,paid_at,eligible_cents)
+ values(b,f,m,old_tab2,sale2,now()-interval '1 day',1000);
  insert into pronto_private.loyalty_consents(business_id,member_id,purpose,notice_version) values(b,m,'marketing','test');
- perform public.pronto_restaurant_campaigns(b,f,'create',jsonb_build_object('kind','frequency','title','Fixture frequency','reward_id',r,'min_visits',1,'window_days',30));
+ perform public.pronto_restaurant_campaigns(b,f,'create',jsonb_build_object('kind','frequency','title','Fixture frequency','reward_id',r,'min_visits',2,'window_days',30));
  select id into campaign from pronto_private.loyalty_campaigns where reward_id=r;
  perform public.pronto_restaurant_campaigns(b,f,'toggle',jsonb_build_object('campaign_id',campaign,'enabled',true));
  if not pronto_private.loyalty_campaign_eligible(campaign,b,f,m) then raise exception 'valid campaign fixture not eligible'; end if;
