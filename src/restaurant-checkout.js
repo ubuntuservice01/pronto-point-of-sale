@@ -185,7 +185,7 @@ export function createRestaurantCheckout({root,client,getContext,signal,onBusy=(
   let ref=references.find(ref=>ref.tabId===tabId);
   if(ref&&(ref.status!=='not_found'||ref.payload)){showMessage('Consulte o resultado do pagamento por verificar antes de continuar.',true);return;}
   if(!ref&&references.length>=20){showMessage('Conclua a verificação dos pagamentos guardados antes de iniciar outro.',true);return;}
-  try{restaurantCheckoutInput(fields,{total:Number(form.dataset.restaurantTotal),sessionId:c.sessionId,openingRequired:c.openingRequired});}catch(error){showMessage(error.message,true);return;}
+  // Validate against the authoritative quote, not the undiscounted table snapshot.
   const key=scopeKey,epoch=generation;begin();
   try{
    const quote=await network(client.restaurantCheckoutQuote(c.businessId,c.branchId,tabId,{signal}));
