@@ -32,10 +32,10 @@ export function loyaltyFormData(form,action){
  if(action==='rule'){
   const kind=get('kind'),points=Number(get('points')),min=Number(get('min_spend')),
    visits=Number(get('visits_required')),window=Number(get('window_days')),priority=Number(get('priority'));
-  if(!['visit','frequency'].includes(kind)||!Number.isSafeInteger(points)||points<1||points>100000||
+  if(!['visit','frequency','spend'].includes(kind)||!Number.isSafeInteger(points)||points<1||points>100000||
    !Number.isFinite(min)||min<0.01||min>1000000||Math.abs(Math.round(min*100)-min*100)>0.000001||
    !Number.isInteger(visits)||visits<1||visits>100||!Number.isInteger(window)||window<1||window>365||
-   !Number.isInteger(priority)||priority<0||priority>1000||kind==='visit'&&visits!==1||
+   !Number.isInteger(priority)||priority<0||priority>1000||(kind==='visit'||kind==='spend')&&visits!==1||
    kind==='frequency'&&visits<2)throw Error('Verifique pontos, valor mínimo, número de visitas e validade.');
   return {kind,points,min_spend_cents:Math.round(min*100),visits_required:visits,window_days:window,priority};
  }
@@ -52,7 +52,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  const formStart=(action)=>'<form class="shop-form" data-shop-form="restaurant_loyalty" data-loyalty-action="'+action+'">';
  const points=Number.isSafeInteger(snapshot.points_issued)?snapshot.points_issued:0;
  const info='<p class="shop-help">Só contam visitas pagas com identidade validada presencialmente. O nome e o WhatsApp declarados no QR não são uma verificação. Uma mesa partilhada com vários clientes verificados não recebe pontos automaticamente.</p>';
- const ruleRows=rules.map(r=>'<tr><td>'+esc(r.kind==='frequency'?'Frequência':'Por visita')+'</td><td>'+esc(r.visits_required)+' visita(s) em '+esc(r.window_days)+' dias</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.points)+'</td><td>v'+esc(r.version)+(r.enabled?' · Activa':' · Suspensa')+'</td><td>'+(['owner','manager'].includes(role)&&r.enabled?formStart('pause')+'<input type="hidden" name="rule_key" value="'+esc(r.rule_key)+'"><input type="hidden" name="expected_version" value="'+esc(r.version)+'"><button type="submit">Suspender</button></form>':'')+'</td></tr>').join('');
+ const ruleRows=rules.map(r=>'<tr><td>'+esc(r.kind==='frequency'?'Frequência':r.kind==='spend'?'Por consumo':'Por visita')+'</td><td>'+esc(r.kind==='spend'?'Por cada bloco completo de consumo':r.visits_required+' visita(s) em '+r.window_days+' dias')</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.points)+'</td><td>v'+esc(r.version)+(r.enabled?' · Activa':' · Suspensa')+'</td><td>'+(['owner','manager'].includes(role)&&r.enabled?formStart('pause')+'<input type="hidden" name="rule_key" value="'+esc(r.rule_key)+'"><input type="hidden" name="expected_version" value="'+esc(r.version)+'"><button type="submit">Suspender</button></form>':'')+'</td></tr>').join('');
  const deliveryPanel=awaitingDelivery===null?'<p>Entrega dos benefícios ainda não consultada.</p>':
   awaitingDelivery.length===0?'<p>Sem benefícios por entregar.</p>':
   '<div class="restaurant-guest-queue">'+awaitingDelivery.map(r=>'<article class="restaurant-guest-session"><strong>'+esc(r.reward_name)+'</strong><p>Referência '+esc(r.session_reference)+' · '+esc(r.points_cost)+' pontos</p>'+
@@ -73,11 +73,11 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  const verify=!snapshot.enabled?'<p>Active primeiro o programa de fidelização para verificar clientes.</p>':sessions.length?formStart('verify')+'<h4>Validar cliente presencialmente</h4><label>Sessão autorizada<select name="session_id" required>'+sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.table_name)+' · '+esc(s.reference)+'</option>').join('')+'</select></label><label><input type="checkbox" name="present" required> Comparei a referência no telemóvel e confirmei o contacto do cliente pessoalmente.</label><button type="submit">Confirmar identidade</button></form>':'<p>Sem sessões autorizadas nesta filial para verificação.</p>';
  const management=['owner','manager'].includes(role)?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>'+
   '<details><summary>Nova regra de fidelização</summary>'+formStart('rule')+
-  '<label>Tipo<select name="kind"><option value="visit">Pontos por visita</option><option value="frequency" selected>Desafio de frequência</option></select></label>'+
-  '<label>Consumo mínimo por visita (MT)<input name="min_spend" type="number" value="1000" min="0.01" max="1000000" step="0.01" required></label>'+
-  '<label>Visitas necessárias<input name="visits_required" type="number" value="3" min="1" max="100" required></label>'+
+  '<label>Tipo<select name="kind"><option value="visit">Pontos por visita</option><option value="frequency">Desafio de frequência</option><option value="spend" selected>Pontos proporcionais por consumo</option></select></label>'+
+  '<label>Consumo mínimo / valor de cada bloco (MT)<input name="min_spend" type="number" value="100" min="0.01" max="1000000" step="0.01" required></label>'+
+  '<label>Visitas necessárias (1 para consumo proporcional)<input name="visits_required" type="number" value="1" min="1" max="100" required></label>'+
   '<label>Prazo em dias<input name="window_days" type="number" value="30" min="1" max="365" required></label>'+
-  '<label>Pontos atribuídos<input name="points" type="number" value="5" min="1" max="100000" required></label>'+
+  '<label>Pontos por visita ou por bloco completo<input name="points" type="number" value="1" min="1" max="100000" required></label>'+
   '<label>Prioridade<input name="priority" type="number" value="0" min="0" max="1000" required></label>'+
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
