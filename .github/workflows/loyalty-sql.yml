@@ -45,7 +45,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fifo-tests.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208020729_restaurant_loyalty_spend_proportional.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-spend-tests.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208030000_restaurant_loyalty_campaigns_phase103.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208022405_restaurant_loyalty_campaigns_phase103.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-campaigns-tests.sql
       - name: Verify two independent sessions cannot double-expire points
         run: |
