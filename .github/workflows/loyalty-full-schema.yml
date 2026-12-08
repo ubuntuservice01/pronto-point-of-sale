@@ -52,7 +52,10 @@ jobs:
           test -f docs/sql/pronto_fiscal_credit_debit_notes.sql && cp docs/sql/pronto_fiscal_credit_debit_notes.sql supabase/migrations/20261202120647_pronto_fiscal_credit_debit_notes.sql
           test -f docs/sql/pronto_fiscal_required_fields.sql && cp docs/sql/pronto_fiscal_required_fields.sql supabase/migrations/20261202121722_pronto_fiscal_required_fields.sql
           test -f docs/sql/pronto_pgc_pe_foundation.sql && cp docs/sql/pronto_pgc_pe_foundation.sql supabase/migrations/20261202123651_pronto_pgc_pe_foundation.sql
-          test -f docs/sql/pronto_pgc_pe_detailed_chart.sql && cp docs/sql/pronto_pgc_pe_detailed_chart.sql supabase/migrations/20261202124023_pronto_pgc_pe_detailed_chart.sql
+          # This historical script begins with LOCK TABLE and needs one transaction.
+          # Wrap the disposable copy only; keep the applied source unchanged.
+          test -f docs/sql/pronto_pgc_pe_detailed_chart.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_pgc_pe_detailed_chart.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261202124023_pronto_pgc_pe_detailed_chart.sql
           test -f docs/sql/pronto_gl_double_entry_fiscal.sql && cp docs/sql/pronto_gl_double_entry_fiscal.sql supabase/migrations/20261202124526_pronto_gl_double_entry_fiscal.sql
           test -f docs/sql/pronto_gl_operational_sources.sql && cp docs/sql/pronto_gl_operational_sources.sql supabase/migrations/20261202124841_pronto_gl_operational_sources.sql
           test -f docs/sql/pronto_gl_owner_workbench.sql && cp docs/sql/pronto_gl_owner_workbench.sql supabase/migrations/20261202125304_pronto_gl_owner_workbench.sql
