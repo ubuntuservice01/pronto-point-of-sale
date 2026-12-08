@@ -5,6 +5,9 @@ on:
       - "supabase/migrations/**restaurant_loyalty_phase10.sql"
       - "supabase/migrations/**restaurant_loyalty_reservation_phase10.sql"
       - "tests/sql/loyalty-phase10-*.sql"
+      - "supabase/staged/restaurant_loyalty_financial_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_refund_core_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_offer_stock_phase104.sql"
       - ".github/workflows/loyalty-sql.yml"
   workflow_dispatch:
 permissions:
@@ -47,6 +50,11 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-spend-tests.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208022405_restaurant_loyalty_campaigns_phase103.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-campaigns-tests.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/restaurant_loyalty_financial_phase104.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-financial-drafts-tests.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-offer-review-tests.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-offer-stock-tests.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-financial-refunds-tests.sql
       - name: Verify two independent sessions cannot double-expire points
         run: |
           set -euo pipefail
@@ -150,6 +158,82 @@ jobs:
             end if;
           end $assert$;
           SQL
+      - name: Verify distinct members cannot reserve the same final stock unit
+        run: |
+          set -euo pipefail
+          createdb pronto_rewards_offer_race
+          export PGDATABASE=pronto_rewards_offer_race
+          psql -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208012817_restaurant_loyalty_phase10.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208012829_restaurant_loyalty_reservation_phase10.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208020729_restaurant_loyalty_spend_proportional.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261208022405_restaurant_loyalty_campaigns_phase103.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/restaurant_loyalty_financial_phase104.sql
+          psql -v ON_ERROR_STOP=1 -v disposable_offer_race=1 -f tests/sql/loyalty-phase10-offer-race-seed.sql
+          rm -f /tmp/pronto-offer-race-locked
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/offer-a.txt &
+          begin;
+          select pronto_private.offer_race_hold(1,600);
+          \! touch /tmp/pronto-offer-race-locked
+          select pg_sleep(4);
+          commit;
+          SQL
+          first=$!
+          for attempt in $(seq 1 100); do
+            if test -f /tmp/pronto-offer-race-locked; then break; fi
+            sleep 0.1
+          done
+          test -f /tmp/pronto-offer-race-locked
+          set +e
+          psql -v ON_ERROR_STOP=1 -At <<'SQL' > /tmp/offer-b.txt 2> /tmp/offer-b-error.txt
+          select pronto_private.offer_race_hold(2,600);
+          SQL
+          second_status=$?
+          set -e
+          wait "$first"
+          test "$second_status" -ne 0
+          grep -q 'loyalty_offer_stock_insufficient' /tmp/offer-b-error.txt
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $assert$
+          declare h record; p uuid:='aaaaaaaa-aaaa-4aaa-8aaa-cccccccccccc';
+          begin
+           if (select count(*) from pronto_private.loyalty_offer_stock_holds where status='reserved')<>1
+            or (select count(*) from pronto_private.loyalty_lot_allocations where status='reserved')<>1
+            or (select count(*) from pronto_private.loyalty_redemptions where status='reserved')<>1
+           then raise exception 'race leaked or duplicated a reservation'; end if;
+           if (select stock from public.pronto_products where id=p)<>1 then raise exception 'reservation changed physical stock'; end if;
+           begin
+            update public.pronto_products set stock=0 where id=p;
+            raise exception 'ordinary stock writer consumed held unit';
+           exception when check_violation then null; end;
+           select d.business_id,d.request_key,s.branch_id into strict h
+            from pronto_private.loyalty_redemptions d join pronto_private.loyalty_offer_stock_holds s on s.redemption_id=d.id
+            where s.status='reserved';
+           perform set_config('request.method','POST',true);
+           perform set_config('pronto.test_uid','11111111-1111-4111-8111-111111111111',true);
+           perform set_config('pronto.test_role','owner',true);
+           perform public.pronto_restaurant_loyalty_reservation(h.business_id,h.branch_id,'release',jsonb_build_object('request_key',h.request_key));
+          end $assert$;
+          -- Customer two can now reserve; the original expiration job must free stock and points.
+          select pronto_private.offer_race_hold(2,1);
+          SQL
+          sleep 2
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $assert$
+          declare m uuid; b uuid;
+          begin
+           select id,business_id into strict m,b from pronto_private.loyalty_members where phone_normalized='+258841234562';
+           perform pronto_private.loyalty_expire_member(b,m);
+           if exists(select 1 from pronto_private.loyalty_offer_stock_holds where status='reserved')
+            or exists(select 1 from pronto_private.loyalty_lot_allocations where status='reserved')
+            or exists(select 1 from pronto_private.loyalty_redemptions where status='reserved')
+            or (select coalesce(sum(points_delta),0) from pronto_private.loyalty_ledger where member_id=m)<>20
+           then raise exception 'expired stock or points not released'; end if;
+           if (select count(*) from pronto_private.loyalty_offer_stock_holds where status='released')<>2
+           then raise exception 'reservation audit history incomplete'; end if;
+          end $assert$;
+          SQL
+          dropdb --maintenance-db=postgres pronto_rewards_offer_race
       - name: Verify private tables and internal jobs cannot be called directly
         run: |
           set -euo pipefail

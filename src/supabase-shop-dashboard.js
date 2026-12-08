@@ -2211,6 +2211,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(action==='configure'&&!await confirmShop('Confirmar alteração do programa de pontos da empresa?'))return;
    if(action==='verify'&&!await confirmShop('Confirmou presencialmente a referência e o contacto deste cliente?'))return;
    if(action==='pause'&&!await confirmShop('Suspender esta campanha a partir de agora? Os pontos já atribuídos serão preservados.'))return;
+   if(action==='offer_fiscal_review'&&(grant.role!=='owner'||!await confirmShop('Guardar proposta para revisão fiscal? Não autoriza resgate nem emissão de documentos.')))return;
    if(action==='reward_toggle'&&!await confirmShop('Confirmar a alteração da disponibilidade deste benefício não monetário?'))return;
    if(action==='reward_approve'&&!await confirmShop('Confirma presencialmente este pedido de benefício? Os pontos serão reservados até à cobrança.'))return;
    if(action==='reward_reject'&&!await confirmShop('Recusar o pedido de benefício do cliente?'))return;

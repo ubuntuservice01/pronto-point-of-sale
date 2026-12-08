@@ -25,6 +25,44 @@ export function loyaltyFormData(form,action){
   return {campaign_id:get('campaign_id'),enabled:get('enabled')==='true'};
  }
  if(action==='configure')return {enabled:f.has('enabled')};
+ if(action==='offer_fiscal_review'){
+  const id=get('reward_id'),version=get('expected_version'),mode=get('tax_mode'),inputVat=get('input_vat'),reference=get('tax_reference'),note=get('accounting_note');
+  if(!uuid.test(id)||!/^(0|[1-9]\d{0,8})$/.test(version)||!['commercial_discount','gratuitous_taxable','gratuitous_other'].includes(mode)||
+   !['deducted','not_deducted','partial','unknown'].includes(inputVat)||reference.length<10||reference.length>500||note.length<10||note.length>500)
+   throw Error('Preencha a fundamentação fiscal e contabilística.');
+  const payload={reward_id:id,expected_version:Number(version),tax_mode:mode,input_vat:inputVat,tax_reference:reference,accounting_note:note};
+  const minor=value=>{
+   if(!/^\d+(?:[.,]\d{1,2})?$/.test(value))throw Error('Informe um valor positivo com até duas casas decimais.');
+   const [whole,frac='']=value.replace(',','.').split('.');
+   const n=Number(whole)*100+Number(frac.padEnd(2,'0'));
+   if(!Number.isSafeInteger(n)||n<1||n>999999999999)throw Error('Valor fora do limite.');
+   return n;
+  };
+  if(mode==='gratuitous_taxable'){
+   if(inputVat==='unknown')throw Error('Identifique a dedução do IVA na aquisição.');
+   payload.basis_cents=minor(get('basis'));payload.rate_bps=minor(get('rate'));
+   if(payload.rate_bps>3000)throw Error('Taxa proposta fora do limite.');
+  }else if(get('basis')||get('rate'))throw Error('Deixe base e taxa em branco quando não propõe IVA separado.');
+  return payload;
+ }
+ if(action==='reward_financial_create'){
+  const name=get('name'),description=get('description'),kind=get('kind'),points=Number(get('points_cost')),days=Number(get('valid_days'));
+  const units=(value,max,allowZero=false)=>{
+   if(!/^\d+(?:[.,]\d{1,2})?$/.test(value))throw Error('Informe um valor com até duas casas decimais.');
+   const [whole,frac='']=value.replace(',','.').split('.');
+   const n=Number(whole)*100+Number(frac.padEnd(2,'0'));
+   if(!Number.isSafeInteger(n)||n<(allowZero?0:1)||n>max)throw Error('Valor fora do limite.');
+   return n;
+  };
+  if(name.length<3||name.length>120||description.length>1000||!['fixed_discount','percent_discount','free_product'].includes(kind)||
+    !Number.isSafeInteger(points)||points<1||points>1000000||!Number.isInteger(days)||days<1||days>365)
+   throw Error('Informe nome, pontos e validade correctos.');
+  const result={name,description,kind,points_cost:points,min_spend_cents:units(get('min_spend'),100000000,true),valid_days:days};
+  if(kind==='fixed_discount')result.discount_cents=units(get('discount'),100000000);
+  else if(kind==='percent_discount')result.discount_bps=units(get('discount'),10000);
+  else {if(!uuid.test(get('product_id')))throw Error('Seleccione um produto desta filial.');result.product_id=get('product_id');}
+  return result;
+ }
  if(action==='reward_create'){
   const name=get('name'),description=get('description'),points=Number(get('points_cost'));
   if(name.length<3||name.length>120||description.length>1000||
@@ -103,13 +141,50 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
    '<label>Número de visitas (frequência)<input type="number" name="min_visits" min="2" max="100" value="3"></label>'+
    '<label>Janela em dias<input type="number" name="window_days" min="1" max="365" value="30" required></label>'+
    '<button type="submit">Criar campanha desactivada</button></form></details>':'');
- const rewardRows=rewards.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.points_cost)+' pontos</td><td>'+esc(r.enabled?'Disponível':'Inactivo')+'</td><td>'+(['owner','manager'].includes(role)?formStart('reward_toggle')+'<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="enabled" value="'+(!r.enabled)+'"><button type="submit">'+(r.enabled?'Desactivar':'Activar')+'</button></form>':'')+'</td></tr>').join('');
+ const rewardRows=rewards.filter(r=>!r.kind||r.kind==='benefit').map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.points_cost)+' pontos</td><td>'+esc(r.enabled?'Disponível':'Inactivo')+'</td><td>'+(['owner','manager'].includes(role)?formStart('reward_toggle')+'<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="enabled" value="'+(!r.enabled)+'"><button type="submit">'+(r.enabled?'Desactivar':'Activar')+'</button></form>':'')+'</td></tr>').join('');
  const rewardsPanel='<h4>Benefícios não monetários</h4><div style="overflow-x:auto"><table><thead><tr><th>Benefício</th><th>Custo</th><th>Estado</th><th>Gestão</th></tr></thead><tbody>'+rewardRows+'</tbody></table></div>'+
   (['owner','manager'].includes(role)?'<details><summary>Criar benefício</summary>'+formStart('reward_create')+
    '<label>Nome<input name="name" maxlength="120" minlength="3" required></label>'+
    '<label>Descrição<input name="description" maxlength="1000"></label>'+
    '<label>Pontos necessários<input type="number" name="points_cost" min="1" max="1000000" required></label>'+
    '<button type="submit">Criar benefício (inactivo)</button></form></details>':'');
+ const financialLabels={fixed_discount:'Desconto em meticais',percent_discount:'Desconto percentual',free_product:'Produto gratuito'};
+ const products=Array.isArray(snapshot.financial_products)?snapshot.financial_products:[];
+ const financialRows=rewards.filter(r=>Object.hasOwn(financialLabels,r.kind)).map(r=>{
+  const value=r.kind==='fixed_discount'?money(r.discount_cents):r.kind==='percent_discount'?(Number(r.discount_bps)/100).toLocaleString('pt-MZ')+'%':(products.find(p=>p.id===r.product_id)?.name||r.product_id||'Produto');
+  return '<tr><td>'+esc(r.name)+'</td><td>'+esc(financialLabels[r.kind])+'</td><td>'+esc(value)+'</td><td>'+esc(r.points_cost)+'</td><td>'+esc(money(r.min_spend_cents))+'</td><td>'+esc(r.ends_at?new Date(r.ends_at).toLocaleDateString('pt-MZ',{timeZone:'Africa/Maputo'}):'—')+'</td><td>Bloqueado para resgate</td></tr>';
+ }).join('');
+ const financialPanel=snapshot.financial_drafts_supported===true?'<h4>Recompensas financeiras · Configuração</h4><p class="shop-help">Rascunhos por filial. Não são resgatáveis, não alteram preços, stock, IVA ou pontos enquanto a integração fiscal estiver pendente. A validade começa no cadastro; até 500 produtos activos por filial são apresentados.</p>'+
+ '<div style="overflow-x:auto"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Valor</th><th>Pontos</th><th>Consumo mínimo</th><th>Validade</th><th>Estado</th></tr></thead><tbody>'+ (financialRows||'<tr><td colspan="7">Sem rascunhos.</td></tr>')+'</tbody></table></div>'+
+ (['owner','manager'].includes(role)?Object.keys(financialLabels).map(kind=>'<details><summary>Criar rascunho: '+financialLabels[kind]+'</summary>'+formStart('reward_financial_create')+
+ '<input type="hidden" name="kind" value="'+kind+'"><label>Nome<input name="name" maxlength="120" minlength="3" required></label>'+
+ '<label>Descrição<input name="description" maxlength="1000"></label><label>Pontos<input name="points_cost" type="number" min="1" max="1000000" required></label>'+
+ '<label>Consumo mínimo (MT)<input name="min_spend" type="number" min="0" max="1000000" step="0.01" value="0" required></label>'+
+ '<label>Validade (dias)<input name="valid_days" type="number" min="1" max="365" value="30" required></label>'+
+ (kind==='free_product'?'<label>Produto desta filial<select name="product_id" required><option value="">Seleccione</option>'+products.filter(p=>uuid.test(p.id)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></label>':
+ '<label>'+financialLabels[kind]+'<input name="discount" type="number" min="0.01" max="'+(kind==='percent_discount'?'100':'1000000')+'" step="0.01" required></label>')+
+ '<button type="submit">Guardar rascunho bloqueado</button></form></details>').join(''):''):'';
+ const offerModes={commercial_discount:'Desconto comercial a analisar',gratuitous_taxable:'Oferta com IVA proposto',gratuitous_other:'Outra classificação a analisar'};
+ const inputVatLabels={deducted:'Deduzido',not_deducted:'Não deduzido',partial:'Parcialmente deduzido',unknown:'Por confirmar'};
+ const offerPanel=snapshot.offer_review_supported===true&&['owner','manager'].includes(role)?'<h4>Gestão fiscal dos produtos gratuitos</h4>'+
+ '<p class="shop-help">Proposta para revisão fiscal, não aprovação. Consulta uma unidade (un), custo conhecido e lote não expirado, por ordem de validade. Não reserva nem movimenta stock, não emite documentos e não consome pontos.</p>'+
+ rewards.filter(r=>r.kind==='free_product'&&uuid.test(r.id)).map(r=>{
+  const review=r.offer_review, snap=review?.snapshot,proposal=review?.proposal;
+  return '<article class="restaurant-guest-session"><strong>'+esc(r.name)+'</strong><p>Bloqueado para resgate · '+esc(review?'Revisão v'+review.version+' · Pendente':'Sem revisão fiscal')+'</p>'+
+   (snap&&proposal?'<p>Registo histórico: '+esc(snap.product_name)+' · Lote '+esc(snap.lot_number)+' · Custo '+esc(money(snap.unit_cost_cents))+' · Preço de catálogo '+esc(money(snap.catalogue_price_cents))+'</p>'+
+    '<p>Stock observado: '+esc(snap.observed_stock)+' · IVA da aquisição: '+esc(inputVatLabels[proposal.input_vat]||'Por confirmar')+' · '+esc(offerModes[proposal.tax_mode]||'Pendente')+'</p>'+
+    '<p>IVA simulado: '+esc(proposal.proposed_vat_cents==null?'Por determinar':money(proposal.proposed_vat_cents))+' · Referência: '+esc(proposal.tax_reference)+'</p><p>Proposta contabilística: '+esc(proposal.accounting_note)+'</p>'+
+    '<p>Registado em '+esc(new Date(review.created_at).toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'}))+' · Não representa stock actual.</p>':'')+
+   (role==='owner'?'<details><summary>Registar proposta de enquadramento fiscal</summary>'+formStart('offer_fiscal_review')+
+    '<input type="hidden" name="reward_id" value="'+esc(r.id)+'"><input type="hidden" name="expected_version" value="'+esc(review?.version||0)+'">'+
+    '<label>Classificação proposta<select name="tax_mode" required><option value="">Seleccione</option>'+Object.entries(offerModes).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label>'+
+    '<label>IVA da aquisição<select name="input_vat" required>'+Object.entries(inputVatLabels).reverse().map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label>'+
+    '<label>Base tributável proposta (MT, apenas oferta com IVA)<input name="basis" type="number" min="0.01" step="0.01" max="9999999999.99"></label>'+
+    '<label>Taxa proposta (%, apenas oferta com IVA)<input name="rate" type="number" min="0.01" max="30" step="0.01"></label>'+
+    '<label>Referência e fundamento fiscal<textarea name="tax_reference" minlength="10" maxlength="500" required></textarea></label>'+
+    '<label>Proposta contabilística e documentos de suporte<textarea name="accounting_note" minlength="10" maxlength="500" required></textarea></label>'+
+    '<button type="submit">Guardar proposta pendente</button></form></details>':'')+'</article>';
+ }).join(''):'';
  const verify=!snapshot.enabled?'<p>Active primeiro o programa de fidelização para verificar clientes.</p>':sessions.length?formStart('verify')+'<h4>Validar cliente presencialmente</h4><label>Sessão autorizada<select name="session_id" required>'+sessions.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.table_name)+' · '+esc(s.reference)+'</option>').join('')+'</select></label><label><input type="checkbox" name="present" required> Comparei a referência no telemóvel e confirmei o contacto do cliente pessoalmente.</label><button type="submit">Confirmar identidade</button></form>':'<p>Sem sessões autorizadas nesta filial para verificação.</p>';
  const management=['owner','manager'].includes(role)?formStart('configure')+'<h4>Activação da fidelização</h4><label><input type="checkbox" name="enabled" '+(snapshot.enabled?'checked':'')+'> Programa de pontos activo nesta empresa</label><button type="submit">Guardar configuração</button></form>'+
   '<details><summary>Nova regra de fidelização</summary>'+formStart('rule')+
@@ -122,7 +197,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_members)+' clientes verificados · '+esc(snapshot.total_visits)+' visitas associadas · '+esc(points)+' pontos líquidos</p>'+
- info+management+verify+requestPanel+deliveryPanel+rewardsPanel+campaignsPanel+
+ info+management+verify+requestPanel+deliveryPanel+rewardsPanel+financialPanel+offerPanel+campaignsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
 }

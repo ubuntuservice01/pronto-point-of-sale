@@ -1,7 +1,14 @@
 -- Disposable PostgreSQL 16 contract fixtures for the Fase 10 migration.
 -- Never load into the actual Supabase project.
-create role anon nologin;
-create role authenticated nologin;
+-- PostgreSQL roles are shared by all databases in the disposable CI cluster.
+do $roles$
+begin
+ if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+ if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+ if exists(select 1 from pg_roles where rolname in ('anon','authenticated') and (rolsuper or rolbypassrls or rolcanlogin)) then
+  raise exception 'unexpected privileged fixture roles';
+ end if;
+end $roles$;
 create schema auth;
 create schema extensions;
 create schema pronto_private;
@@ -17,8 +24,12 @@ create table public.pronto_branches(
 );
 create table public.pronto_products(
  id uuid primary key,business_id uuid not null references public.pronto_businesses(id),
- branch_id uuid references public.pronto_branches(id),unique(business_id,id)
+ branch_id uuid references public.pronto_branches(id),name text not null default 'Produto de teste',active boolean not null default true,
+ unit text not null default 'un',allow_fractional boolean not null default false,stock numeric not null default 0,
+ price_cents bigint not null default 0,revision integer not null default 0,fiscal_treatment text,fiscal_rate_bps integer,unique(business_id,id)
 );
+create table public.pronto_batches(id uuid primary key,business_id uuid not null,product_id uuid not null,
+ lot_number text,expires_on date,qty numeric not null,unit_cost_cents bigint,received_at timestamptz not null default now());
 create table public.pronto_sales(
  id uuid primary key,business_id uuid not null references public.pronto_businesses(id),
  branch_id uuid not null references public.pronto_branches(id),

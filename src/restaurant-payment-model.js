@@ -42,13 +42,21 @@ export function normalizeRestaurantCheckoutQuote(value,{tabId=null}={}){
    !Number.isSafeInteger(item.count)||item.count<1)fail();
   return {code:item.code,count:item.count};
  });
- const total=items.reduce((sum,item)=>sum+item.line_total_cents,0);
+ const subtotal=items.reduce((sum,item)=>sum+item.line_total_cents,0);
+ const discount=value.discount_cents??0,financial=value.financial_reward??null;
+ if(!money(subtotal)||!money(discount)||discount>subtotal||(value.subtotal_cents!=null&&value.subtotal_cents!==subtotal))fail();
+ if(value.state==='open'&&(discount>0)!==(financial!==null))fail();
+ if(financial!==null&&(!object(financial)||!uuid(financial.redemption_id)||!uuid(financial.reward_id)||
+  typeof financial.name!=='string'||!['fixed_discount','percent_discount'].includes(financial.kind)||
+  !Number.isSafeInteger(financial.points_cost)||financial.points_cost<1||financial.discount_cents!==discount||!stamp(financial.expires_at)))fail();
+ const total=subtotal-discount;
  if(!Number.isSafeInteger(total)||total!==value.total_cents||
   new Set(blockers.map(item=>item.code)).size!==blockers.length||
   value.can_pay!==(value.state==='open'&&blockers.length===0&&items.length>0&&total>0)||
   value.state==='cancelled'&&(items.length!==0||total!==0))fail();
  return {tab_id:value.tab_id.toLowerCase(),state:value.state,total_cents:value.total_cents,
-  fingerprint:value.fingerprint,items,blockers,can_pay:value.can_pay,quoted_at:value.quoted_at};
+  fingerprint:value.fingerprint,items,blockers,can_pay:value.can_pay,quoted_at:value.quoted_at,
+  ...(value.subtotal_cents!=null||discount>0?{subtotal_cents:subtotal,discount_cents:discount,financial_reward:financial===null?null:{redemption_id:financial.redemption_id.toLowerCase(),reward_id:financial.reward_id.toLowerCase(),name:financial.name,kind:financial.kind,points_cost:financial.points_cost,expires_at:financial.expires_at,discount_cents:discount}}: {})};
 }
 
 export function normalizeRestaurantCheckoutResult(value,{tabId=null,operationId=null,payment=null}={}){

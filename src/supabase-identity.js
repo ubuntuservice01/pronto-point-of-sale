@@ -1413,7 +1413,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   return value;
  }
  async function restaurantLoyalty(businessId,branchId,action,data={}, {signal}={}){
-  if(!uuid(businessId)||!uuid(branchId)||!['snapshot','configure','rule','verify','pause','reward_create','reward_toggle'].includes(action)||
+  if(!uuid(businessId)||!uuid(branchId)||!['snapshot','configure','rule','verify','pause','reward_create','reward_toggle','reward_financial_create','offer_fiscal_review'].includes(action)||
    !data||typeof data!=='object'||Array.isArray(data))throw Error('loyalty_invalid');
   const userId=session?.user?.id,generation=checkoutContextGeneration;
   if(!uuid(userId)||sessionLocked)throw Error('supabase_unauthorized');

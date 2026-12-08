@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "supabase/staged/restaurant_loyalty_financial_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_settlement_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_refund_core_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_refund_hook_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_offer_stock_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_gl_config_fix_phase104.sql"
+      - "supabase/staged/restaurant_loyalty_fiscal_identity_fix_phase104.sql"
+      - "supabase/staged/ci-history/**"
+      - "tests/sql/loyalty-phase10-financial-settlement-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
   workflow_dispatch:
 permissions:
@@ -35,6 +44,74 @@ jobs:
           test ! -e "$target"
           mv "$source" "$target"
           echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
+      - name: Restore historical fiscal and accounting SQL in disposable checkout
+        run: |
+          set -euo pipefail
+          # These repository SQL scripts are installed on the project but historically
+          # stored under docs/sql, not the migration directory. Match applied timestamps.
+          test -f docs/sql/pronto_fiscal_series_foundation.sql && cp docs/sql/pronto_fiscal_series_foundation.sql supabase/migrations/20261202105611_pronto_fiscal_series_foundation.sql
+          test -f docs/sql/pronto_fiscal_series_management.sql && cp docs/sql/pronto_fiscal_series_management.sql supabase/migrations/20261202111200_pronto_fiscal_series_management.sql
+          test -f docs/sql/pronto_fiscal_series_activation.sql && cp docs/sql/pronto_fiscal_series_activation.sql supabase/migrations/20261202113555_pronto_fiscal_series_activation.sql
+          test -f docs/sql/pronto_issued_fiscal_document_immutability.sql && cp docs/sql/pronto_issued_fiscal_document_immutability.sql supabase/migrations/20261202114350_pronto_issued_fiscal_document_immutability.sql
+          test -f docs/sql/pronto_fiscal_document_types.sql && cp docs/sql/pronto_fiscal_document_types.sql supabase/migrations/20261202115422_pronto_fiscal_document_types.sql
+          test -f docs/sql/pronto_fiscal_workbench_release_gate.sql && cp docs/sql/pronto_fiscal_workbench_release_gate.sql supabase/migrations/20261202115621_pronto_fiscal_workbench_release_gate.sql
+          test -f docs/sql/pronto_fiscal_credit_debit_notes.sql && cp docs/sql/pronto_fiscal_credit_debit_notes.sql supabase/migrations/20261202120647_pronto_fiscal_credit_debit_notes.sql
+          test -f docs/sql/pronto_fiscal_required_fields.sql && cp docs/sql/pronto_fiscal_required_fields.sql supabase/migrations/20261202121722_pronto_fiscal_required_fields.sql
+          test -f docs/sql/pronto_pgc_pe_foundation.sql && cp docs/sql/pronto_pgc_pe_foundation.sql supabase/migrations/20261202123651_pronto_pgc_pe_foundation.sql
+          # This historical script begins with LOCK TABLE and needs one transaction.
+          # Wrap the disposable copy only; keep the applied source unchanged.
+          test -f docs/sql/pronto_pgc_pe_detailed_chart.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_pgc_pe_detailed_chart.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261202124023_pronto_pgc_pe_detailed_chart.sql
+          test -f docs/sql/pronto_gl_double_entry_fiscal.sql && cp docs/sql/pronto_gl_double_entry_fiscal.sql supabase/migrations/20261202124526_pronto_gl_double_entry_fiscal.sql
+          test -f docs/sql/pronto_gl_operational_sources.sql && cp docs/sql/pronto_gl_operational_sources.sql supabase/migrations/20261202124841_pronto_gl_operational_sources.sql
+          test -f docs/sql/pronto_gl_owner_workbench.sql && cp docs/sql/pronto_gl_owner_workbench.sql supabase/migrations/20261202125304_pronto_gl_owner_workbench.sql
+          test -f docs/sql/pronto_gl_journal_ledger_reports.sql && cp docs/sql/pronto_gl_journal_ledger_reports.sql supabase/migrations/20261202131034_pronto_gl_journal_ledger_reports.sql
+          test -f docs/sql/pronto_gl_release_guard.sql && cp docs/sql/pronto_gl_release_guard.sql supabase/migrations/20261202131828_pronto_gl_release_guard.sql
+          test -f docs/sql/pronto_gl_trial_balance.sql && cp docs/sql/pronto_gl_trial_balance.sql supabase/migrations/20261202132831_pronto_gl_trial_balance.sql
+          test -f docs/sql/pronto_gl_vat_assessment.sql && cp docs/sql/pronto_gl_vat_assessment.sql supabase/migrations/20261202134731_pronto_gl_vat_assessment.sql
+          test -f docs/sql/pronto_gl_vat_adjustment_preview.sql && cp docs/sql/pronto_gl_vat_adjustment_preview.sql supabase/migrations/20261202135307_pronto_gl_vat_adjustment_preview.sql
+          test -f docs/sql/pronto_gl_vat_period_close.sql && cp docs/sql/pronto_gl_vat_period_close.sql supabase/migrations/20261202140226_pronto_gl_vat_period_close.sql
+          test -f docs/sql/pronto_fiscal_rule_precision_history.sql && cp docs/sql/pronto_fiscal_rule_precision_history.sql supabase/migrations/20261202140811_pronto_fiscal_rule_precision_history.sql
+          test -f docs/sql/pronto_fiscal_return_cumulative.sql && cp docs/sql/pronto_fiscal_return_cumulative.sql supabase/migrations/20261202141430_pronto_fiscal_return_cumulative.sql
+          test -f docs/sql/pronto_fiscal_net_price_entry.sql && cp docs/sql/pronto_fiscal_net_price_entry.sql supabase/migrations/20261202141506_pronto_fiscal_net_price_entry.sql
+          test -f docs/sql/pronto_fiscal_invoice_register.sql && cp docs/sql/pronto_fiscal_invoice_register.sql supabase/migrations/20261202142044_pronto_fiscal_invoice_register.sql
+          test -f docs/sql/pronto_fiscal_correction_register.sql && cp docs/sql/pronto_fiscal_correction_register.sql supabase/migrations/20261202142413_pronto_fiscal_correction_register.sql
+          test -f docs/sql/pronto_fiscal_monthly_maps.sql && cp docs/sql/pronto_fiscal_monthly_maps.sql supabase/migrations/20261202143107_pronto_fiscal_monthly_maps.sql
+          test -f docs/sql/pronto_fiscal_interchange_source.sql && cp docs/sql/pronto_fiscal_interchange_source.sql supabase/migrations/20261202143806_pronto_fiscal_interchange_source.sql
+          test -f docs/sql/pronto_fiscal_experimental_xml.sql && cp docs/sql/pronto_fiscal_experimental_xml.sql supabase/migrations/20261202144252_pronto_fiscal_experimental_xml.sql
+          test -f docs/sql/pronto_fiscal_export_history.sql && cp docs/sql/pronto_fiscal_export_history.sql supabase/migrations/20261202145605_pronto_fiscal_export_history.sql
+          test -f docs/sql/pronto_audit_critical_coverage.sql && cp docs/sql/pronto_audit_critical_coverage.sql supabase/migrations/20261202150122_pronto_audit_critical_coverage.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_audit_integrity_chain.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_audit_integrity_chain.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261202150609_pronto_audit_integrity_chain.sql
+          test -f docs/sql/pronto_tenant_isolation_hardening.sql && cp docs/sql/pronto_tenant_isolation_hardening.sql supabase/migrations/20261202151549_pronto_tenant_isolation_hardening.sql
+          test -f docs/sql/pronto_software_memory_publication.sql && cp docs/sql/pronto_software_memory_publication.sql supabase/migrations/20261202153643_pronto_software_memory_publication.sql
+          test -f docs/sql/pronto_software_manual_publication.sql && cp docs/sql/pronto_software_manual_publication.sql supabase/migrations/20261202154458_pronto_software_manual_publication.sql
+          # Historical explicit table lock requires transactional replay.
+          test -f docs/sql/pronto_fiscal_procedure_manual.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_fiscal_procedure_manual.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261202155432_pronto_fiscal_procedure_manual.sql
+          # Historical explicit table lock requires transactional replay.
+          test -f docs/sql/pronto_admin_fiscal_compliance_center.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_admin_fiscal_compliance_center.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261203023831_pronto_admin_fiscal_compliance_center.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_central_vat_catalog.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_central_vat_catalog.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261203024406_pronto_central_vat_catalog.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_central_pgc_governance.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_central_pgc_governance.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261203025110_pronto_central_pgc_governance.sql
+          # Historical LOCK TABLE requires a transaction in Supabase CLI replay.
+          test -f docs/sql/pronto_central_fiscal_document_control.sql
+          { printf 'BEGIN;\n'; cat docs/sql/pronto_central_fiscal_document_control.sql; printf '\nCOMMIT;\n'; } > supabase/migrations/20261203025542_pronto_central_fiscal_document_control.sql
+          # Restore the missing public import table and its original protected API.
+          # The pending-photo migration is already present under an older replay filename.
+          cp supabase/staged/ci-history/20261015175946_pronto_product_import.sql supabase/migrations/20261015175946_pronto_product_import.sql
+      - name: Generate candidate migration in disposable checkout
+        run: |
+          set -euo pipefail
+          supabase migration new restaurant_loyalty_financial_phase104
+          candidate=$(find supabase/migrations -name '*_restaurant_loyalty_financial_phase104.sql')
+          test -f "$candidate"
+          cat supabase/staged/restaurant_loyalty_financial_phase104.sql supabase/staged/restaurant_loyalty_settlement_phase104.sql supabase/staged/restaurant_loyalty_refund_core_phase104.sql supabase/staged/restaurant_loyalty_refund_hook_phase104.sql supabase/staged/restaurant_loyalty_gl_config_fix_phase104.sql supabase/staged/restaurant_loyalty_offer_stock_phase104.sql supabase/staged/restaurant_loyalty_fiscal_identity_fix_phase104.sql > "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
@@ -60,6 +137,9 @@ jobs:
           end $check$;
           select pronto_private.loyalty_expire_due_batch(100);
           SQL
+      - name: Verify candidate financial settlement with synthetic rollback
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -v disposable_rewards_test=1 -f tests/sql/loyalty-phase10-financial-settlement-full.sql
       - name: Stop disposable stack
         if: always()
         run: supabase stop --no-backup || true

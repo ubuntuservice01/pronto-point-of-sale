@@ -167,3 +167,13 @@ test('The submitted payment is an immutable snapshot even if the caller edits it
  const confirmed=await pending;assert.equal(confirmed.total_cents,12500);assert.equal(confirmed.operation_id,operation);
  assert.deepEqual(a.requests()[0].body.p_data,payment());
 });
+
+test('discounted quote must reconcile gross items, monetary discount and reward details',()=>{
+ const financial={redemption_id:operation,reward_id:other,name:'Desconto 10%',kind:'percent_discount',points_cost:10,expires_at:at,discount_cents:1250,private_member:'PRIVATE'};
+ const raw={...quote(),subtotal_cents:12500,discount_cents:1250,total_cents:11250,financial_reward:financial};
+ const q=normalizeRestaurantCheckoutQuote(raw,{tabId:tab});
+ assert.equal(q.total_cents,11250);assert.equal(q.discount_cents,1250);assert.equal(q.financial_reward.points_cost,10);
+ assert.doesNotMatch(JSON.stringify(q),/PRIVATE/);
+ for(const patch of [{financial_reward:null},{discount_cents:1249},{subtotal_cents:12501},{total_cents:12500},{financial_reward:{...financial,points_cost:0}},{financial_reward:{...financial,kind:'free_product'}}])assert.throws(()=>normalizeRestaurantCheckoutQuote({...raw,...patch}),/restaurant_checkout_response/);
+ assert.equal(normalizeRestaurantCheckoutQuote({...raw,state:'paid',can_pay:false,financial_reward:null}).total_cents,11250);
+});
