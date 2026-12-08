@@ -1,4 +1,9 @@
 -- FULL SCHEMA DISPOSABLE TEST ONLY. No persistent fiscal release or actual sale.
+\if :{?disposable_rewards_test}
+\else
+\echo 'Refusing to execute synthetic approval fixture outside disposable CI'
+\quit
+\endif
 begin;
 -- The feature's activation guard is retained in real installations. This
 -- temporary DDL enables synthetic test fixtures and is rolled back.
@@ -8,7 +13,7 @@ declare owner_id uuid:=gen_random_uuid(); b uuid; f uuid; plan uuid; p uuid; p2 
  tab1 uuid:=gen_random_uuid(); tab2 uuid:=gen_random_uuid(); cash uuid; m uuid;
  table1 uuid:=gen_random_uuid(); table2 uuid:=gen_random_uuid(); g1 uuid; g2 uuid;
  slug uuid; key uuid:=gen_random_uuid(); reward uuid; hold uuid; sale uuid; r jsonb; q jsonb; payment jsonb;
- i uuid; first_sale uuid; first_key uuid:=gen_random_uuid();
+ i uuid; first_sale uuid; first_key uuid:=gen_random_uuid(); series uuid; document uuid; entry_id_result uuid; replay_entry uuid; fiscal_key uuid:=gen_random_uuid();
 begin
  insert into auth.users(id,email,is_anonymous) values(owner_id,owner_id||'@example.test',false);
  insert into public.pronto_businesses(name,business_type) values('Phase104 disposable','restaurant') returning id into b;
@@ -25,12 +30,31 @@ begin
  insert into public.pronto_batches(business_id,product_id,lot_number,qty) values(b,p,'104-A',10),(b,p2,'104-B',10);
  insert into public.pronto_fiscal_settings(business_id,tax_regime,prices_include_vat,effective_from,default_rate_bps,updated_by)
  values(b,'vat_registered',true,(now() at time zone 'Africa/Maputo')::date-1,1600,owner_id);
+ -- Exercise the real production guard first. Only a synthetic local transaction
+ -- simulates future fiscal authorization; no release migration is changed.
+ begin
+  insert into pronto_private.fiscal_issue_release(business_id,enabled,authorization_reference)
+  values(b,true,'DISPOSABLE TEST ONLY');
+  raise exception 'preapproval guard unexpectedly permitted release';
+ exception when insufficient_privilege then
+  if sqlerrm<>'fiscal_preapproval_lock' then raise; end if;
+ end;
+ alter table pronto_private.fiscal_issue_release disable trigger fiscal_preapproval_lock;
  insert into pronto_private.fiscal_issue_release(business_id,enabled,authorization_reference)
  values(b,true,'DISPOSABLE TEST ONLY');
+ alter table pronto_private.fiscal_issue_release enable trigger fiscal_preapproval_lock;
+ insert into pronto_private.ubuntu_super_admins(user_id,active) values(owner_id,true);
+ insert into public.pronto_document_settings(business_id,display_name,address,nuit)
+ values(b,'Fixture Restaurant','Fixture address','123456789');
+ insert into public.pronto_fiscal_series(business_id,branch_id,document_type,series_code,fiscal_year,created_by)
+ values(b,f,'FR','TEST104',extract(year from now() at time zone 'Africa/Maputo')::integer,owner_id) returning id into series;
  insert into pronto_private.restaurant_tables(id,business_id,branch_id,name) values(table1,b,f,'Mesa 1'),(table2,b,f,'Mesa 2');
  perform set_config('request.method','POST',true);
  set local role authenticated;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+ perform public.pronto_admin_fiscal_series_action(series,'draft',0,'activate','DISPOSABLE TEST ONLY','Synthetic test activation');
+ perform public.pronto_pgc_initialize(b,'PGC-PE');
+ perform public.pronto_gl_config_save(b,'7.1.1','1.1','1.2.1','1.2.1','1.2.1',true);
  perform public.pronto_restaurant_loyalty(b,f,'configure','{"enabled":true}'::jsonb);
  perform public.pronto_restaurant_loyalty(b,f,'rule','{"kind":"visit","points":20,"min_spend_cents":100,"visits_required":1,"window_days":30,"priority":0}'::jsonb);
  cash:=(public.pronto_cash_control('open',jsonb_build_object('business_id',b,'branch_id',f,'device_id','Phase104 disposable','opening_cash_cents',0))->>'session_id')::uuid;
@@ -113,6 +137,23 @@ begin
  (select status from pronto_private.loyalty_redemptions where id=hold)<>'consumed'
  then raise exception 'settlement or stock/points mismatch'; end if;
  perform pronto_private.loyalty_financial_assert_sale(b,f,sale,23200,2320);
+ set local role authenticated;
+ perform public.pronto_fiscal_sale_identity_save(b,sale,'Fixture Customer','987654321','Fixture address',false,null,null);
+ r:=public.pronto_fiscal_document_preview(b,'FR',sale,null);
+ if (r->>'total_cents')::bigint<>20880 or (r->>'net_cents')::bigint<>18000 or (r->>'vat_cents')::bigint<>2880
+  or (select sum((v->>'discount_cents')::bigint) from jsonb_array_elements(r->'lines_snapshot') v)<>2320
+ then raise exception 'FR fiscal preview mismatch'; end if;
+ document:=public.pronto_fiscal_document_issue(b,'FR',sale,null,series,fiscal_key);
+ if public.pronto_fiscal_document_issue(b,'FR',sale,null,series,fiscal_key) is distinct from document then raise exception 'FR issuance replay mismatch'; end if;
+ entry_id_result:=public.pronto_gl_post_document(b,document);
+ replay_entry:=public.pronto_gl_post_document(b,document);
+ if entry_id_result is distinct from replay_entry then raise exception 'GL replay mismatch'; end if;
+ reset role;
+ if (select count(*) from public.pronto_issued_fiscal_documents where business_id=b and related_sale_id=sale)<>1
+ or (select count(*) from public.pronto_gl_entries where business_id=b and source_document_id=document)<>1
+ or (select last_number from public.pronto_fiscal_series where id=series)<>1 then raise exception 'duplicate FR or GL'; end if;
+ perform pronto_private.loyalty_financial_assert_gl(b,document,entry_id_result);
+ set constraints all immediate;
  if pronto_private.loyalty_financial_amount('fixed_discount',10000,100,250,null)<>250 then raise exception 'fixed discount mismatch'; end if;
  begin
   perform pronto_private.loyalty_financial_amount('percent_discount',10000,0,null,10000);

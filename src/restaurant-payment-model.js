@@ -56,7 +56,7 @@ export function normalizeRestaurantCheckoutQuote(value,{tabId=null}={}){
   value.state==='cancelled'&&(items.length!==0||total!==0))fail();
  return {tab_id:value.tab_id.toLowerCase(),state:value.state,total_cents:value.total_cents,
   fingerprint:value.fingerprint,items,blockers,can_pay:value.can_pay,quoted_at:value.quoted_at,
-  ...(value.subtotal_cents!=null||discount>0?{subtotal_cents:subtotal,discount_cents:discount,financial_reward:financial}: {})};
+  ...(value.subtotal_cents!=null||discount>0?{subtotal_cents:subtotal,discount_cents:discount,financial_reward:financial===null?null:{redemption_id:financial.redemption_id.toLowerCase(),reward_id:financial.reward_id.toLowerCase(),name:financial.name,kind:financial.kind,points_cost:financial.points_cost,expires_at:financial.expires_at,discount_cents:discount}}: {})};
 }
 
 export function normalizeRestaurantCheckoutResult(value,{tabId=null,operationId=null,payment=null}={}){

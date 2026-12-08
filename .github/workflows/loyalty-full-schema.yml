@@ -72,7 +72,7 @@ jobs:
           SQL
       - name: Verify candidate financial settlement with synthetic rollback
         run: |
-          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/loyalty-phase10-financial-settlement-full.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -v disposable_rewards_test=1 -f tests/sql/loyalty-phase10-financial-settlement-full.sql
       - name: Stop disposable stack
         if: always()
         run: supabase stop --no-backup || true
