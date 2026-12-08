@@ -451,3 +451,21 @@ revoke execute on function public.pronto_restaurant_loyalty_reservation(uuid,uui
 grant execute on function public.pronto_restaurant_guest_reward_request(uuid,text,text,jsonb) to anon,authenticated;
 grant execute on function public.pronto_restaurant_loyalty_reservation(uuid,uuid,text,jsonb),
  public.pronto_restaurant_loyalty_reward_decision(uuid,uuid,text,jsonb) to authenticated;
+
+-- Surface delivered-but-released benefits for reconciliation without changing
+-- the existing consume-on-paid rule or blocking legitimate sales/refunds.
+create function pronto_private.loyalty_delivered_release_review()
+returns trigger language plpgsql set search_path to '' as $fn$
+begin
+ insert into public.pronto_audit_events(business_id,actor_id,event,payload)
+ values(new.business_id,auth.uid(),'restaurant.loyalty_delivered_release_pending_review',
+  jsonb_build_object('redemption_id',new.id,'tab_id',new.tab_id,
+   'reward_id',new.reward_id,'points_cost',new.points_cost,
+   'fulfilled_at',new.fulfilled_at));
+ return new;
+end $fn$;
+revoke all on function pronto_private.loyalty_delivered_release_review() from public,anon,authenticated;
+create trigger loyalty_delivered_release_review
+after update of status on pronto_private.loyalty_redemptions
+for each row when (old.status='reserved' and new.status='released' and old.fulfilled_at is not null)
+execute function pronto_private.loyalty_delivered_release_review();
