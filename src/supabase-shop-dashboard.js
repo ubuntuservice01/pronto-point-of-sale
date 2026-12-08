@@ -443,11 +443,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    try{const status=await client.restaurantPremiumStatus(business,branch);
     if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)premiumScope={business,branch,status};
     if(status?.status==='active'&&view==='restaurant'&&typeof client.restaurantLoyalty==='function'){
-     try{const [snapshot,decisions]=await Promise.all([
+     try{const [snapshot,decisions,campaigns]=await Promise.all([
        client.restaurantLoyalty(business,branch,'snapshot'),
-       client.restaurantLoyaltyDecision(business,branch,'queue')]);
+       client.restaurantLoyaltyDecision(business,branch,'queue'),
+       client.restaurantLoyaltyCampaigns(business,branch,'list')]);
       if(grant.id===business&&branchId===branch&&!signal.aborted&&!accessBlocked)
-       loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending,awaitingDelivery:decisions.to_fulfill}};
+       loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending,awaitingDelivery:decisions.to_fulfill,campaigns:campaigns.campaigns}};
      }catch{/* No missing optional module may interrupt the conventional POS. */}
     }
     if(status?.status==='active'&&view==='restaurant'&&typeof client.restaurantMenu==='function'){
@@ -2204,6 +2205,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     disconnected()||accessBlocked||client.isScreenLocked?.())return showMessage('Actualize a fidelização antes de continuar.',true);
    const action=form.dataset.loyaltyAction,business=grant.id,branch=branchId;
    let payload;try{payload=loyaltyFormData(form,action);}catch(e){return showMessage(e.message,true);}
+   const campaignCommand=action==='campaign_create'?'create':action==='campaign_toggle'?'toggle':null;
+   if(campaignCommand&&!['owner','manager'].includes(grant.role))return showMessage('Apenas proprietário ou gerente.',true);
+   if(action==='campaign_toggle'&&!await confirmShop('Confirmar activação ou desactivação desta campanha personalizada?'))return;
    if(action==='configure'&&!await confirmShop('Confirmar alteração do programa de pontos da empresa?'))return;
    if(action==='verify'&&!await confirmShop('Confirmou presencialmente a referência e o contacto deste cliente?'))return;
    if(action==='pause'&&!await confirmShop('Suspender esta campanha a partir de agora? Os pontos já atribuídos serão preservados.'))return;
@@ -2216,18 +2220,21 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    try{
     if(['reward_approve','reward_reject','reward_fulfill'].includes(action))
      await client.restaurantLoyaltyDecision(business,branch,action==='reward_approve'?'approve':action==='reward_fulfill'?'fulfill':'reject',payload);
+    else if(campaignCommand)await client.restaurantLoyaltyCampaigns(business,branch,campaignCommand,payload);
     else if(action!=='reward_refresh')await client.restaurantLoyalty(business,branch,action,payload);
     if(!same())return;
-    const [snapshot,decisions]=await Promise.all([
+    const [snapshot,decisions,campaigns]=await Promise.all([
      client.restaurantLoyalty(business,branch,'snapshot'),
-     client.restaurantLoyaltyDecision(business,branch,'queue')]);
+     client.restaurantLoyaltyDecision(business,branch,'queue'),
+     client.restaurantLoyaltyCampaigns(business,branch,'list')]);
     if(!same())return;
-    loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending,awaitingDelivery:decisions.to_fulfill}};render();showMessage(action==='verify'?'Cliente verificado. Os pontos contam apenas após pagamento elegível.':action==='pause'?'Campanha suspensa. Pontos anteriores preservados.':'Fidelização actualizada.');
+    loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending,awaitingDelivery:decisions.to_fulfill,campaigns:campaigns.campaigns}};render();showMessage(action==='verify'?'Cliente verificado. Os pontos contam apenas após pagamento elegível.':action==='pause'?'Campanha suspensa. Pontos anteriores preservados.':'Fidelização actualizada.');
    }catch{
     if(!same())return;
     try{const snapshot=await client.restaurantLoyalty(business,branch,'snapshot');
      const decisions=await client.restaurantLoyaltyDecision(business,branch,'queue');
-     if(same())loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending,awaitingDelivery:decisions.to_fulfill}};}catch{loyaltyScope=null;}
+     const campaigns=await client.restaurantLoyaltyCampaigns(business,branch,'list');
+     if(same())loyaltyScope={business,branch,snapshot:{...snapshot,pendingRewards:decisions.pending,awaitingDelivery:decisions.to_fulfill,campaigns:campaigns.campaigns}};}catch{loyaltyScope=null;}
     if(same()){render();showMessage('Não foi possível confirmar a alteração. Consulte o estado antes de repetir.',true);}
    }finally{finishBusy();}
    return;

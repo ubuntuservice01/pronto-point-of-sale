@@ -38,7 +38,7 @@ jobs:
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
-          supabase start
+          supabase start -x mailpit
       - name: Confirm full schema and loyalty functions exist
         run: |
           set -euo pipefail
