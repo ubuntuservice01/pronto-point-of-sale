@@ -2,6 +2,7 @@ import {prontoSupabaseConfig as config} from './pronto-supabase-config.js';
 import {renderPublicMenu} from './restaurant-menu-public.js';
 import {mountRestaurantOrder} from './restaurant-order.js';
 import {mountRestaurantGuestService} from './restaurant-guest-service.js';
+import {mountRestaurantGuestLoyalty} from './restaurant-guest-loyalty.js';
 import {normalizeGuestServiceResponse,RESTAURANT_SERVICE_KINDS} from './restaurant-service-model.js';
 
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -122,6 +123,20 @@ export function createRestaurantGuestClient({fetchImpl=globalThis.fetch,storage,
   },
   resume,
   orderCatalog(slug,options={}){return capability('pronto_restaurant_guest_catalog',slug,{},options);},
+  rewardRequests(slug,action='list',data={},options={}){
+   if(!['list','request','cancel'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))
+    throw Error('loyalty_request_invalid');
+   if(action!=='list'&&(!uuid.test(data.request_key||'')||
+      action==='request'&&!uuid.test(data.reward_id||'')))throw Error('loyalty_request_invalid');
+   const payload=action==='list'?{}:action==='cancel'?{request_key:data.request_key}:
+    {request_key:data.request_key,reward_id:data.reward_id};
+   return capability('pronto_restaurant_guest_reward_request',slug,
+    {p_action:action,p_data:payload},options);
+  },
+  loyalty(slug,action='snapshot',data={},options={}){
+   if(!['snapshot','consent'].includes(action)||!data||typeof data!=='object'||Array.isArray(data))throw Error('loyalty_invalid');
+   return capability('pronto_restaurant_guest_loyalty',slug,{p_action:action,p_data:data},options);
+  },
   orderIdentify(slug,identity,options={}){return capability('pronto_restaurant_guest_identify',slug,{p_name:identity.name,p_phone:identity.phone_normalized,p_notice_version:identity.notice_version,p_accepted:identity.privacy_accepted===true},options);},
   orderSubmit(slug,key,payload,options={}){return capability('pronto_restaurant_guest_submit',slug,{p_key:key,p_menu_revision:payload.menu_revision,p_expected_total_cents:payload.expected_total_cents,p_items:payload.items},options);},
   orders(slug,key=null,options={}){return capability('pronto_restaurant_guest_orders',slug,{p_key:key},options);},
@@ -286,11 +301,12 @@ export function mountRestaurantGuest({root,menuRoot,slug,client,onState=()=>{},w
 
 if(typeof document!=='undefined'&&document.querySelector('#guest-access')){
  const client=createRestaurantGuestClient({deviceLabel:guestDeviceLabel(navigator.userAgent)});
- const slug=tableSlug(location.search),menuRoot=document.querySelector('#table-menu'),orderRoot=document.querySelector('#guest-order'),serviceRoot=document.querySelector('#guest-service');
+ const slug=tableSlug(location.search),menuRoot=document.querySelector('#table-menu'),orderRoot=document.querySelector('#guest-order'),serviceRoot=document.querySelector('#guest-service'),loyaltyRoot=document.querySelector('#guest-loyalty');
  const order=orderRoot?mountRestaurantOrder({root:orderRoot,menuRoot,slug,client}):null;
  let guest;
  const service=serviceRoot?mountRestaurantGuestService({root:serviceRoot,slug,client,onChange:()=>void guest?.refresh()}):null;
+ const loyalty=loyaltyRoot?mountRestaurantGuestLoyalty({root:loyaltyRoot,slug,client}):null;
  guest=mountRestaurantGuest({root:document.querySelector('#guest-access'),menuRoot,slug,client,onState:state=>{
-  order?.updateSession(state);service?.updateSession(state);
+  order?.updateSession(state);service?.updateSession(state);loyalty?.updateSession(state);
  }});
 }
