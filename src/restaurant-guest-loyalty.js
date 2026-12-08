@@ -37,12 +37,12 @@ export function normalizeLoyaltyRequests(result){
  });
 }
 export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=window,documentObject=document}={}){
- let sessionId='',stopped=false,seq=0,loading=false,snapshot=null,error='',authorized=false,allowConsent=false,requests=null;
+ let sessionId='',stopped=false,seq=0,loading=false,snapshot=null,error='',authorized=false,allowConsent=false,requests=null,birthdayStatus=null;
  const requestKeys=new Map();
  const controller=new AbortController(),signal=controller.signal;
  const make=(tag,value)=>{const el=documentObject.createElement(tag);if(value!=null)el.textContent=String(value);return el;};
  const online=()=>windowObject.navigator?.onLine!==false&&!documentObject.hidden;
- const invalidate=()=>{seq++;snapshot=null;requests=null;requestKeys.clear();error='';};
+ const invalidate=()=>{seq++;snapshot=null;requests=null;birthdayStatus=null;requestKeys.clear();error='';};
  const render=()=>{
   root.replaceChildren();root.hidden=!authorized;
   if(!authorized)return;
@@ -57,6 +57,24 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
    if(snapshot.pointsDebt>0)root.append(make('p','Existem '+snapshot.pointsDebt+' pontos de compensação pendentes. Não é possível resgatar benefícios até regularização.'));
    if(allowConsent){const marketing=make('label');const check=make('input');check.type='checkbox';check.checked=snapshot.marketingConsent;check.dataset.loyaltyConsent='';marketing.append(check,documentObject.createTextNode(' Aceito receber comunicações promocionais deste restaurante (opcional).'));root.append(marketing);
    root.append(make('p','Pode retirar o consentimento a qualquer momento. A fidelização continua a funcionar sem marketing.'));}
+   if(allowConsent&&birthdayStatus){
+    const section=make('div');section.append(make('h3','Campanha de aniversário'));
+    section.append(make('p','O dia e mês são opcionais; não recolhemos o ano de nascimento. Só utilizamos esta informação mediante consentimento separado.'));
+    if(birthdayStatus.enabled){
+     const revoke=make('button','Retirar consentimento de aniversário');
+     revoke.type='button';revoke.dataset.loyaltyBirthdayRevoke='';revoke.disabled=loading||!online();
+     section.append(revoke);
+    }else{
+     const month=make('input');month.type='number';month.min='1';month.max='12';
+     month.placeholder='Mês';month.dataset.loyaltyBirthdayMonth='';month.setAttribute('aria-label','Mês do aniversário');
+     const day=make('input');day.type='number';day.min='1';day.max='31';
+     day.placeholder='Dia';day.dataset.loyaltyBirthdayDay='';day.setAttribute('aria-label','Dia do aniversário');
+     const save=make('button','Aceito guardar dia e mês para ofertas de aniversário');
+     save.type='button';save.dataset.loyaltyBirthdaySave='';save.disabled=loading||!online();
+     section.append(month,day,save);
+    }
+    root.append(section);
+   }
    if(snapshot.rewards.length){const heading=make('h3','Benefícios disponíveis no catálogo');root.append(heading);
     const ul=make('ul');for(const r of snapshot.rewards){
      const li=make('li',r.name+' · '+r.pointsCost+' pontos');
@@ -87,13 +105,37 @@ export function mountRestaurantGuestLoyalty({root,slug,client,windowObject=windo
   try{
    const result=normalizeGuestLoyalty(await client.loyalty(slug,'snapshot',{}, {signal}));
    const queued=result.verified&&allowConsent?normalizeLoyaltyRequests(await client.rewardRequests(slug,'list',{}, {signal})):[];
-   if(current(token)){snapshot=result;requests=queued;error='';}
+   const bday=result.verified&&allowConsent&&typeof client.birthday==='function'?
+    await client.birthday(slug,'snapshot',{}, {signal}):null;
+   if(current(token)){snapshot=result;requests=queued;birthdayStatus=bday&&typeof bday.enabled==='boolean'?bday:null;error='';}
   }
   catch{if(current(token)){snapshot=null;error='Não foi possível confirmar o saldo. Actualize com ligação à internet.';}}
   finally{if(current(token)){loading=false;render();}}
  };
  root.addEventListener('click',event=>{
   if(event.target.closest?.('[data-loyalty-refresh]')){void refresh();return;}
+  const birthdaySave=event.target.closest?.('[data-loyalty-birthday-save]');
+  const birthdayRevoke=event.target.closest?.('[data-loyalty-birthday-revoke]');
+  if(birthdaySave||birthdayRevoke){
+   if(!authorized||!allowConsent||loading||!online()||!snapshot?.verified)return;
+   const month=Number(root.querySelector('[data-loyalty-birthday-month]')?.value);
+   const day=Number(root.querySelector('[data-loyalty-birthday-day]')?.value);
+   if(birthdaySave&&(month<1||month>12||day<1||day>31||
+      new Date(Date.UTC(2000,month-1,day)).getUTCMonth()!==month-1||
+      new Date(Date.UTC(2000,month-1,day)).getUTCDate()!==day)){
+    error='Indique um dia e mês válidos.';render();return;
+   }
+   loading=true;const token=++seq;render();
+   void(async()=>{
+    try{
+     const result=await client.birthday(slug,'consent',birthdayRevoke?{enabled:false}:{enabled:true,month,day},{signal});
+     if(current(token)){birthdayStatus=result;error='';}
+    }catch{if(current(token))error='Não foi possível guardar a preferência de aniversário.';}
+    finally{if(current(token)){loading=false;render();}}
+   })();
+   return;
+  }
+
   const rewardId=event.target.closest?.('[data-loyalty-reward]')?.dataset.loyaltyReward;
   const cancelKey=event.target.closest?.('[data-loyalty-cancel]')?.dataset.loyaltyCancel;
   if(!authorized||!allowConsent||loading||!online()||!snapshot?.verified)return;
