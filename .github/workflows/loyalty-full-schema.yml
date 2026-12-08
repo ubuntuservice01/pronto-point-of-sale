@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "supabase/staged/restaurant_security_phase11_payment.sql"
+      - "tests/sql/phase11-security-payment-full.sql"
+      - "tests/sql/phase0*-restaurant-*.sql"
       - "tests/sql/phase11-security-qr-full.sql"
       - "tests/sql/phase11-security-scope-full.sql"
       - ".github/workflows/loyalty-full-schema.yml"
@@ -37,6 +40,13 @@ jobs:
           test ! -e "$target"
           mv "$source" "$target"
           echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
+      - name: Stage candidate payment hardening in disposable checkout
+        run: |
+          set -euo pipefail
+          supabase migration new restaurant_security_phase11_payment
+          candidate=$(find supabase/migrations -name '*_restaurant_security_phase11_payment.sql')
+          test -f "$candidate"
+          cp supabase/staged/restaurant_security_phase11_payment.sql "$candidate"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
@@ -68,6 +78,15 @@ jobs:
       - name: Verify QR capability, identity and consent security
         run: |
           PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/phase11-security-qr-full.sql
+      - name: Re-run QR order and checkout regressions
+        run: |
+          set -euo pipefail
+          for test in tests/sql/phase04-restaurant-qr-sessions.sql tests/sql/phase05-restaurant-pending-orders.sql tests/sql/phase06-restaurant-checkout.sql tests/sql/phase09-restaurant-payment.sql; do
+            PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$test"
+          done
+      - name: Verify payment integrity, precision and replay ownership
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/phase11-security-payment-full.sql
       - name: Stop disposable stack
         if: always()
         run: supabase stop --no-backup || true

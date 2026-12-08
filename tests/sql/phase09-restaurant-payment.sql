@@ -140,6 +140,10 @@ begin
  exception when serialization_failure then if sqlerrm<>'restaurant_quote_changed' then raise; end if; end;
  payment:=payment||jsonb_build_object('quote_fingerprint',q->>'fingerprint');
  begin
+  perform public.pronto_restaurant_action('tab_pay',(payment-'quote_fingerprint')||jsonb_build_object('business_id',company,'branch_id',branch_a,'tab_id',tab));
+  raise exception 'phase09_legacy_quote_bypass';
+ exception when invalid_parameter_value then if sqlerrm<>'restaurant_quote_required' then raise; end if; end;
+ begin
   perform public.pronto_restaurant_checkout(company,branch_a,tab,'pay',payment-'quote_fingerprint');
   raise exception 'phase09_missing_quote_paid';
  exception when invalid_parameter_value then if sqlerrm<>'restaurant_quote_required' then raise; end if; end;

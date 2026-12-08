@@ -93,6 +93,7 @@ begin
  payment:=jsonb_build_object('business_id',company,'branch_id',branch_a,'tab_id',tab,'operation_id',pay_key,
   'method','cash','cash_received_cents',7000,'expected_total_cents',6000,'session_id',cash);
  begin
+  payment:=payment||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout(company,branch_a,tab,'quote')->>'fingerprint');
   perform public.pronto_restaurant_action('tab_pay',payment);
   raise exception 'phase06_paid_before_preparation';
  exception when invalid_parameter_value then
@@ -109,6 +110,7 @@ begin
    'tab_id',tab,'item_id',line_id,'status','ready'));
  end loop;
  begin
+  payment:=payment||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout(company,branch_a,tab,'quote')->>'fingerprint');
   perform public.pronto_restaurant_action('tab_pay',payment);
   raise exception 'phase06_paid_before_delivery';
  exception when invalid_parameter_value then
@@ -164,6 +166,7 @@ begin
  set local role authenticated;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  begin
+  payment:=payment||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout(company,branch_a,tab,'quote')->>'fingerprint');
   perform public.pronto_restaurant_action('tab_pay',payment);
   raise exception 'phase06_changed_unit_charged';
  exception when serialization_failure then
@@ -174,6 +177,7 @@ begin
  update public.pronto_products set stock=2 where id=product;
  set local role authenticated;
  begin
+  payment:=payment||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout(company,branch_a,tab,'quote')->>'fingerprint');
   perform public.pronto_restaurant_action('tab_pay',payment);
   raise exception 'phase06_variant_stock_not_aggregated';
  exception when invalid_parameter_value then
@@ -184,6 +188,7 @@ begin
  update public.pronto_fiscal_settings set tax_regime='not_registered' where business_id=company;
  set local role authenticated;
  begin
+  payment:=payment||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout(company,branch_a,tab,'quote')->>'fingerprint');
   perform public.pronto_restaurant_action('tab_pay',payment);
   raise exception 'phase06_changed_fiscal_charged';
  exception when serialization_failure then
@@ -197,6 +202,7 @@ begin
   raise exception 'phase06_failed_checkout_not_atomic'; end if;
  update public.pronto_fiscal_settings set tax_regime='vat_registered' where business_id=company;
  set local role authenticated;
+ payment:=payment||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout(company,branch_a,tab,'quote')->>'fingerprint');
  result:=public.pronto_restaurant_action('tab_pay',payment);
  sale:=(result->>'sale_id')::uuid;
  if sale is null or result->>'total_cents'<>'6000' or result->>'change_cents'<>'1000' then

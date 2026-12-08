@@ -236,6 +236,7 @@ begin
   'device_id','Phase04 rollback','opening_cash_cents',0))->>'session_id')::uuid;
  original:=jsonb_build_object('business_id',company,'branch_id',branch_a,'tab_id',tab,'operation_id',payment,
   'method','cash','cash_received_cents',100,'expected_total_cents',100,'session_id',cash_session);
+ original:=original||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout(company,branch_a,tab,'quote')->>'fingerprint');
  sale:=(public.pronto_restaurant_action('tab_pay',original)->>'sale_id')::uuid;
  if sale is null or (public.pronto_restaurant_action('tab_pay',original)->>'sale_id')::uuid<>sale then
   raise exception 'payment_retry_duplicated'; end if;

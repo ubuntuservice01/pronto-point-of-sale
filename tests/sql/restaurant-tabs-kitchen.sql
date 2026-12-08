@@ -63,6 +63,7 @@ begin
   'tab_id',v_tab,'item_id',v_item,'status','preparing'));
  perform public.pronto_restaurant_action('kitchen_update',v_scope||jsonb_build_object(
   'tab_id',v_tab,'item_id',v_item,'status','ready'));
+ v_payload:=v_payload||jsonb_build_object('quote_fingerprint',public.pronto_restaurant_checkout((v_payload->>'business_id')::uuid,(v_payload->>'branch_id')::uuid,v_tab,'quote')->>'fingerprint');
  begin
   perform public.pronto_restaurant_action('tab_pay',v_payload||jsonb_build_object('expected_total_cents',39000));
   raise exception 'accepted_stale_amount';
