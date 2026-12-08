@@ -24,6 +24,17 @@ jobs:
           supabase --version
           supabase init --yes
           test -f supabase/config.toml
+      - name: Resolve legacy timestamp collision in disposable checkout only
+        run: |
+          set -euo pipefail
+          # Both files share 20261015170000, which Supabase CLI refuses.
+          # Only rename the local CI copy; preserve the repository history.
+          source=supabase/migrations/20261015170000_pronto_sale_discount_guard.sql
+          target=supabase/migrations/20261015170001_pronto_sale_discount_guard.sql
+          test -f "$source"
+          test ! -e "$target"
+          mv "$source" "$target"
+          echo "Adjusted duplicate legacy timestamp for ephemeral replay only"
       - name: Boot disposable Supabase stack and replay entire migration history
         run: |
           set -euo pipefail
