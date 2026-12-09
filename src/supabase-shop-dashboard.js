@@ -1,3 +1,4 @@
+import {mountRecipePanel} from './restaurant-recipe-ui.js';
 import {createRestaurantGuestAdmin} from './restaurant-guest-admin.js';
 import {createRestaurantServiceAdmin} from './restaurant-service-admin.js';
 import {createRestaurantCheckout} from './restaurant-checkout.js';
@@ -367,6 +368,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   void operationsCharts.sync();
   guestAdmin?.render();serviceAdmin?.render();restaurantCheckout?.render();
+  const recipePanel=root.querySelector('[data-recipe-panel]');
+  if(recipePanel&&view==='inventory'&&grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)){
+   const business=grant.id,branch=branchId,productId=selectedProductId,product=inventory?.products.find(p=>p.id===productId);
+   mountRecipePanel(recipePanel,{client,business,branch,product,products:inventory?.products||[],
+    isCurrent:()=>!signal.aborted&&!accessBlocked&&grant.id===business&&branchId===branch&&selectedProductId===productId&&view==='inventory'&&['owner','manager'].includes(grant.role)});
+  }
   hydrateProductPhotos();
   syncCustomer();
   void mountCustomerDisplaySettings(root.querySelector('[data-customer-display-settings]'),customerBridge);

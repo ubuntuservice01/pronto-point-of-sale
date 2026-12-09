@@ -86,9 +86,12 @@ test('mobile QR requires a gesture, restores once, isolates another browser sess
   await waitFor(first,'document.querySelector(".guest-state")?.dataset.state==="revoked"');
   loseNextRequest=true;
   await evaluate(first,'document.querySelector("[data-guest-action=request]").click()');
-  await waitFor(first,'!!document.querySelector(".guest-feedback")');assert.equal(sessions.length,3);
-  await evaluate(first,'document.querySelector("[data-guest-action=request]").click()');
-  await waitFor(first,'document.querySelector(".guest-state")?.dataset.state==="pending"');assert.equal(sessions.length,3,'retry after lost renewal response reuses the staged credential');
+  await waitFor(first,'document.querySelector("#guest-access .guest-feedback")?.textContent.includes("A mesma solicitação será conservada") && !!document.querySelector("#guest-access [data-guest-action=request]:enabled")');assert.equal(sessions.length,3);
+  const beforeRetry=requests.filter(item=>item.action==='request').length;
+  assert.equal(await evaluate(first,'(()=>{const button=document.querySelector("#guest-access [data-guest-action=request]:enabled");if(!button)return false;button.click();return true;})()'),true,'retry button is available after lost response');
+  await waitFor(first,'document.querySelector("#guest-access .guest-state")?.dataset.state==="pending"');
+  assert.equal(requests.filter(item=>item.action==='request').length,beforeRetry+1,'retry sends exactly one request');
+  assert.equal(sessions.length,3,'retry after lost renewal response reuses the staged credential');
   sessions[2].status='authorized';await evaluate(first,'document.querySelector("[data-guest-action=refresh]").click()');
   await waitFor(first,'document.querySelector(".guest-state")?.dataset.state==="authorized"');
   await evaluate(first,'document.querySelector("[data-guest-action=leave]").click()');
