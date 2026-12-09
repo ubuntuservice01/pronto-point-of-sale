@@ -98,8 +98,8 @@ begin
   reset role;
   if not exists(select 1 from pronto_private.restaurant_tab_items where id=item and counter_status='pending')
    or (select coalesce(sum(qty),0) from public.pronto_batches where product_id=p)<>0
-   or not exists(select 1 from public.pronto_audit_events where business_id=b and event='inventory.inventory_adjust'
-    and payload->>'product_id'=p::text and payload->>'reason'='Fixture physical loss')
+   or not exists(select 1 from public.pronto_audit_events ae where ae.business_id=b and ae.event='inventory.inventory_adjust'
+    and ae.payload->>'product_id'=p::text and ae.payload->>'reason'='Fixture physical loss')
    then raise exception 'Loss did not preserve reservation or audit integrity'; end if;
   set local role authenticated;
   restore:=public.pronto_inventory_action('inventory_count',jsonb_build_object('business_id',b,'branch_id',f,'product_id',p,
