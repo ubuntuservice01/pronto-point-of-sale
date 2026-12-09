@@ -3,7 +3,12 @@ const money=cents=>(Number(cents||0)/100).toLocaleString('pt-MZ',{minimumFractio
 const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 export function loyaltyFormData(form,action){
  const f=new FormData(form),get=k=>String(f.get(k)||'').trim();
- if(action==='reward_refresh')return {};
+ if(['reward_refresh','review_refresh'].includes(action))return {};
+ if(action==='review_accept'){
+  const redemption_id=get('redemption_id'),reason=get('reason');
+  if(!uuid.test(redemption_id)||reason.length<10||reason.length>500||!f.has('acknowledged'))throw Error('Confirme a excepção e indique um motivo de 10 a 500 caracteres.');
+  return {redemption_id,reason};
+ }
  if(['reward_approve','reward_reject','reward_fulfill'].includes(action)){
   if(!uuid.test(get('request_id')))throw Error('Actualize a lista de pedidos.');
   return {request_id:get('request_id')};
@@ -82,6 +87,23 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
    '<div class="restaurant-guest-queue">'+pendingRewards.map(r=>'<article class="restaurant-guest-session"><strong>'+esc(r.reward_name)+'</strong><p>Referência '+esc(r.session_reference)+' · '+esc(r.points_cost)+' pontos</p>'+
     formStart('reward_approve')+'<input type="hidden" name="request_id" value="'+esc(r.id)+'"><button type="submit">Autorizar benefício</button></form>'+
     formStart('reward_reject')+'<input type="hidden" name="request_id" value="'+esc(r.id)+'"><button type="submit">Recusar pedido</button></form></article>').join('')+'</div>');
+ const reviewQueue=Array.isArray(snapshot.reviewQueue)?snapshot.reviewQueue:null;
+ const reviewPanel=['owner','manager'].includes(role)?
+  '<section aria-label="Revisão de incidentes"><h4>Revisão de incidentes</h4>'+
+  '<p class="shop-help">Benefícios já entregues cuja reserva foi libertada. Enquanto existir um incidente pendente, o cliente não pode receber novos benefícios. Aceitar a excepção não debita pontos retroactivamente nem altera vendas.</p>'+
+  formStart('review_refresh')+'<button type="submit">Actualizar incidentes</button></form>'+
+  (reviewQueue===null?'<p role="status">Não foi possível consultar os incidentes. Actualize o painel.</p>':
+   reviewQueue.length===0?'<p role="status">Sem incidentes pendentes nesta filial.</p>':
+   '<p role="status">'+esc(reviewQueue.length)+(reviewQueue.length===100?' ou mais':'')+' incidente(s) pendente(s)</p>'+
+   '<div class="restaurant-guest-queue">'+reviewQueue.map(r=>{
+    const reward=rewards.find(item=>item.id===r.reward_id);
+    return '<article class="restaurant-guest-session"><strong>'+esc(reward?.name||'Benefício '+r.reward_id)+'</strong>'+
+     '<p>Comanda '+esc(r.tab_id)+' · '+esc(r.points_cost)+' pontos</p><p>Entrega: '+esc(new Date(r.fulfilled_at).toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'}))+'</p>'+
+     formStart('review_accept')+'<input type="hidden" name="redemption_id" value="'+esc(r.redemption_id)+'">'+
+     '<label>Justificação<textarea name="reason" minlength="10" maxlength="500" required></textarea></label>'+
+     '<label><input type="checkbox" name="acknowledged" required> Confirmo a aceitação desta excepção sem débito retroactivo.</label>'+
+     '<button type="submit">Aceitar excepção</button></form></article>';
+   }).join('')+'</div>')+'</section>':'';
  const campaignKinds={winback:'Regresso após ausência',frequency:'Visitas frequentes',birthday:'Aniversário'};
  const campaignRows=campaigns.map(c=>'<tr><td>'+esc(c.title)+'</td><td>'+esc(campaignKinds[c.kind]||c.kind)+'</td>'+
   '<td>'+esc(c.reward_name)+'</td><td>'+esc(c.eligible_count)+' cliente(s)</td>'+
@@ -124,7 +146,7 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
   '<button type="submit">Guardar nova regra</button></form></details>':'';
  return '<section class="shop-box" aria-labelledby="restaurant-loyalty-title"><h3 id="restaurant-loyalty-title">Pronto Rewards · Fidelização</h3>'+
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_visits)+' visitas desta filial'+(companyMetrics?' · '+esc(snapshot.total_members)+' clientes verificados na empresa · '+esc(points)+' pontos líquidos na empresa':'')+'</p>'+
- info+management+verify+requestPanel+deliveryPanel+rewardsPanel+campaignsPanel+
+ info+management+verify+requestPanel+deliveryPanel+reviewPanel+rewardsPanel+campaignsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
  '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
 }
