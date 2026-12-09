@@ -1,3 +1,4 @@
+import {renderRecipeSlot} from './restaurant-recipe-ui.js';
 import {prontoCard,prontoKPIGroup,prontoTable} from './ui/pronto-components.js';
 import {catalogControls} from './ui/pronto-catalog-controls.js';
 // Authenticated inventory administration and alerts. Snapshot from protected RPC.
@@ -182,6 +183,7 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
   'Inventário autorizado por filial. Todas as alterações ficam registadas.')+
   box(chosen?'Gerir '+chosen.name:'Seleccionar produto',chosen?
    renderProductOverview(inventory,chosen,businessType,alertDays)+
+   (view==='inventory'&&businessType==='restaurant'&&['owner','manager'].includes(role)&&chosen.active?renderRecipeSlot(chosen):'')+
    '<form data-shop-form="photo_upload" class="shop-form">'+
     '<h4>Fotografia do produto</h4>'+
     '<input type="hidden" name="product_id" value="'+esc(chosen.id)+'">'+
