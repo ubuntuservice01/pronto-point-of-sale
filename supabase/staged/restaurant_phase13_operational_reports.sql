@@ -4,7 +4,7 @@ create function public.pronto_restaurant_reports(p_business uuid,p_branch uuid,p
 returns jsonb language plpgsql stable security definer set search_path to '' as $fn$
 declare actor uuid:=auth.uid(); role_name text; lo timestamptz; hi timestamptz;
  totals jsonb; by_day jsonb; by_table jsonb; kitchen jsonb; orders jsonb;
- by_hour jsonb; by_product jsonb; by_sector jsonb; by_staff jsonb; loyalty jsonb;
+ by_hour jsonb; by_product jsonb; by_sector jsonb; by_staff jsonb; loyalty jsonb; costs jsonb; recipe_costs jsonb;
 begin
  if actor is null or p_business is null or p_branch is null then raise exception 'restaurant_report_access_denied' using errcode='42501'; end if;
  role_name:=pronto_private.restaurant_role(p_business,p_branch);
@@ -153,9 +153,64 @@ begin
    where t.business_id=p_business and t.branch_id=p_branch and r.fulfilled_at>=lo and r.fulfilled_at<hi),
   'financial_impact_available',false,'campaign_attribution_available',false
  );
+ -- Cost estimate from actual negative sale movements and linked lot costs.
+ -- Verify quantity coverage per sale/product. The still-uninstalled ingredient
+ -- consumption path will require a different reconciliation; fail closed.
+ with scoped_sales as (
+  select s.id,s.net_subtotal_cents from pronto_private.restaurant_tabs t
+   join public.pronto_sales s on s.id=t.sale_id and s.business_id=t.business_id and s.branch_id=t.branch_id
+  where t.business_id=p_business and t.branch_id=p_branch and t.state='paid'
+   and s.created_at>=lo and s.created_at<hi
+ ), sold as (
+  select i.sale_id,i.product_id,sum(i.qty) quantity
+  from public.pronto_sale_items i join scoped_sales s on s.id=i.sale_id
+  where i.business_id=p_business group by i.sale_id,i.product_id
+ ), moved as (
+  select m.reference_id sale_id,m.product_id,sum(-m.qty_delta) quantity,
+   sum(-m.qty_delta*b.unit_cost_cents) known_cost,
+   count(*) filter(where b.id is null or b.unit_cost_cents is null or b.unit_cost_cents<0) unknown_lots
+  from public.pronto_stock_movements m join scoped_sales s on s.id=m.reference_id
+  left join public.pronto_batches b on b.id=m.batch_id and b.business_id=m.business_id and b.product_id=m.product_id
+  where m.business_id=p_business and m.kind='sale' and m.qty_delta<0
+  group by m.reference_id,m.product_id
+ ), coverage as (
+  select coalesce(s.sale_id,m.sale_id) sale_id,
+   s.quantity is not null and m.quantity is not null and s.quantity=m.quantity and m.unknown_lots=0 complete,
+   m.known_cost
+  from sold s full join moved m on m.sale_id=s.sale_id and m.product_id=s.product_id
+ ), per_sale as (
+  select s.id,s.net_subtotal_cents,
+   count(c.sale_id)>0 and coalesce(bool_and(c.complete),false) complete,
+   coalesce(sum(c.known_cost),0) known_cost
+  from scoped_sales s left join coverage c on c.sale_id=s.id group by s.id,s.net_subtotal_cents
+ )
+ select jsonb_build_object('sales_count',count(*),'complete_cost_sales',count(*) filter(where complete),
+  'incomplete_cost_sales',count(*) filter(where not complete),
+  'known_cost_cents',round(coalesce(sum(known_cost),0)),
+  'estimated_cost_cents',case when count(*) filter(where not complete)=0 then round(coalesce(sum(known_cost),0)) else null end,
+  'net_sales_before_returns_cents',case when count(*) filter(where net_subtotal_cents is null)=0 then coalesce(sum(net_subtotal_cents),0) else null end,
+  'estimated_contribution_before_returns_cents',case when count(*)>0 and count(*) filter(where not complete or net_subtotal_cents is null)=0
+   then round(sum(net_subtotal_cents)-sum(known_cost)) else null end,
+  'basis','current_lot_costs_not_frozen','ingredient_consumption_validated',false)
+ into costs from per_sale;
+ -- Latest saved recipe cost snapshots are current planning estimates only.
+ -- No historical margin is reconstructed from current recipes or prices.
+ select coalesce(jsonb_agg(to_jsonb(q) order by q.product_name,q.product_id),'[]') into recipe_costs from (
+  select p.id product_id,p.name product_name,p.price_cents selling_price_cents,v.revision,
+   v.created_at saved_at,v.portion_cost_cents,
+   case when v.portion_cost_cents is not null and p.price_cents>0 then
+    round((p.price_cents-v.portion_cost_cents)*100/p.price_cents,1) else null end indicative_margin_percent
+  from public.pronto_products p
+  join lateral (select rv.revision,rv.created_at,rv.portion_cost_cents
+   from pronto_private.restaurant_recipe_versions rv
+   where rv.business_id=p_business and rv.branch_id=p_branch and rv.product_id=p.id
+   order by rv.revision desc limit 1) v on true
+  where p.business_id=p_business and p.branch_id=p_branch and p.active
+  order by p.name,p.id limit 200
+ ) q;
  return jsonb_build_object('business_id',p_business,'branch_id',p_branch,'start',p_start,'end',p_end,
  'timezone','Africa/Maputo','generated_at',now(),'totals',totals,'by_day',by_day,'by_table',by_table,
- 'table_limit',200,'kitchen',kitchen,'qr_orders',orders,'by_hour',by_hour,'by_product',by_product,'by_sector',by_sector,'by_staff',by_staff,'loyalty',loyalty,'scope','operational_non_fiscal');
+ 'table_limit',200,'kitchen',kitchen,'qr_orders',orders,'by_hour',by_hour,'by_product',by_product,'by_sector',by_sector,'by_staff',by_staff,'loyalty',loyalty,'costs',costs,'recipe_costs',recipe_costs,'scope','operational_non_fiscal');
 end $fn$;
 revoke all on function public.pronto_restaurant_reports(uuid,uuid,date,date) from public,anon,authenticated;
 grant execute on function public.pronto_restaurant_reports(uuid,uuid,date,date) to authenticated;
