@@ -4,7 +4,7 @@ create function public.pronto_restaurant_reports(p_business uuid,p_branch uuid,p
 returns jsonb language plpgsql stable security definer set search_path to '' as $fn$
 declare actor uuid:=auth.uid(); role_name text; lo timestamptz; hi timestamptz;
  totals jsonb; by_day jsonb; by_table jsonb; kitchen jsonb; orders jsonb;
- by_hour jsonb; by_product jsonb; by_sector jsonb; by_staff jsonb;
+ by_hour jsonb; by_product jsonb; by_sector jsonb; by_staff jsonb; loyalty jsonb;
 begin
  if actor is null or p_business is null or p_branch is null then raise exception 'restaurant_report_access_denied' using errcode='42501'; end if;
  role_name:=pronto_private.restaurant_role(p_business,p_branch);
@@ -126,9 +126,36 @@ begin
   from events e left join public.pronto_profiles p on p.user_id=e.user_id
   where e.user_id is not null group by e.user_id,p.display_name order by sum(e.paid_cents) desc,e.user_id limit 200
  ) q;
+ -- Count recorded loyalty visits, not unidentified guests. A first visit
+ -- means first recorded visit at this branch; no cross-branch history leaks.
+ with visits as (
+  select v.member_id,count(*) visit_count,sum(v.eligible_cents) eligible_cents,
+   not exists(select 1 from pronto_private.loyalty_visits prior
+    where prior.business_id=p_business and prior.branch_id=p_branch and prior.member_id=v.member_id and prior.paid_at<lo) new_to_branch
+  from pronto_private.loyalty_visits v
+  where v.business_id=p_business and v.branch_id=p_branch and v.paid_at>=lo and v.paid_at<hi
+  group by v.member_id
+ )
+ select jsonb_build_object('identified_members',count(*),'new_to_branch',count(*) filter(where new_to_branch),
+  'returning_to_branch',count(*) filter(where not new_to_branch),'repeat_in_period',count(*) filter(where visit_count>1),
+  'recorded_visits',coalesce(sum(visit_count),0),'eligible_cents',coalesce(sum(eligible_cents),0),
+  'average_eligible_cents',round(avg(eligible_cents))) into loyalty from visits;
+ loyalty:=loyalty||jsonb_build_object(
+  'points_granted', (select coalesce(sum(l.points_delta),0) from pronto_private.loyalty_ledger l
+   join pronto_private.loyalty_visits v on v.id=l.completed_visit_id and v.business_id=l.business_id and v.member_id=l.member_id
+   where v.business_id=p_business and v.branch_id=p_branch and l.kind='grant' and l.created_at>=lo and l.created_at<hi),
+  'points_consumed',(select coalesce(sum(-l.points_delta),0) from pronto_private.loyalty_ledger l
+   join pronto_private.loyalty_redemptions r on r.id=l.redemption_id and r.business_id=l.business_id and r.member_id=l.member_id
+   join pronto_private.restaurant_tabs t on t.id=r.tab_id and t.business_id=r.business_id
+   where t.business_id=p_business and t.branch_id=p_branch and l.kind='consume' and l.created_at>=lo and l.created_at<hi),
+  'reward_requests',(select count(*) from pronto_private.loyalty_reward_requests r where r.business_id=p_business and r.branch_id=p_branch and r.created_at>=lo and r.created_at<hi),
+  'fulfilled_rewards',(select count(*) from pronto_private.loyalty_redemptions r join pronto_private.restaurant_tabs t on t.id=r.tab_id and t.business_id=r.business_id
+   where t.business_id=p_business and t.branch_id=p_branch and r.fulfilled_at>=lo and r.fulfilled_at<hi),
+  'financial_impact_available',false,'campaign_attribution_available',false
+ );
  return jsonb_build_object('business_id',p_business,'branch_id',p_branch,'start',p_start,'end',p_end,
  'timezone','Africa/Maputo','generated_at',now(),'totals',totals,'by_day',by_day,'by_table',by_table,
- 'table_limit',200,'kitchen',kitchen,'qr_orders',orders,'by_hour',by_hour,'by_product',by_product,'by_sector',by_sector,'by_staff',by_staff,'scope','operational_non_fiscal');
+ 'table_limit',200,'kitchen',kitchen,'qr_orders',orders,'by_hour',by_hour,'by_product',by_product,'by_sector',by_sector,'by_staff',by_staff,'loyalty',loyalty,'scope','operational_non_fiscal');
 end $fn$;
 revoke all on function public.pronto_restaurant_reports(uuid,uuid,date,date) from public,anon,authenticated;
 grant execute on function public.pronto_restaurant_reports(uuid,uuid,date,date) to authenticated;
