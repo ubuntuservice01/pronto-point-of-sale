@@ -9,6 +9,7 @@ on:
       - "tests/sql/phase11-security-scope-full.sql"
       - "supabase/staged/restaurant_phase12_staff_stock_guard.sql"
       - "tests/sql/phase12-stock-reservation-full.sql"
+      - "tests/sql/phase12-stock-concurrency.sh"
       - ".github/workflows/loyalty-full-schema.yml"
   workflow_dispatch:
 permissions:
@@ -89,6 +90,8 @@ jobs:
           for test in tests/sql/restaurant-tabs-kitchen.sql tests/sql/phase05-restaurant-pending-orders.sql tests/sql/phase06-restaurant-checkout.sql tests/sql/phase09-restaurant-payment.sql; do
             PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$test"
           done
+      - name: Verify concurrent reservations and transfer protection
+        run: PHASE12_DISPOSABLE=yes bash tests/sql/phase12-stock-concurrency.sh
       - name: Stop disposable stack
         if: always()
         run: supabase stop --no-backup || true
