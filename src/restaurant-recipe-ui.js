@@ -27,10 +27,10 @@ export function mountRecipePanel(panel,{client,business,branch,product,products,
  const paint=()=>{
   if(!current())return;
   const m=recipeMetrics(recipe,product);
-  const metrics=prontoKPIGroup({items:[{label:'Custo por porção',value:cost(m.portion)},{label:'Preço de venda actual',value:MONEY(product.priceCents)},
-   {label:'Margem sobre ingredientes',value:m.margin==null?'Por apurar':m.margin.toFixed(1)+'%'},{label:'Diferença antes de IVA e despesas',value:cost(m.difference)}]});
+  const metrics=prontoKPIGroup({items:[['Custo por porção',cost(m.portion)],['Preço de venda actual',MONEY(product.priceCents)],
+   ['Margem sobre ingredientes',m.margin==null?'Por apurar':m.margin.toFixed(1)+'%'],['Diferença antes de IVA e despesas',cost(m.difference)]]});
   panel.innerHTML=metrics+'<p class="shop-help">Custos da versão guardada, não lucro líquido. Valores sem custo conhecido não são considerados gratuitos.</p>'+
-   '<form class="shop-form" data-recipe-form><h4>'+(recipe?'Versão '+esc(recipe.revision):'Nova ficha técnica')+'</h4>'+
+   '<form class="shop-form" data-recipe-form><fieldset'+(busy?' disabled':'')+'><h4>'+(recipe?'Versão '+esc(recipe.revision):'Nova ficha técnica')+'</h4>'+
    '<label>Rendimento em porções<input name="yield" type="number" min="0.001" max="10000" step="0.001" required value="'+esc(yieldValue)+'"></label>'+
    rows.map((row,i)=>{
     const p=eligible.find(x=>x.id===row.product_id);const units=unitsFor(p?.unit||row.unit||'un');
@@ -40,7 +40,7 @@ export function mountRecipePanel(panel,{client,business,branch,product,products,
      '<label>Unidade<select data-recipe-unit>'+units.map(u=>'<option value="'+esc(u)+'"'+(u===row.unit?' selected':'')+'>'+esc(u)+'</option>').join('')+'</select></label>'+
      '<button type="button" class="secondary" data-recipe-remove="'+i+'">Retirar ingrediente</button></fieldset>';
    }).join('')+'<button type="button" class="secondary" data-recipe-add'+(rows.length>=100?' disabled':'')+'>Adicionar ingrediente</button>'+
-   '<button type="submit" class="shop-submit"'+(busy?' disabled':'')+'>Guardar nova versão</button></form>'+
+   '<button type="submit" class="shop-submit"'+(busy?' disabled':'')+'>Guardar nova versão</button></fieldset></form>'+
    '<p role="status" data-recipe-status class="shop-help"></p><h4>Histórico (até 50 versões)</h4>'+
    (history.map(v=>'<p class="credit-line">Versão '+esc(v.revision)+' · '+esc(String(v.created_at||'').slice(0,10))+' · '+esc(cost(v.portion_cost_cents))+' por porção</p>').join('')||'<p class="shop-help">Sem versões anteriores.</p>');
  };
