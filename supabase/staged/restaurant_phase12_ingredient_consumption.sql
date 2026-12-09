@@ -9,7 +9,7 @@ create table pronto_private.restaurant_ingredient_consumptions (
  batch_id uuid not null,
  movement_id uuid not null unique references public.pronto_stock_movements(id),
  quantity numeric(16,3) not null check(quantity>0),
- unit_cost_cents bigint not null check(unit_cost_cents>=0),
+ unit_cost_cents bigint check(unit_cost_cents>=0),
  consumed_at timestamptz not null default now(),
  primary key(sale_id,tab_item_id,ingredient_id,batch_id),
  foreign key(business_id,sale_id) references public.pronto_sales(business_id,id),
@@ -24,7 +24,7 @@ create function pronto_private.restaurant_consume_reserved_ingredients(p_tab uui
 returns jsonb language plpgsql set search_path to '' as $fn$
 declare t pronto_private.restaurant_tabs%rowtype; s public.pronto_sales%rowtype;
  actor uuid:=auth.uid(); demand record; reservation record; lot record;
- available numeric; remaining numeric; taken numeric; movement uuid; total_rows integer:=0;
+ available numeric; remaining numeric; taken numeric; movement uuid; total_rows integer:=0; unknown_cost_rows integer:=0;
 begin
  -- Lock order must match the adapted checkout: branch before tab before products.
  select * into t from pronto_private.restaurant_tabs where id=p_tab;
@@ -104,7 +104,9 @@ begin
     returning id into movement;
    insert into pronto_private.restaurant_ingredient_consumptions(sale_id,business_id,tab_item_id,ingredient_id,batch_id,movement_id,quantity,unit_cost_cents)
     values(p_sale,t.business_id,reservation.tab_item_id,reservation.ingredient_id,lot.id,movement,taken,lot.unit_cost_cents);
-   total_rows:=total_rows+1;remaining:=remaining-taken;
+   total_rows:=total_rows+1;
+   if lot.unit_cost_cents is null then unknown_cost_rows:=unknown_cost_rows+1; end if;
+   remaining:=remaining-taken;
   end loop;
   if remaining>0 then raise exception 'restaurant_ingredient_unavailable' using errcode='22023'; end if;
   update public.pronto_products set stock=stock-reservation.quantity,revision=revision+1
@@ -112,7 +114,7 @@ begin
   if not found then raise exception 'restaurant_ingredient_unavailable' using errcode='22023'; end if;
  end loop;
  insert into public.pronto_audit_events(business_id,actor_id,event,payload)
-  values(t.business_id,actor,'restaurant.ingredients_consumed',jsonb_build_object('tab_id',p_tab,'sale_id',p_sale,'allocations',total_rows));
+  values(t.business_id,actor,'restaurant.ingredients_consumed',jsonb_build_object('tab_id',p_tab,'sale_id',p_sale,'allocations',total_rows,'unknown_cost_allocations',unknown_cost_rows));
  return jsonb_build_object('allocations',total_rows,'duplicate',false);
 end $fn$;
 revoke all on function pronto_private.restaurant_consume_reserved_ingredients(uuid,uuid) from public,anon,authenticated;
