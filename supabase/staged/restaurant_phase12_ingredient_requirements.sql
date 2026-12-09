@@ -133,3 +133,29 @@ begin
  end loop;
 end $fn$;
 revoke all on function pronto_private.restaurant_reserve_ingredients(uuid,uuid,uuid,uuid) from public,anon,authenticated;
+
+-- Explicit opt-in per prepared product. No rows are seeded; creating a recipe
+-- alone never changes the existing stock mode. Activation must be implemented
+-- with branch locking and open-order checks before this candidate is released.
+create table pronto_private.restaurant_prepared_products (
+ business_id uuid not null,branch_id uuid not null,product_id uuid not null,
+ enabled_at timestamptz not null default now(),
+ primary key(business_id,branch_id,product_id),
+ foreign key(business_id,branch_id) references public.pronto_branches(business_id,id),
+ foreign key(business_id,product_id) references public.pronto_products(business_id,id)
+);
+alter table pronto_private.restaurant_prepared_products enable row level security;
+revoke all on table pronto_private.restaurant_prepared_products from public,anon,authenticated;
+create function pronto_private.restaurant_active_recipe(p_business uuid,p_branch uuid,p_product uuid)
+returns uuid language plpgsql stable set search_path to '' as $fn$
+declare r uuid;
+begin
+ if not exists(select 1 from pronto_private.restaurant_prepared_products x
+ where x.business_id=p_business and x.branch_id=p_branch and x.product_id=p_product) then return null; end if;
+ select v.id into r from pronto_private.restaurant_recipe_versions v
+ where v.business_id=p_business and v.branch_id=p_branch and v.product_id=p_product
+ order by v.revision desc limit 1;
+ if r is null then raise exception 'restaurant_recipe_version_invalid' using errcode='22023'; end if;
+ return r;
+end $fn$;
+revoke all on function pronto_private.restaurant_active_recipe(uuid,uuid,uuid) from public,anon,authenticated;
