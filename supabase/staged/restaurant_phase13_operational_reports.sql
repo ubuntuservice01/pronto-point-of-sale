@@ -37,8 +37,8 @@ begin
  ),'cancelled_tabs',(
   select count(*) from pronto_private.restaurant_tabs t where t.business_id=p_business and t.branch_id=p_branch and t.state='cancelled' and t.closed_at>=lo and t.closed_at<hi
  ));
- select coalesce(jsonb_agg(to_jsonb(q) order by q.day),'[]') into by_day from (
-  select (s.created_at at time zone 'Africa/Maputo')::date day,count(*) paid_tabs,sum(s.total_cents) gross_sales_cents
+ select coalesce(jsonb_agg(to_jsonb(q) order by q."day"),'[]') into by_day from (
+  select (s.created_at at time zone 'Africa/Maputo')::date as "day",count(*) paid_tabs,sum(s.total_cents) gross_sales_cents
   from pronto_private.restaurant_tabs t join public.pronto_sales s on s.id=t.sale_id and s.business_id=t.business_id and s.branch_id=t.branch_id
   where t.business_id=p_business and t.branch_id=p_branch and t.state='paid' and s.created_at>=lo and s.created_at<hi
   group by 1
@@ -71,8 +71,8 @@ begin
  ) into orders from pronto_private.restaurant_guest_orders o
  where o.business_id=p_business and o.branch_id=p_branch and o.created_at>=lo and o.created_at<hi;
  -- Time of payment, not necessarily time of arrival or peak occupancy.
- select coalesce(jsonb_agg(to_jsonb(q) order by q.hour),'[]') into by_hour from (
-  select extract(hour from s.created_at at time zone 'Africa/Maputo')::int hour,count(*) paid_tabs,
+ select coalesce(jsonb_agg(to_jsonb(q) order by q."hour"),'[]') into by_hour from (
+  select extract(hour from s.created_at at time zone 'Africa/Maputo')::int as "hour",count(*) paid_tabs,
   sum(s.total_cents) gross_sales_cents
   from pronto_private.restaurant_tabs t join public.pronto_sales s
    on s.id=t.sale_id and s.business_id=t.business_id and s.branch_id=t.branch_id
