@@ -1,3 +1,4 @@
+import {renderRestaurantReportSlot} from './restaurant-reports-ui.js';
 import {renderRestaurantEtaAdmin} from './restaurant-eta-admin.js';
 import {renderRestaurantLoyaltyAdmin} from './restaurant-loyalty-admin.js';
 import {renderMenuEditor} from './restaurant-menu.js';
@@ -458,7 +459,8 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  }else if(view==='reports'){
   body=(grant.role==='owner'?'<section class="shop-box"><button type="button" data-shop-view="counter_summary">Resumo dos balcões e turnos</button></section>':'')+
    renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
-   allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)});
+   allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)})+
+   (grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)?renderRestaurantReportSlot({from:reportFrom,to:reportTo}):'');
  }else if(view==='operations'&&operations&&['owner','manager'].includes(grant.role)){
   body=renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,
    restaurantEnabled:grant.businessType!=='pharmacy'&&showBusinessMenuItem('restaurant',enabledModules)});
