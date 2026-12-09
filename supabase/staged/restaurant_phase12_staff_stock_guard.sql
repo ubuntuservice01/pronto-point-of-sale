@@ -1,5 +1,5 @@
 -- Phase 12.1 candidate: guard new staff orders against existing open tab demand.
--- Not a complete reservation mechanism: other stock-decreasing routes require separate reconciliation.
+-- Candidate: staff reservations plus deferred sale/transfer protection; physical losses remain separately audited.
 -- No fiscal or historical data changes. Apply only in disposable tests until validated.
 CREATE OR REPLACE FUNCTION public.pronto_restaurant_action(p_action text, p_data jsonb)
  RETURNS jsonb
@@ -294,3 +294,31 @@ begin
   raise exception 'restaurant_invalid' using errcode='22023';
  end case;
 end $function$;
+
+-- Verify stock after all effects of a sale/credit sale/transfer are applied.
+-- Deferred so payment of its own tab does not count the now-settled tab twice.
+-- Real stock losses and inventory counts are deliberately NOT prevented.
+create function pronto_private.restaurant_reserved_stock_after_movement()
+returns trigger language plpgsql security definer set search_path to '' as $guard$
+declare p public.pronto_products%rowtype; reserved numeric;
+begin
+ select x.* into p from public.pronto_products x
+ join public.pronto_businesses b on b.id=x.business_id
+ where x.id=new.product_id and x.business_id=new.business_id and b.business_type='restaurant';
+ if not found then return null; end if;
+ select coalesce(sum(i.quantity),0) into reserved
+ from pronto_private.restaurant_tab_items i
+ join pronto_private.restaurant_tabs t on t.id=i.tab_id
+ where t.business_id=p.business_id and t.branch_id=p.branch_id and t.state='open'
+  and i.product_id=p.id and i.counter_status is distinct from 'cancelled';
+ if reserved>0 and pronto_private.restaurant_order_stock(p.business_id,p.id,p.stock)<reserved then
+  raise exception 'restaurant_stock_reserved' using errcode='22023';
+ end if;
+ return null;
+end $guard$;
+revoke all on function pronto_private.restaurant_reserved_stock_after_movement() from public,anon,authenticated;
+create constraint trigger restaurant_reserved_stock_after_movement
+ after insert on public.pronto_stock_movements
+ deferrable initially deferred for each row
+ when (new.qty_delta<0 and new.kind in ('sale','transfer'))
+ execute function pronto_private.restaurant_reserved_stock_after_movement();
