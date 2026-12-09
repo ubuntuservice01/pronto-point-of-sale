@@ -135,6 +135,8 @@ begin
  update public.pronto_products set price_cents=1500,name='Nome posterior ao aceite' where id=product;
  update public.pronto_products set price_cents=999 where id=fraction_product;
  set local role authenticated;
+ -- A role switch does not restore the JWT subject cleared by the QR guest.
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);
  queue:=public.pronto_restaurant_snapshot(company,branch_a);
  if queue#>>'{tabs,0,total_cents}'<>'6000' then raise exception 'phase06_accepted_snapshot_or_rounding_lost'; end if;
  perform set_config('request.jwt.claim.sub',comanda_id::text,true);
