@@ -85,7 +85,7 @@ begin
    where el->>'product_id'=p_product::text) then
   raise exception 'restaurant_recipe_nested_unsupported' using errcode='22023'; end if;
  perform 1 from public.pronto_products p where p.business_id=p_business and p.branch_id=p_branch
-  and (p.id=p_product or p.id::text in(select el->>'product_id' from jsonb_array_elements(p_ingredients) el))
+  and (p.id=p_product or p.id::text in(select lower(el->>'product_id') from jsonb_array_elements(p_ingredients) el))
   order by p.id for share;
  select * into target from public.pronto_products p where p.id=p_product and p.business_id=p_business and p.branch_id=p_branch and p.active;
  if not found then raise exception 'restaurant_recipe_product_unavailable' using errcode='22023'; end if;
@@ -102,9 +102,10 @@ begin
   if not found then raise exception 'restaurant_recipe_invalid_ingredient' using errcode='22023'; end if;
   if exists(select 1 from pronto_private.restaurant_recipe_versions r where r.business_id=p_business and r.branch_id=p_branch
    and r.product_id=ingredient_id) then raise exception 'restaurant_recipe_nested_unsupported' using errcode='22023'; end if;
+  if jsonb_typeof(line->'unit') is distinct from 'string' then raise exception 'restaurant_recipe_invalid_unit' using errcode='22023'; end if;
   factor:=pronto_private.restaurant_recipe_unit_factor(line->>'unit',ingredient.unit);
   stock_qty:=qty*factor;
-  if factor is null or stock_qty<=0 or stock_qty>1000000 or (not ingredient.allow_fractional and stock_qty<>trunc(stock_qty)) then
+  if factor is null or stock_qty<=0 or stock_qty>1000000 or stock_qty<>round(stock_qty,3) or (not ingredient.allow_fractional and stock_qty<>trunc(stock_qty)) then
    raise exception 'restaurant_recipe_invalid_unit' using errcode='22023'; end if;
   -- Weighted cost of currently valid lots. Unknown/zero cost must never be silently treated as free.
   select case when count(*)>0 and bool_and(b.unit_cost_cents>0) then sum(b.qty*b.unit_cost_cents)/sum(b.qty) end
