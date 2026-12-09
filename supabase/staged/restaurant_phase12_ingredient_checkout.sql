@@ -373,7 +373,7 @@ declare
  v_qty numeric; v_kitchen boolean; v_status text; v_next text; v_payment text; v_cash bigint;
  v_total bigint; v_items jsonb; v_sale jsonb; v_payment_data jsonb; v_result jsonb;
  v_tab pronto_private.restaurant_tabs%rowtype; v_line pronto_private.restaurant_tab_items%rowtype;
- v_p public.pronto_products%rowtype; v_quote jsonb; v_reserved numeric;
+ v_p public.pronto_products%rowtype; v_quote jsonb; v_reserved numeric; v_recipe uuid;
 begin
  if jsonb_typeof(p_data) is distinct from 'object' or pg_column_size(p_data)>4096 then
   raise exception 'restaurant_invalid' using errcode='22023';
@@ -472,16 +472,19 @@ begin
    raise exception 'restaurant_invalid_item' using errcode='22023';
   end if;
   if exists(select 1 from public.pronto_businesses where id=v_business and business_type='restaurant') then
-   select coalesce(sum(i.quantity),0) into v_reserved
-   from pronto_private.restaurant_tab_items i join pronto_private.restaurant_tabs t on t.id=i.tab_id
-   where t.business_id=v_business and t.branch_id=v_branch and t.state='open'
-    and i.product_id=v_product and i.counter_status is distinct from 'cancelled';
-   if pronto_private.restaurant_order_stock(v_business,v_product,v_p.stock)<v_reserved+v_qty then
-    raise exception 'restaurant_order_unavailable' using errcode='22023';
+   v_recipe:=pronto_private.restaurant_active_recipe(v_business,v_branch,v_product);
+   if v_recipe is null then
+    v_reserved:=pronto_private.restaurant_ingredient_reserved(v_business,v_branch,v_product);
+    if pronto_private.restaurant_order_stock(v_business,v_product,v_p.stock)<v_reserved+v_qty then
+     raise exception 'restaurant_order_unavailable' using errcode='22023';
+    end if;
    end if;
   end if;
   insert into pronto_private.restaurant_tab_items(id,tab_id,product_id,product_name,quantity,unit,added_by,kitchen_status,kitchen_note,counter_status)
   values(v_id,v_tab_id,v_product,v_p.name,v_qty,v_p.unit,v_actor,v_status,v_note,case when not v_kitchen then 'pending' end);
+  if v_recipe is not null then
+   perform pronto_private.restaurant_reserve_ingredients(v_business,v_branch,v_id,v_recipe);
+  end if;
   return jsonb_build_object('id',v_id);
  when 'bill_request', 'bill_resume' then
   if p_action='bill_request' then
