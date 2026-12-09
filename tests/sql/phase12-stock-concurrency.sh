@@ -83,6 +83,29 @@ begin
   set constraints restaurant_reserved_stock_after_movement immediate;
   raise exception 'Reserved stock transferred';
  exception when invalid_parameter_value then if sqlerrm<>'restaurant_stock_reserved' then raise; end if; end;
+ -- A genuine physical loss must remain recordable even if a reservation exists.
+ declare revision_before integer; adjustment jsonb; restore jsonb;
+ begin
+  select revision into revision_before from public.pronto_products where id=p;
+  adjustment:=public.pronto_inventory_action('inventory_adjust',jsonb_build_object('business_id',b,'branch_id',f,'product_id',p,
+   'expected_revision',revision_before,'delta',-1,'reason','Fixture physical loss'));
+  if (adjustment->>'stock')::numeric is distinct from 0::numeric then raise exception 'Physical loss was not recorded'; end if;
+  begin
+   perform public.pronto_restaurant_action('item_add',jsonb_build_object('business_id',b,'branch_id',f,
+    'tab_id','12000000-0000-4000-8000-000000000009','operation_id',gen_random_uuid(),'product_id',p,'quantity','1','send_to_kitchen',false));
+   raise exception 'New reservation accepted after physical loss';
+  exception when invalid_parameter_value then if sqlerrm<>'restaurant_order_unavailable' then raise; end if; end;
+  reset role;
+  if not exists(select 1 from pronto_private.restaurant_tab_items where id=item and counter_status='pending')
+   or (select coalesce(sum(qty),0) from public.pronto_batches where product_id=p)<>0
+   or not exists(select 1 from public.pronto_audit_events where business_id=b and event='inventory.inventory_adjust'
+    and payload->>'product_id'=p::text and payload->>'reason'='Fixture physical loss')
+   then raise exception 'Loss did not preserve reservation or audit integrity'; end if;
+  set local role authenticated;
+  restore:=public.pronto_inventory_action('inventory_count',jsonb_build_object('business_id',b,'branch_id',f,'product_id',p,
+   'expected_revision',(adjustment->>'revision')::integer,'counted_qty',1,'reason','Fixture inventory recount'));
+  if (restore->>'stock')::numeric is distinct from 1::numeric then raise exception 'Inventory recount failed'; end if;
+ end;
  perform public.pronto_restaurant_action('counter_cancel',jsonb_build_object('business_id',b,'branch_id',f,'tab_id',t,'item_id',item,'reason','Fixture cancellation'));
  transfer:=(public.pronto_transfer_action('send',payload)->>'transfer_id')::uuid;
  set constraints restaurant_reserved_stock_after_movement immediate;
@@ -93,4 +116,4 @@ begin
 end $test$;
 rollback;
 SQL
-echo 'Concurrent reservation and transfer rollback passed'
+echo 'Concurrent reservation, transfer rollback and physical inventory reconciliation passed'
