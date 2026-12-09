@@ -1,4 +1,4 @@
-import {mountRestaurantReportPanel} from './restaurant-reports-ui.js';
+import {mountRestaurantReportPanel,restaurantReportDocumentData,restaurantReportCSV} from './restaurant-reports-ui.js';
 import {mountRecipePanel} from './restaurant-recipe-ui.js';
 import {createRestaurantGuestAdmin} from './restaurant-guest-admin.js';
 import {createRestaurantServiceAdmin} from './restaurant-service-admin.js';
@@ -183,11 +183,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   win.opener=null;win.document.write(glReportPrintHTML(r,branding,hash));win.document.close();
   fiscal={...fiscal,exportHistory:null};render();
  };
- const downloadBrandedExcel=async({title,period,summary=[],sections=[],filename,fiscalSource=null})=>{
+ const downloadBrandedExcel=async({title,period,summary=[],sections=[],filename,fiscalSource=null,isCurrent=()=>true})=>{
+  if(!isCurrent())throw Error('report_context_changed');
+  const documentBranding=branding;
   let logoPng=null;
-  if(branding?.logoPath){
+  if(documentBranding?.logoPath){
    try{
-    const signed=await client.documentLogoUrl(branding.logoPath);
+    const signed=await client.documentLogoUrl(documentBranding.logoPath);
     const response=await fetch(signed,{cache:'no-store'});
     if(!response.ok)throw Error('logo_fetch_failed');
     const image=await createImageBitmap(await response.blob());
@@ -201,7 +203,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     logoPng=new Uint8Array(await png.arrayBuffer());
    }catch{/* The report remains available if the private logo is temporarily unavailable. */}
   }
-  const bytes=buildBrandedXLSX({branding,title,period,summary,sections,logoPng});
+  if(!isCurrent())throw Error('report_context_changed');
+  const bytes=buildBrandedXLSX({branding:documentBranding,title,period,summary,sections,logoPng});
   if(fiscalSource)return fiscalDownloadBlob(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename,fiscalSource);
   const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const link=document.createElement('a');
@@ -379,7 +382,34 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(restaurantReportPanel&&view==='reports'&&grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)){
    const business=grant.id,branch=branchId;
    mountRestaurantReportPanel(restaurantReportPanel,{client,business,branch,signal,
-    isCurrent:()=>!accessBlocked&&grant.id===business&&branchId===branch&&view==='reports'&&grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)});
+    isCurrent:()=>!accessBlocked&&grant.id===business&&branchId===branch&&view==='reports'&&grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role),
+    onExport:async(format,snapshot,current)=>{
+     if(!current()||snapshot.business_id!==business||snapshot.branch_id!==branch)throw Error('restaurant_report_context');
+     const branchName=branches.find(b=>b.id===branch)?.name||'Filial';
+     const documentBranding=branding;
+     const businessName=grant.name;
+     const title='Relatório operacional de restaurante';
+     const payload=restaurantReportDocumentData(snapshot,branchName);
+     const filename='restaurante-'+snapshot.start+'-'+snapshot.end;
+     if(format==='xlsx'){
+      await downloadBrandedExcel({...payload,title,period:snapshot.start+' a '+snapshot.end,filename:filename+'.xlsx',isCurrent:current});
+     }else if(format==='csv'){
+      const url=URL.createObjectURL(new Blob([restaurantReportCSV(snapshot,branchName,businessName)],{type:'text/csv;charset=utf-8'}));
+      const a=document.createElement('a');a.href=url;a.download=filename+'.csv';document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+     }else if(format==='pdf'){
+      const win=window.open('','_blank');if(!win)throw Error('print_window_blocked');
+      try{
+       const logoUrl=documentBranding?.logoPath?await client.documentLogoUrl(documentBranding.logoPath):'';
+       if(!current())throw Error('restaurant_report_context');
+       const html=brandedDocumentHTML({...payload,branding:documentBranding,logoUrl,title,
+        subtitle:'Relatório interno · valores em meticais',scopeNote:'Documento não fiscal. Consulte as notas de interpretação.'}).replace('@page{size:A4;','@page{size:A4 landscape;');
+       win.document.open();win.document.write(html);win.document.close();
+       if(win.document.readyState==='complete'){if(!current())throw Error('restaurant_report_context');win.focus();win.print();}
+       else win.addEventListener('load',()=>{if(!current()){win.close();return;}win.focus();win.print();},{once:true});
+      }catch(error){win.close();throw error;}
+     }
+    }});
   }
   hydrateProductPhotos();
   syncCustomer();
