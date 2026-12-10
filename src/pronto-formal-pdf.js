@@ -33,11 +33,38 @@ export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false
   page.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x.toFixed(2)+' '+y.toFixed(2)+' Tm '+hex(s)+' Tj ET');
   y-=space;
  };
+ const table=(columns,rows)=>{
+  if(!Array.isArray(columns)||columns.length!==2||!Array.isArray(rows))throw Error('pdf_table_invalid');
+  const x=M+13,width=W-2*M-26,left=width*.32,right=width-left;
+  const draw=(values,header=false)=>{
+   const a=wrap(values[0],Math.floor((left-12)/6.6)),b=wrap(values[1],Math.floor((right-12)/6.6));
+   const count=Math.max(a.length,b.length,1);
+   for(let start=0;start<count;){
+    const room=Math.floor((y-M-38)/15);
+    if(room<2){next();if(!header)draw(columns,true);continue;}
+    const take=Math.min(count-start,Math.max(1,room-1)),height=take*15+10,top=y+3,base=top-height;
+    if(header)page.push('0.89 0.94 0.91 rg '+x.toFixed(2)+' '+base.toFixed(2)+' '+width.toFixed(2)+' '+height.toFixed(2)+' re f');
+    page.push('0.35 w 0.35 0.42 0.39 RG '+x.toFixed(2)+' '+base.toFixed(2)+' '+width.toFixed(2)+' '+height.toFixed(2)+' re S');
+    page.push((x+left).toFixed(2)+' '+base.toFixed(2)+' m '+(x+left).toFixed(2)+' '+top.toFixed(2)+' l S');
+    page.push('0.10 0.17 0.14 rg');
+    for(const [arr,offset] of [[a,0],[b,left]])for(let i=0;i<take;i++){
+     if(arr[start+i]===undefined)continue;
+     page.push('BT /'+(header?'F2':'F1')+' 10 Tf 1 0 0 1 '+(x+offset+6).toFixed(2)+' '+(top-13-i*15).toFixed(2)+' Tm '+hex(arr[start+i])+' Tj ET');
+    }
+    y=base-3;start+=take;
+    if(start<count){next();if(!header)draw(columns,true);}
+   }
+  };
+  if(y<M+105)next();draw(columns,true);rows.forEach(row=>draw(row));y-=12;
+ };
  wrap(title,40).forEach(s=>line(s,{size:16,bold:true,center:true,space:23}));
  if(subtitle)wrap(subtitle).forEach(s=>line(s,{size:10,center:true,space:16}));
  y-=12;
  for(const item of paragraphs){
   const p=typeof item==='string'?{text:item}:item;
+  if(p.pageBreak){if(page.length)next();continue;}
+  if(p.table){table(p.table.columns,p.table.rows);continue;}
+  if(p.bold&&y<M+95)next();
   wrap(p.text,p.bold?54:62).forEach(s=>line(s,{bold:!!p.bold}));y-=6;
  }
  if(signature){if(y<M+105)next();y-=20;line('________________________________',{center:true});line('Assinatura e carimbo',{center:true});}

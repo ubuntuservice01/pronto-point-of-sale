@@ -13,3 +13,9 @@ Referências: estrutura funcional e tipos documentais da memória Vendus (Março
 Auditar todos os renderizadores A4 e formatos comerciais, incluindo talão A4, compras, inventários, RH e extractos; preservar dados e totais originais. Reformular a memória descritiva com identificação do fabricante, versão, arquitectura, séries, integridade, IVA, contabilidade, auditoria, backups, offline, exportação e exemplares próprios marcados SEM VALIDADE FISCAL; publicação só após validação técnica. Completar quadros fiscais de emitente/adquirente e impostos por taxa. Implementar dossier completo, Word, anexos privados e historial por empresa, termos de licenciamento originais e revisão jurídica. Testar segurança, isolamento, PDF, multipágina, impressão e AT. Não anunciar homologação sem prova.
 
 O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportados são sinalizados. A validação visual e de PDF/A permanece pendente.
+
+## Segunda entrega
+- Corrige o marcador de cache de origem para manter compatibilidade com o build, que gera cache por fingerprint.
+- Formata a memória publicada com página inicial, índice, títulos e tabelas reais, mantendo o conteúdo e revisão de origem.
+- Reorganiza emitente, adquirente, totais e pagamento nos modelos fiscais em quadros fechados, com linhas em branco não contabilizadas.
+- Rascunho de revisão MD em docs/fiscal/MEMORIA-DESCRITIVA-REVISAO-15.md; nenhuma publicação ou migração automática.

@@ -2,6 +2,7 @@
 import {textDocumentPDF,downloadDocumentPDF} from './pronto-formal-pdf.js';
 import {manualCollection,normalizeManualList} from './software-manual.js';
 import {normalizeSoftwareMemory} from './software-memory.js';
+import {memoryDocument} from './software-memory-format.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const TAX_ROLES=Object.freeze(['owner','manager','finance']);
 export const TAX_FIELDS=Object.freeze([['company','Denominação social / nome do contribuinte',120],['nuit','NUIT (9 dígitos)',9],['address','Sede fiscal',220],['office','Direcção da Área Fiscal / UGC competente',120],['representative','Nome do representante legal',120],['position','Qualidade do representante',80],['responsible','Responsável pela administração do sistema informático',120],['place','Local',80],['date','Data do requerimento',10]]);
@@ -54,7 +55,7 @@ export function mountTaxAuthority(root,{client,isCurrent}){
    button.disabled=true;message('A preparar o documento publicado…');
    if(action==='memory'){
     const r=normalizeSoftwareMemory(await client.softwareMemory());
-    if(current())exportPDF({title:r.title,subtitle:'Ubuntu Service, Lda. | Revisão publicada '+r.revision+' | Para apreciação',paragraphs:[r.body]},'pronto-pos-memoria-descritiva-r'+r.revision+'.pdf');
+    if(current())exportPDF(memoryDocument(r),'pronto-pos-memoria-descritiva-r'+r.revision+'.pdf');
    }else if(['general','fiscal'].includes(action)){
     const chapters=manualCollection(normalizeManualList(await client.softwareManual()),action);
     if(!current())return;if(!chapters.length)throw Error('manual_unavailable');
