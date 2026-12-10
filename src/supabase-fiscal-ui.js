@@ -1,3 +1,4 @@
+import {DOCUMENT_GRID_CSS} from './pronto-document-format.js';
 import {vatCatalogSummary,vatCatalogRate} from './central-vat.js';
 import {SOFTWARE_BUILD,softwareVersionLabel} from './software-version.js';
 import {validateJournalLedger} from './fiscal-export-integrity.js';
@@ -50,7 +51,7 @@ export function fiscalDocumentBody(d){
  (preview?'<p>Documento de preparação. Não constitui factura ou recibo emitido.</p>':'')+'</article>';
 }
 export function fiscalDocumentPrintHTML(d){
- return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(fiscalLabel(d.document_type))+'</title><style>@page{size:A4;margin:16mm}body{font:12px Arial,sans-serif;color:#18232d;margin:24px}h2,h3{margin:16px 0 8px}p{line-height:1.5}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:5px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{margin:0}.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Imprimir / Guardar PDF</button>'+fiscalDocumentBody(d)+'</body></html>';
+ return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(fiscalLabel(d.document_type))+'</title><style>@page{size:A4;margin:25.4mm}body{font:12px Arial,sans-serif;color:#18232d;margin:24px}h2,h3{margin:16px 0 8px}p{line-height:1.5}table{width:100%;border-collapse:collapse}'+DOCUMENT_GRID_CSS+'.fiscal-document{border:1px solid #65736b;padding:12px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.fiscal-document th:first-child,.fiscal-document td:first-child{width:25%}.fiscal-document td:nth-child(n+2){text-align:right}@media print{body{margin:0}.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Imprimir / Guardar PDF</button>'+fiscalDocumentBody(d)+'</body></html>';
 }
 
 export function parseFiscalNoteAdjustments(entries){
@@ -500,7 +501,7 @@ export function glReportPrintHTML(r,branding={},sourceHash=''){
  const p=glReportDocumentData(r);branding=branding||{};
  p.summary.push(['Versão do cliente',softwareVersionLabel()],['Revisão Git',SOFTWARE_BUILD.revision||'Não confirmada']);
  if(sourceHash)p.summary.push(['SHA-256 dos dados de origem (não do PDF)',sourceHash]);
- return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(p.title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px Arial,sans-serif;color:#18232d}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}th,td{padding:5px;border-bottom:1px solid #aaa;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h2>'+esc(branding.displayName||'Pronto POS')+'</h2><p>'+esc(branding.nuit?'NUIT: '+branding.nuit:'')+' '+esc(branding.address||'')+'</p><h1>'+esc(p.title)+'</h1><p>'+esc(p.period)+'</p>'+p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+p.sections.map(s=>'<table><thead><tr>'+s.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</body></html>';
+ return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(p.title)+'</title><style>@page{size:A4 landscape;margin:25.4mm}body{font:12px Arial,sans-serif;color:#18232d}h1{font-size:20px}table{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}'+DOCUMENT_GRID_CSS+'body{border:1px solid #65736b;padding:10px}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h2>'+esc(branding.displayName||'Pronto POS')+'</h2><p>'+esc(branding.nuit?'NUIT: '+branding.nuit:'')+' '+esc(branding.address||'')+'</p><h1>'+esc(p.title)+'</h1><p>'+esc(p.period)+'</p>'+p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+p.sections.map(s=>'<table><thead><tr>'+s.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</body></html>';
 }
 export function renderGLReports(fiscal,role='owner'){
  if(role!=='owner')return '';

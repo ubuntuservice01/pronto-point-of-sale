@@ -1,0 +1,65 @@
+// Preparation only; never grants fiscal authorization or sends information to the AT.
+import {textDocumentPDF,downloadDocumentPDF} from './pronto-formal-pdf.js';
+import {manualCollection,normalizeManualList} from './software-manual.js';
+import {normalizeSoftwareMemory} from './software-memory.js';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const TAX_ROLES=Object.freeze(['owner','manager','finance']);
+export const TAX_FIELDS=Object.freeze([['company','Denominação social / nome do contribuinte',120],['nuit','NUIT (9 dígitos)',9],['address','Sede fiscal',220],['office','Direcção da Área Fiscal / UGC competente',120],['representative','Nome do representante legal',120],['position','Qualidade do representante',80],['responsible','Responsável pela administração do sistema informático',120],['place','Local',80],['date','Data do requerimento',10]]);
+export function normalizeTaxRequest(input){
+ const v=Object.fromEntries(TAX_FIELDS.map(([key,,max])=>{
+  const value=String(input?.[key]??'').trim();
+  if(!value||value.length>max||/[\x00-\x1f\x7f]/.test(value))throw Error('tax_fields_invalid');
+  return [key,value];
+ }));
+ if(!/^\d{9}$/.test(v.nuit))throw Error('tax_nuit_invalid');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date)||!Number.isFinite(Date.parse(v.date))||new Date(v.date).toISOString().slice(0,10)!==v.date)throw Error('tax_date_invalid');
+ return v;
+}
+export function taxRequestDocument(input,blank=false){
+ const v=blank?Object.fromEntries(TAX_FIELDS.map(([key])=>[key,key==='date'?'____/____/________':'________________________'])):normalizeTaxRequest(input);
+ return {title:'REQUERIMENTO',paragraphs:[
+ {text:'À Direcção-Geral de Impostos',bold:true},v.office,
+ 'Assunto: Pedido de autorização de utilização de programa informático de facturação.',
+ 'O contribuinte '+v.company+', com sede fiscal em '+v.address+', titular do NUIT '+v.nuit+', representado por '+v.representative+', na qualidade de '+v.position+', vem solicitar autorização para utilizar o software de facturação Pronto POS, desenvolvido pela Ubuntu Service, Lda., na emissão de facturas e documentos equivalentes.',
+ 'Para apreciação do pedido, junta-se a memória descritiva do programa. Solicita-se a análise nos termos da legislação aplicável, incluindo o Despacho de 22 de Dezembro de 2011, publicado no Boletim da República de 29 de Fevereiro de 2012, I Série, n.º 9, quando aplicável.',
+ 'O responsável pela administração do sistema informático é '+v.responsible+'.',
+ 'Pede deferimento.',v.place+', '+(blank?v.date:v.date.split('-').reverse().join('/'))+'.',{text:v.representative,bold:true}],signature:true};
+}
+export function renderTaxAuthority({grant,branding,today}){
+ if(!TAX_ROLES.includes(grant?.role))return '';
+ const values={company:grant.name||'',nuit:branding?.nuit||'',address:branding?.address||'',date:today||''};
+ return '<section class="shop-box" data-tax-authority><h2>Autoridade Tributária</h2><p class="shop-help">Prepare o pedido de autorização de utilização do Pronto POS. Os documentos não comprovam aprovação do software ou do contribuinte. A emissão oficial permanece sujeita aos controlos fiscais existentes.</p>'+
+ '<div class="shop-box"><h3>Requerimento de autorização</h3><p>Confirme os dados legais e fiscais, descarregue o PDF, imprima, assine e carimbe.</p>'+
+ '<form class="shop-form" data-tax-request autocomplete="off">'+TAX_FIELDS.map(([key,label,max])=>'<label>'+esc(label)+'<input name="'+key+'" required maxlength="'+max+'" value="'+esc(values[key]||'')+'"'+(key==='date'?' type="date"':key==='nuit'?' inputmode="numeric" pattern="[0-9]{9}"':'')+'></label>').join('')+
+ '<p class="shop-help">Os dados não são enviados à AT nem guardados automaticamente. Confirme a repartição competente antes da entrega.</p><button type="button" class="secondary" data-tax-action="preview">Pré-visualizar requerimento</button><button type="submit" class="shop-submit">Descarregar requerimento preenchido (PDF)</button><button type="button" data-tax-action="blank">Descarregar modelo em branco (PDF)</button></form><article data-tax-preview hidden style="white-space:pre-wrap;border:1px solid #65736b;padding:24px;font:12pt Times New Roman,serif;line-height:1.5"></article></div>'+
+ '<div class="shop-box"><h3>Documentação do software</h3><p>Consulte as revisões publicadas pela Ubuntu Service. Não equivalem a certificação.</p><button type="button" data-tax-action="memory">Descarregar memória descritiva (PDF)</button><button type="button" data-tax-action="general">Manual técnico e funcional (PDF)</button><button type="button" data-tax-action="fiscal">Manual de procedimentos fiscais (PDF)</button></div>'+
+ '<div class="shop-box"><h3>Como apresentar o pedido</h3><ol><li>Confirme os dados fiscais e a situação de aprovação do software.</li><li>Descarregue e assine o requerimento; junte a memória descritiva publicada.</li><li>Apresente o dossier junto da repartição competente.</li><li>Conserve o comprovativo e aguarde a decisão formal.</li></ol><p>O Pronto POS não submete o pedido automaticamente.</p></div><p role="status" aria-live="polite" data-tax-status></p></section>';
+}
+export function mountTaxAuthority(root,{client,isCurrent}){
+ const panel=root.querySelector('[data-tax-authority]');if(!panel)return;
+ const form=panel.querySelector('[data-tax-request]'),status=panel.querySelector('[data-tax-status]'),preview=panel.querySelector('[data-tax-preview]');
+ const current=()=>panel.isConnected&&isCurrent()&&!client.isScreenLocked?.();
+ const read=()=>Object.fromEntries(new FormData(form));
+ const message=s=>{if(current())status.textContent=s;};
+ const exportPDF=(doc,name)=>{if(current()){downloadDocumentPDF(textDocumentPDF(doc),name);message('Documento preparado. Confirme os dados antes da entrega.');}};
+ const fail=e=>message(e?.message==='pdf_unsupported_character'?'O documento contém caracteres não suportados. Contacte o apoio.':'Não foi possível preparar o documento. Confirme os dados e a ligação.');
+ form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();if(!current()||!form.reportValidity())return;try{exportPDF(taxRequestDocument(read()),'pronto-pos-requerimento.pdf');}catch(err){fail(err);}});
+ form.addEventListener('input',()=>{preview.hidden=true;preview.textContent='';});
+ panel.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-tax-action]');if(!button||!current()||button.disabled)return;
+  e.stopPropagation();const action=button.dataset.taxAction;
+  try{
+   if(action==='preview'){if(!form.reportValidity())return;const d=taxRequestDocument(read());preview.textContent=[d.title,...d.paragraphs.map(p=>typeof p==='string'?p:p.text),'________________________________','Assinatura e carimbo'].join('\n\n');preview.hidden=false;return;}
+   if(action==='blank'){exportPDF(taxRequestDocument({},true),'pronto-pos-requerimento-em-branco.pdf');return;}
+   button.disabled=true;message('A preparar o documento publicado…');
+   if(action==='memory'){
+    const r=normalizeSoftwareMemory(await client.softwareMemory());
+    if(current())exportPDF({title:r.title,subtitle:'Ubuntu Service, Lda. | Revisão publicada '+r.revision+' | Para apreciação',paragraphs:[r.body]},'pronto-pos-memoria-descritiva-r'+r.revision+'.pdf');
+   }else if(['general','fiscal'].includes(action)){
+    const chapters=manualCollection(normalizeManualList(await client.softwareManual()),action);
+    if(!current())return;if(!chapters.length)throw Error('manual_unavailable');
+    exportPDF({title:action==='general'?'Manual técnico e funcional':'Manual de procedimentos fiscais e contabilísticos',subtitle:'Pronto POS | Ubuntu Service, Lda.',paragraphs:chapters.flatMap(c=>[{text:c.title,bold:true},'Revisão '+c.revision,c.body])},'pronto-pos-manual-'+action+'.pdf');
+   }
+  }catch(err){fail(err);}finally{if(current())button.disabled=false;}
+ });
+}

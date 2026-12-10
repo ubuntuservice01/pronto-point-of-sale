@@ -1,3 +1,4 @@
+import {renderTaxAuthority} from './tax-authority.js';
 import {renderRestaurantReportSlot} from './restaurant-reports-ui.js';
 import {renderRestaurantEtaAdmin} from './restaurant-eta-admin.js';
 import {renderRestaurantLoyaltyAdmin} from './restaurant-loyalty-admin.js';
@@ -432,7 +433,9 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
      '<p class="shop-help">Ainda não há vendas suspensas. Pode guardar o carrinho para atender outro cliente.</p>')+
    '</section>');
 
- }else if(view==='assistant'){
+ }else if(view==='tax_authority'){
+   body=renderTaxAuthority({grant,branding,today});
+  }else if(view==='assistant'){
   body=renderProntoAI({history:aiHistory,busy:aiBusy,error:aiError,branchName:branch?.name,role:grant.role});
  }else if(view==='customers'||view==='debts'){
   body=renderCreditView({view,credit,role:grant.role,query:customerQuery,filter:debtFilter,session,selectedCustomerId});

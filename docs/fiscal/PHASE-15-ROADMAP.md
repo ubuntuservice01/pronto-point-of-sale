@@ -1,0 +1,15 @@
+# Fase 15 — Autoridade Tributária e documentos A4
+
+Referências: estrutura funcional e tipos documentais da memória Vendus (Março 2025), requerimento fornecido e princípios contratuais Siversa (Julho 2026). Não incorporar textos protegidos, marcas ou certificações de concorrentes. Confirmar legislação e procedimentos com a AT antes da submissão.
+
+## Primeira entrega
+- Módulo Autoridade Tributária para proprietário, gerente e financeiro, independente dos módulos opcionais.
+- Requerimento em branco ou preenchido, pré-visualização e download PDF A4 local; assinatura/carimbo manuais; sem submissão automática.
+- Memória e manuais: revisões publicadas via APIs autenticadas existentes.
+- Padrão A4: 25,4 mm nos quatro lados, bordas exteriores e divisórias completas, cabeçalhos repetidos, quadros de totais fechados. Talões térmicos não alterados.
+- Nenhuma alteração à autorização, numeração, impostos ou dados fiscais.
+
+## Pendências e aceitação
+Auditar todos os renderizadores A4 e formatos comerciais, incluindo talão A4, compras, inventários, RH e extractos; preservar dados e totais originais. Reformular a memória descritiva com identificação do fabricante, versão, arquitectura, séries, integridade, IVA, contabilidade, auditoria, backups, offline, exportação e exemplares próprios marcados SEM VALIDADE FISCAL; publicação só após validação técnica. Completar quadros fiscais de emitente/adquirente e impostos por taxa. Implementar dossier completo, Word, anexos privados e historial por empresa, termos de licenciamento originais e revisão jurídica. Testar segurança, isolamento, PDF, multipágina, impressão e AT. Não anunciar homologação sem prova.
+
+O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportados são sinalizados. A validação visual e de PDF/A permanece pendente.
