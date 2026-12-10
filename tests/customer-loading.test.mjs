@@ -32,7 +32,7 @@ test('Visible merchant screens and PIN contain no backend product or database na
   }
  }
 });
-test('Animated loader displays skeleton, illustrated shopkeeper and genuine progress',async()=>{
+test('Premium loader shows brand, indicative steps, POS artwork and genuine progress',async()=>{
  const previous=globalThis.document;
  let lastNode;
  const make=(tag)=>({
@@ -52,20 +52,27 @@ test('Animated loader displays skeleton, illustrated shopkeeper and genuine prog
  try{
   const loader=startProntoLoading();
   assert.equal(lastNode.querySelector('.pronto-load-number').textContent,'');
-  assert.match(lastNode.innerHTML,/pronto-load-ghost/);
-  assert.match(lastNode.innerHTML,/pronto-load-arm/);
-  assert.match(lastNode.innerHTML,/pronto-load-illustration/);
+  for(const text of [/Pronto POS/,/Menos complicações, mais negócio\./,/A preparar a sua loja/,/Isto pode levar alguns instantes\./,/Ubuntu Service, Lda\./,/pronto-load-printer/,/pronto-load-terminal/,/\/icon\.svg/])assert.match(lastNode.innerHTML,text);
+  assert.doesNotMatch(lastNode.innerHTML,/https?:\/\/(?!www\.w3\.org)/,'no external artwork');
+  assert.doesNotMatch(lastNode.innerHTML,/data-state="done"/,'no step claims completion before finish');
   await new Promise(r=>setTimeout(r,175));
   assert.ok(Number(lastNode.querySelector('.pronto-load-number').textContent.replace('%',''))<100);
   assert.equal(startProntoLoading(),loader,'reuse same loader across boot/auth');
+  assert.notEqual(lastNode.querySelector('[data-step="0"]').attributes.get('data-state'),'done');
   await loader.finish();
   assert.equal(lastNode.querySelector('.pronto-load-number').textContent,'100%');
+  assert.equal(lastNode.querySelector('[data-step="0"]').attributes.get('data-state'),'done');
   assert.equal(lastNode.isConnected,false);
   const next=startProntoLoading();
   const fresh=lastNode;
   next.cancel();
   assert.equal(fresh.isConnected,false);
   assert.notEqual(fresh.querySelector('.pronto-load-number').textContent,'100%');
+  const admin=startProntoLoading({title:'A preparar o seu painel',mode:'admin'});
+  assert.match(lastNode.innerHTML,/A preparar o seu painel/);
+  assert.match(lastNode.innerHTML,/Lojas e licenças/);
+  assert.doesNotMatch(lastNode.innerHTML,/Carregar produtos/);
+  admin.cancel();
  }finally{stopProntoLoading();globalThis.document=previous;}
 });
 test('PWA precaches loader and app never prints a fake completion on errors',()=>{
@@ -85,7 +92,7 @@ test('PWA precaches loader and app never prints a fake completion on errors',()=
  assert.match(sw,/src\/customer-copy\.js/);
  assert.match(source('index.html'),/src\/ui\/pronto-loading\.css/);
  const css=source('src/ui/pronto-loading.css');
- assert.match(css,/pronto-stock-arm/);
- assert.match(css,/pronto-skeleton-pulse/);
+ assert.match(css,/data-state="done"/);
+ assert.match(css,/prefers-contrast/);
  assert.match(css,/prefers-reduced-motion/);
 });
