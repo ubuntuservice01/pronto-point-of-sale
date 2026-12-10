@@ -150,3 +150,6 @@ O módulo Autoridade Tributária, em desenvolvimento na Fase 15, prepara requeri
 | Compra | Documento de compra: confirmar modelo implementado e natureza fiscal |
 
 Os exemplares devem ser gerados em ambiente de demonstração, assinalados SEM VALIDADE FISCAL e corresponder aos dados do renderizador. Não inserir números de certificação fictícios.
+
+### Exemplares disponíveis no módulo (Fase 15, por validar)
+Os seis exemplares são construídos a partir de dados sintéticos definidos em `src/fiscal-document-samples.js`. A pré-visualização de FT, FR, RC, NC e ND reutiliza o renderizador de documentos fiscais; a compra utiliza o renderizador comercial. O download directo utiliza o motor PDF A4 local, os mesmos valores, margens de 25,4 mm, linhas fechadas e marca SEM VALIDADE FISCAL. O recibo referencia e liquida FT DEMO/0001 sem gerar novo IVA; NC e ND referenciam a mesma factura e contêm motivo. O documento de compra é apenas um exemplo de registo comercial, não uma factura de fornecedor. Validar os exemplares e a impressão antes da publicação da memória. Não existem números de autorização ou dados de clientes reais nestes exemplos.

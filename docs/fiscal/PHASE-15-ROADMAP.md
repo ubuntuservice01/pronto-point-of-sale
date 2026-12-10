@@ -19,3 +19,9 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 - Formata a memória publicada com página inicial, índice, títulos e tabelas reais, mantendo o conteúdo e revisão de origem.
 - Reorganiza emitente, adquirente, totais e pagamento nos modelos fiscais em quadros fechados, com linhas em branco não contabilizadas.
 - Rascunho de revisão MD em docs/fiscal/MEMORIA-DESCRITIVA-REVISAO-15.md; nenhuma publicação ou migração automática.
+
+## Terceira entrega — exemplares demonstrativos
+- Seis modelos individuais FT, FR, RC, NC, ND e registo de compra, acessíveis no módulo AT.
+- Dados sintéticos, referências DEMO, sem NUIT reais, nenhuma chamada de emissão, numeração ou alteração de stock/contabilidade.
+- Pré-visualização dos cinco documentos pelo renderizador fiscal existente; compra pelo renderizador comercial. PDF directo partilha os mesmos valores fictícios, com grelha, margens e marca de água em todas as páginas.
+- Recibo liquida a FT de exemplo sem gerar novo IVA; NC/ND referenciam a FT; compra é registo ilustrativo, não factura de fornecedor. Taxa de 16% utilizada apenas como exemplo, não validação do regime.

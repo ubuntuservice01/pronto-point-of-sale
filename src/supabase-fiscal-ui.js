@@ -37,6 +37,7 @@ export function fiscalDocumentBody(d){
  return '<article class="fiscal-document">'+
  '<h2>'+esc(fiscalLabel(d.document_type))+'</h2>'+
  '<p><strong>'+esc(preview?'PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL':d.document_number)+'</strong></p>'+
+ (preview&&d.demonstrative===true?'<p class="fiscal-example-warning"><strong>EXEMPLAR DEMONSTRATIVO — SEM VALIDADE FISCAL</strong><br>Referência ilustrativa: '+esc(d.example_reference||'—')+' · Dados fictícios</p>':'')+
  '<p>Data de emissão: '+esc(d.document_date||'')+' · Moeda: '+esc(d.currency||'MZN')+'</p>'+
  (!preview?'<p>Série: '+esc(d.series_code||'—')+' · Número: '+esc(d.sequence_number||'—')+'</p>':'')+
  (pay.sale_date?'<p>Data da operação: '+esc(String(pay.sale_date).slice(0,10))+'</p>':'')+

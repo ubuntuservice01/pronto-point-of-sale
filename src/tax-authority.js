@@ -3,6 +3,7 @@ import {textDocumentPDF,downloadDocumentPDF} from './pronto-formal-pdf.js';
 import {manualCollection,normalizeManualList} from './software-manual.js';
 import {normalizeSoftwareMemory} from './software-memory.js';
 import {memoryDocument} from './software-memory-format.js';
+import {SAMPLE_TYPES,sampleDocumentPDF,samplePrintHTML} from './fiscal-document-samples.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const TAX_ROLES=Object.freeze(['owner','manager','finance']);
 export const TAX_FIELDS=Object.freeze([['company','Denominação social / nome do contribuinte',120],['nuit','NUIT (9 dígitos)',9],['address','Sede fiscal',220],['office','Direcção da Área Fiscal / UGC competente',120],['representative','Nome do representante legal',120],['position','Qualidade do representante',80],['responsible','Responsável pela administração do sistema informático',120],['place','Local',80],['date','Data do requerimento',10]]);
@@ -34,6 +35,7 @@ export function renderTaxAuthority({grant,branding,today}){
  '<form class="shop-form" data-tax-request autocomplete="off">'+TAX_FIELDS.map(([key,label,max])=>'<label>'+esc(label)+'<input name="'+key+'" required maxlength="'+max+'" value="'+esc(values[key]||'')+'"'+(key==='date'?' type="date"':key==='nuit'?' inputmode="numeric" pattern="[0-9]{9}"':'')+'></label>').join('')+
  '<p class="shop-help">Os dados não são enviados à AT nem guardados automaticamente. Confirme a repartição competente antes da entrega.</p><button type="button" class="secondary" data-tax-action="preview">Pré-visualizar requerimento</button><button type="submit" class="shop-submit">Descarregar requerimento preenchido (PDF)</button><button type="button" data-tax-action="blank">Descarregar modelo em branco (PDF)</button></form><article data-tax-preview hidden style="white-space:pre-wrap;border:1px solid #65736b;padding:24px;font:12pt Times New Roman,serif;line-height:1.5"></article></div>'+
  '<div class="shop-box"><h3>Documentação do software</h3><p>Consulte as revisões publicadas pela Ubuntu Service. Não equivalem a certificação.</p><button type="button" data-tax-action="memory">Descarregar memória descritiva (PDF)</button><button type="button" data-tax-action="general">Manual técnico e funcional (PDF)</button><button type="button" data-tax-action="fiscal">Manual de procedimentos fiscais (PDF)</button></div>'+
+ '<div class="shop-box"><h3>Exemplares de documentos comerciais</h3><p class="shop-help">Modelos ilustrativos com dados fictícios, sem validade fiscal. A pré-visualização abre o modelo de impressão do sistema; o PDF é descarregado directamente com o padrão A4.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+SAMPLE_TYPES.map(([id,title])=>'<section class="shop-box" style="margin:0"><h4>'+esc(title)+'</h4><p>SEM VALIDADE FISCAL</p><button type="button" data-tax-action="sample-preview" data-tax-sample="'+esc(id)+'">Pré-visualizar</button><button type="button" data-tax-action="sample-pdf" data-tax-sample="'+esc(id)+'">Descarregar PDF</button></section>').join('')+'</div></div>'+
  '<div class="shop-box"><h3>Como apresentar o pedido</h3><ol><li>Confirme os dados fiscais e a situação de aprovação do software.</li><li>Descarregue e assine o requerimento; junte a memória descritiva publicada.</li><li>Apresente o dossier junto da repartição competente.</li><li>Conserve o comprovativo e aguarde a decisão formal.</li></ol><p>O Pronto POS não submete o pedido automaticamente.</p></div><p role="status" aria-live="polite" data-tax-status></p></section>';
 }
 export function mountTaxAuthority(root,{client,isCurrent}){
@@ -51,6 +53,16 @@ export function mountTaxAuthority(root,{client,isCurrent}){
   e.stopPropagation();const action=button.dataset.taxAction;
   try{
    if(action==='preview'){if(!form.reportValidity())return;const d=taxRequestDocument(read());preview.textContent=[d.title,...d.paragraphs.map(p=>typeof p==='string'?p:p.text),'________________________________','Assinatura e carimbo'].join('\n\n');preview.hidden=false;return;}
+   if(action==='sample-pdf'){
+    const type=button.dataset.taxSample;
+    downloadDocumentPDF(sampleDocumentPDF(type),'pronto-pos-exemplar-'+type.toLowerCase()+'.pdf');
+    message('Exemplar preparado. Não tem validade fiscal.');return;
+   }
+   if(action==='sample-preview'){
+    const html=samplePrintHTML(button.dataset.taxSample);
+    const win=window.open('','_blank');if(!win){message('Permita a abertura de janelas para pré-visualizar.');return;}
+    win.opener=null;win.document.write(html);win.document.close();return;
+   }
    if(action==='blank'){exportPDF(taxRequestDocument({},true),'pronto-pos-requerimento-em-branco.pdf');return;}
    button.disabled=true;message('A preparar o documento publicado…');
    if(action==='memory'){
