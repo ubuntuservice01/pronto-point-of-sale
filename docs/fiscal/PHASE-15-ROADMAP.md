@@ -31,3 +31,8 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 - Reutiliza o gerador ZIP/CRC-32 do exportador Excel e o motor PDF existente. Sem transferência de dados do formulário ou alteração de autorização.
 - Geração integral ou nenhuma descarga; se faltar uma das colecções publicadas, se a sessão/empresa mudar ou se o formulário for alterado durante a consulta, não descarregar o dossier desactualizado.
 - Validação de conteúdo, nomes, CRC-32, directório ZIP e permissões incluída nos testes. Validar PDFs reais e browser antes de publicar.
+
+## Quinta entrega — Meu Processo Fiscal
+- Comprovativos PDF privados (até 2 MiB, 10 versões por tipo), encadeados por revisão, referência e SHA-256, histórico de decisões do Super Admin.
+- Arquivo em bytea no esquema privado PostgreSQL; nenhum URL público; leitura e descarga autorizadas no servidor, sessão Auth existente e vínculo/horário activos. Revisões administrativas não alteram autorização de emissão. Substituição de evidência anterior invalida etapas posteriores para o estado actual, preservando o histórico.
+- SQL em docs/sql/pronto_tax_process.sql (não instalado). Interface integrada no módulo AT e central de conformidade por empresa. Sem renderizar PDFs de terceiros inline; validar malware, retenção, quotas e capacidade antes do lançamento. Não é verificação de assinatura digital ou autenticidade de comprovativos.

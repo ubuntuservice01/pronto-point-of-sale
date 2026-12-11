@@ -3,6 +3,7 @@ import {textDocumentPDF,downloadDocumentPDF} from './pronto-formal-pdf.js';
 import {taxManualDocument,buildTaxDossier,downloadTaxDossier} from './tax-dossier.js';
 import {normalizeSoftwareMemory} from './software-memory.js';
 import {memoryDocument} from './software-memory-format.js';
+import {renderTaxProcessShell,mountTaxProcess} from './tax-process.js';
 import {SAMPLE_TYPES,sampleDocumentPDF,samplePrintHTML} from './fiscal-document-samples.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const TAX_ROLES=Object.freeze(['owner','manager','finance']);
@@ -31,6 +32,7 @@ export function renderTaxAuthority({grant,branding,today}){
  if(!TAX_ROLES.includes(grant?.role))return '';
  const values={company:grant.name||'',nuit:branding?.nuit||'',address:branding?.address||'',date:today||''};
  return '<section class="shop-box" data-tax-authority><h2>Autoridade Tributária</h2><p class="shop-help">Prepare o pedido de autorização de utilização do Pronto POS. Os documentos não comprovam aprovação do software ou do contribuinte. A emissão oficial permanece sujeita aos controlos fiscais existentes.</p>'+
+ (grant.id?renderTaxProcessShell(grant.id):'')+
  '<div class="shop-box"><h3>Requerimento de autorização</h3><p>Confirme os dados legais e fiscais, descarregue o PDF, imprima, assine e carimbe.</p>'+
  '<form class="shop-form" data-tax-request autocomplete="off">'+TAX_FIELDS.map(([key,label,max])=>'<label>'+esc(label)+'<input name="'+key+'" required maxlength="'+max+'" value="'+esc(values[key]||'')+'"'+(key==='date'?' type="date"':key==='nuit'?' inputmode="numeric" pattern="[0-9]{9}"':'')+'></label>').join('')+
  '<p class="shop-help">Os dados não são enviados à AT nem guardados automaticamente. Confirme a repartição competente antes da entrega.</p><button type="button" class="secondary" data-tax-action="preview">Pré-visualizar requerimento</button><button type="submit" class="shop-submit">Descarregar requerimento preenchido (PDF)</button><button type="button" data-tax-action="blank">Descarregar modelo em branco (PDF)</button></form><article data-tax-preview hidden style="white-space:pre-wrap;border:1px solid #65736b;padding:24px;font:12pt Times New Roman,serif;line-height:1.5"></article></div>'+
@@ -39,8 +41,9 @@ export function renderTaxAuthority({grant,branding,today}){
  '<div class="shop-box"><h3>Exemplares de documentos comerciais</h3><p class="shop-help">Modelos ilustrativos com dados fictícios, sem validade fiscal. A pré-visualização abre o modelo de impressão do sistema; o PDF é descarregado directamente com o padrão A4.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+SAMPLE_TYPES.map(([id,title])=>'<section class="shop-box" style="margin:0"><h4>'+esc(title)+'</h4><p>SEM VALIDADE FISCAL</p><button type="button" data-tax-action="sample-preview" data-tax-sample="'+esc(id)+'">Pré-visualizar</button><button type="button" data-tax-action="sample-pdf" data-tax-sample="'+esc(id)+'">Descarregar PDF</button></section>').join('')+'</div></div>'+
  '<div class="shop-box"><h3>Como apresentar o pedido</h3><ol><li>Confirme os dados fiscais e a situação de aprovação do software.</li><li>Descarregue e assine o requerimento; junte a memória descritiva publicada.</li><li>Apresente o dossier junto da repartição competente.</li><li>Conserve o comprovativo e aguarde a decisão formal.</li></ol><p>O Pronto POS não submete o pedido automaticamente.</p></div><p role="status" aria-live="polite" data-tax-status></p></section>';
 }
-export function mountTaxAuthority(root,{client,isCurrent}){
+export function mountTaxAuthority(root,{client,isCurrent,business}){
  const panel=root.querySelector('[data-tax-authority]');if(!panel)return;
+ mountTaxProcess(panel.querySelector('[data-tax-process]'),{client,business,isCurrent});
  const form=panel.querySelector('[data-tax-request]'),status=panel.querySelector('[data-tax-status]'),preview=panel.querySelector('[data-tax-preview]');
  const current=()=>panel.isConnected&&isCurrent()&&!client.isScreenLocked?.();
  const read=()=>Object.fromEntries(new FormData(form));

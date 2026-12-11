@@ -373,7 +373,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   if(view==='tax_authority'){
    const business=grant.id,branch=branchId;
-   mountTaxAuthority(root,{client,isCurrent:()=>!signal.aborted&&!accessBlocked&&grant.id===business&&branchId===branch&&view==='tax_authority'&&authorizedView('tax_authority')});
+   mountTaxAuthority(root,{client,business,isCurrent:()=>!signal.aborted&&!accessBlocked&&grant.id===business&&branchId===branch&&view==='tax_authority'&&authorizedView('tax_authority')});
   }
   void operationsCharts.sync();
   guestAdmin?.render();serviceAdmin?.render();restaurantCheckout?.render();

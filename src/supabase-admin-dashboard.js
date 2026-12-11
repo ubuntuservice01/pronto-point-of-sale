@@ -5,6 +5,7 @@ import {renderAdminFiscalControl,fiscalControlInput} from './central-fiscal-cont
 import {renderAdminPGCCatalog,filterPGC,renderPGCRows,reviewPGCInput} from './central-pgc.js';
 import {renderAdminVATCatalog,scheduleVATInput} from './central-vat.js';
 import {renderFiscalCompliance,complianceRecordInput} from './admin-fiscal-compliance.js';
+import {mountTaxProcess} from './tax-process.js';
 import {renderManualEditor,manualCollection} from './software-manual.js';
 import {renderMemoryEditor} from './software-memory.js';
 import {merchantState,merchantStates,merchantOutcome} from './admin-merchant-lifecycle.js';
@@ -96,6 +97,13 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
   search.setAttribute('aria-label',tab==='members'?'Pesquisar utilizadores':'Pesquisar comerciantes');
   const query=tab==='businesses'||tab==='members'?search.value:'';
   content.innerHTML=tab==='restaurant_premium'?renderRestaurantPremiumAdmin(premiumLicenses):tab==='fiscal_control'?renderAdminFiscalControl(fiscalControl,fiscalControlFilter):tab==='pgc_catalog'?renderAdminPGCCatalog(pgcCatalog):tab==='vat_catalog'?renderAdminVATCatalog(vatCatalog):tab==='compliance'?renderFiscalCompliance(compliance):tab==='documentation'?'<div class="pronto-admin-panel"><h2>Documentação do Pronto POS</h2><button type="button" data-documentation-view="memory" aria-pressed="'+(documentationView==='memory')+'">Memória descritiva</button> <button type="button" data-documentation-view="manual" aria-pressed="'+(documentationView==='manual')+'">Manual técnico e funcional</button> <button type="button" data-documentation-view="fiscal" aria-pressed="'+(documentationView==='fiscal')+'">Procedimentos fiscais e contabilísticos</button></div>'+(documentationView==='memory'?renderMemoryEditor(memory):renderManualEditor(manual,manualKey,documentationView==='fiscal'?'fiscal':'general')):renderUbuntuAdminTab(tab,data,{query,insights:insights||{},trials,businessFilter})+renderProvisioningForms(tab,data);
+  if(tab==='compliance'&&compliance){
+   for(const panel of content.querySelectorAll('[data-tax-process]')){
+    const b=compliance.businesses.find(x=>x.business_id===panel.dataset.taxProcess);if(!b)continue;
+    mountTaxProcess(panel,{client,business:b.business_id,admin:true,readOnly:b.archived,
+     isCurrent:()=>tab==='compliance'&&root.contains(panel)&&!busy&&compliance?.businesses.some(x=>x.business_id===b.business_id)});
+   }
+  }
   if(tab==='businesses')content.insertAdjacentHTML('afterbegin',renderAdminAnnouncementForm(globalAnnouncement)+renderAdminHrActivation(data.businesses,hrSettings));
   tabs.forEach(button=>{
    const selected=button.dataset.adminTab===tab;
