@@ -58,6 +58,7 @@ export function fiscalDocumentBody(d){
   [note?'Total a rectificar':'Total',fiscalMoney(d.total_cents)]
  ])+
  (note?'<p>Rectificação fiscal; não constitui por si só um pagamento ou reembolso.</p>':fiscalPairs('Pagamento',[['Método',fiscalMethod(pay.method)],['Valor',fiscalMoney(pay.amount_cents)]]))+
+ (['FT','FR','NC','ND'].includes(d.document_type)?'<p class="fiscal-processing-mention">'+(preview?'Menção prevista: ':'')+'Processada por computador — Pronto POS.</p>':'')+
  (preview?'<p>Documento de preparação. Não constitui factura ou recibo emitido.</p>':'')+'</article>';
 }
 export function fiscalDocumentPrintHTML(d){

@@ -9,7 +9,7 @@ const amount=n=>money(n).replace(/ MT$/,'');
 const qty=n=>String(n);
 const line=(description,quantity,unit,rate=1600)=>{
  const net=quantity*unit,vat=Math.round(net*rate/10000);
- return {description,qty:quantity,unit_net_price_cents:unit,discount_cents:0,net_cents:net,rate_bps:rate,vat_cents:vat,total_cents:net+vat};
+ return {description,qty:quantity,unit_price_cents:unit,unit_net_price_cents:unit,discount_cents:0,net_cents:net,rate_bps:rate,vat_cents:vat,total_cents:net+vat};
 };
 const demoSeller=()=>({name:'Empresa Demonstração, Lda. (fictícia)',nuit:'NÃO REAL — EXEMPLO',address:'Lichinga, Niassa (exemplo)',branch:'Balcão principal'});
 const demoBuyer=()=>({name:'Cliente Demonstração (fictício)',nuit:'NÃO REAL — EXEMPLO',address:'Niassa (exemplo)'});
@@ -19,7 +19,7 @@ const total=(rows,key)=>rows.reduce((n,r)=>n+r[key],0);
 export function sampleDocument(type){
  if(!labels.has(type))throw Error('unknown_sample_type');
  const receipt=type==='RC',note=['NC','ND'].includes(type),purchase=type==='COMPRA';
- const rows=receipt?[{description:'Liquidação integral da factura FT DEMO/0001',qty:1,discount_cents:0,net_cents:0,vat_cents:0,rate_bps:0,total_cents:156600}]:
+ const rows=receipt?[{description:'Liquidação integral da factura FT DEMO/0001',qty:1,discount_cents:0,net_cents:156600,vat_cents:0,rate_bps:0,total_cents:156600}]:
  type==='NC'?[line('Devolução de uma unidade do Produto A',1,50000)]:
  type==='ND'?[line('Rectificação adicional do preço do Produto B',1,5000)]:
  purchase?[line('Mercadoria para revenda A',3,30000),line('Mercadoria para revenda B',2,15000)]:invoiceLines();
@@ -33,7 +33,7 @@ export function sampleDocument(type){
   ...(receipt||note?{original_document_number:'FT DEMO/0001'}:{}),
   ...(note?{correction_reason:type==='NC'?'Devolução parcial de mercadoria':'Correcção de valor da factura original'}:{}),
   payment_snapshot:{method:type==='FT'||purchase?'credit':receipt||type==='FR'?'cash':undefined,amount_cents:receipt||type==='FR'?gross:0,
-   ...(receipt?{paid_at:'2026-12-10'}:{}),...(!receipt&&!purchase?{tax_regime:'vat_registered'}:{})}
+   ...(receipt?{paid_at:'2026-12-10',settlement_only:true}:{}),...(receipt||note?{original_document_number:'FT DEMO/0001'}:{}),...(!receipt&&!purchase?{tax_regime:'vat_registered'}:{})}
  };
 }
 const cells=(d,l)=>{
@@ -69,7 +69,7 @@ export function samplePDFModel(type){
   ...(receipt?['Liquidação de factura anterior; não representa nova venda nem novo IVA.']:[]),
   ...(note?['Rectificação do documento original; não constitui pagamento ou reembolso.']:[]),
   ...(purchase?['Modelo ilustrativo de registo comercial de compra. Não é factura do fornecedor nem prova de dedução de IVA.']:[]),
-  'Pronto POS — Ubuntu Service, Lda. | Dados inteiramente fictícios.'
+  ['FT','FR','NC','ND'].includes(type)?'Menção prevista: Processada por computador — Pronto POS.':'Pronto POS — Ubuntu Service, Lda. | Dados inteiramente fictícios.'
  ];
  return {title:labels.get(type).toUpperCase(),subtitle:'EXEMPLAR DEMONSTRATIVO — SEM VALIDADE FISCAL',paragraphs,compact:true,watermark:'SEM VALIDADE FISCAL'};
 }
