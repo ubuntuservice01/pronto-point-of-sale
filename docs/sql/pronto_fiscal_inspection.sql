@@ -67,12 +67,12 @@ $$;
 
 -- Dedicated accounts cannot be assigned active merchant or Super Admin privileges.
 create function pronto_private.inspection_no_commercial_role() returns trigger
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 begin
  if new.active and exists(select 1 from auth.users u where u.id=new.user_id and u.raw_app_meta_data->>'pronto_fiscal_inspector'='true')
  then raise exception 'inspection_dedicated_account' using errcode='42501';end if;
  return new;
-end $;
+end $$;
 revoke all on function pronto_private.inspection_no_commercial_role() from public,anon,authenticated,service_role;
 create trigger inspection_no_merchant_membership before insert or update on public.pronto_memberships
 for each row execute function pronto_private.inspection_no_commercial_role();
