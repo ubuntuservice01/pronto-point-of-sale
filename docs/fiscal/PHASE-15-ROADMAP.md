@@ -45,3 +45,7 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 ## Sétima entrega — auditoria de apresentação PDF
 - Renderização real, com Poppler, dos seis exemplares directos A4 do commit b7e5798 (blobs confirmados por hash), e teste com sequências longas de W/M. Detectadas quebras em cabeçalhos, montantes e moeda; corrigidas com métricas WinAnsi de Times, largura real das células, moeda indicada no cabeçalho, alinhamento e espaçamento. Os seis modelos corrigidos mantiveram uma página A4 e quadros fechados em nova renderização local.
 - O teste local isolou o gerador PDF; HTML/print do browser e memória/manuais publicados exigem QA separado. Não representa aprovação AT. SQL de comprovativos ainda não instalado: validar autenticação real, isolamento, retenção e tratamento de PDFs não confiáveis antes de activar.
+
+## Oitava entrega — preparação de instalação segura
+- Arquivo com activação fechada por defeito, independente da emissão fiscal. Consulta autorizada possível, mas anexos, descargas e decisões bloqueados até aprovação de segurança, análise de ficheiros e política de conservação.
+- Verifica sessões expiradas e revogadas; valida permissões, separação admin/comerciante, isolamento, ordem dos comprovativos, conflito de revisões, hash SHA-256, revisão e imutabilidade numa subtransacção revertida durante instalação. Nenhum documento de teste permanece. As sessões existentes são usadas apenas como contexto de teste, sem expor IDs ou credenciais.

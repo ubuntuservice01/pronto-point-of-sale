@@ -11,7 +11,7 @@ const txt=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().lengt
 export function normalizeTaxProcess(r,business){
  if(!uuid(business)||r?.business_id!==business||!uint(r.revision)||!Object.hasOwn(stages,r.stage)||
   !['signed','submitted','response'].every(k=>typeof r[k]==='boolean')||r.submitted&&!r.signed||r.response&&!r.submitted||
-  !Array.isArray(r.events)||r.events.length>60)throw Error('tax_process_response_invalid');
+  typeof r.archive_enabled!=='boolean'||!Array.isArray(r.events)||r.events.length>60)throw Error('tax_process_response_invalid');
  let prev=Infinity;
  for(const e of r.events){
   if(!uint(e.revision)||e.revision===0||e.revision>=prev||!uuid(e.actor_id)||!txt(e.reference,3,200)||!Number.isFinite(Date.parse(e.created_at)))throw Error('tax_process_response_invalid');
@@ -51,19 +51,21 @@ export function renderTaxProcessShell(business,admin=false){
  return '<section class="shop-box" data-tax-process="'+esc(business)+'"><h3>'+(admin?'Comprovativos do processo fiscal':'Meu Processo Fiscal')+'</h3><p>Consulta e acompanhamento administrativo. Não autoriza emissão fiscal nem confirma a autenticidade de documentos da AT.</p><button type="button" data-tax-process-load>Consultar / actualizar processo</button><p role="status" aria-live="polite" data-tax-process-status></p><div data-tax-process-content></div></section>';
 }
 export function renderTaxProcess(r,admin=false,readOnly=false){
+ const archiveEnabled=r.archive_enabled===true;
  const flags=[['Requerimento assinado',r.signed],['Comprovativo da entrega',r.submitted],['Resposta da AT',r.response]];
  const options=Object.entries(TAX_EVIDENCE).filter(([k])=>k==='signed_request'||k==='submission_receipt'&&r.signed||k==='at_authorization'&&r.submitted);
  const reviewOptions=Object.entries(decisions).filter(([k])=>k==='corrections_required'||k==='under_review'&&r.submitted&&!r.response||k==='reviewed'&&r.response);
  return '<p><strong>Estado: '+esc(stages[r.stage])+'</strong> · Revisão '+esc(r.revision)+'</p><ol>'+flags.map(([label,ok])=>'<li>'+esc(label)+': '+(ok?'Anexado':'Pendente')+'</li>').join('')+'</ol>'+
- (!admin&&!readOnly?'<form class="shop-form" data-tax-evidence><label>Tipo de comprovativo<select name="kind">'+options.map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Referência do documento<input name="reference" minlength="3" maxlength="200" required></label><label>Ficheiro PDF (até 2 MB)<input type="file" name="file" accept="application/pdf,.pdf" required></label><p>Uma nova versão de um documento anterior torna os comprovativos seguintes desactualizados. As versões anteriores permanecem no histórico. Não anexe documentos de terceiros.</p><button type="submit">Anexar comprovativo</button></form>':'')+
- (admin&&!readOnly&&r.signed?'<form data-tax-review><label>Decisão<select name="decision">'+reviewOptions.map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Referência analisada<input name="reference" minlength="3" maxlength="200" required></label><label>Observações<textarea name="reason" minlength="10" maxlength="1000" required rows="3"></textarea></label><p>Conferir a autenticidade pelos canais competentes antes de registar a análise. Não altera a autorização de emissão.</p><button type="submit">Registar decisão administrativa</button></form>':'')+
+ (!archiveEnabled?'<p role="status"><strong>Arquivo de comprovativos ainda não activado.</strong> A consulta do processo está disponível. O envio e a descarga dependem da validação de segurança e conservação de ficheiros.</p>':'')+
+ (!admin&&!readOnly&&archiveEnabled?'<form class="shop-form" data-tax-evidence><label>Tipo de comprovativo<select name="kind">'+options.map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Referência do documento<input name="reference" minlength="3" maxlength="200" required></label><label>Ficheiro PDF (até 2 MB)<input type="file" name="file" accept="application/pdf,.pdf" required></label><p>Uma nova versão de um documento anterior torna os comprovativos seguintes desactualizados. As versões anteriores permanecem no histórico. Não anexe documentos de terceiros.</p><button type="submit">Anexar comprovativo</button></form>':'')+
+ (admin&&!readOnly&&archiveEnabled&&r.signed?'<form data-tax-review><label>Decisão<select name="decision">'+reviewOptions.map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Referência analisada<input name="reference" minlength="3" maxlength="200" required></label><label>Observações<textarea name="reason" minlength="10" maxlength="1000" required rows="3"></textarea></label><p>Conferir a autenticidade pelos canais competentes antes de registar a análise. Não altera a autorização de emissão.</p><button type="submit">Registar decisão administrativa</button></form>':'')+
  '<h4>Histórico do processo</h4>'+(r.events.length?'<div style="overflow:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>'+['Revisão / data','Documento / decisão','Referência','Operador','Acção'].map(x=>'<th style="border:1px solid #65736b;padding:6px">'+x+'</th>').join('')+'</tr></thead><tbody>'+r.events.map(e=>'<tr>'+[
   esc(e.revision)+'<br>'+esc(date(e.created_at)),esc(e.kind==='admin_review'?decisions[e.decision]:TAX_EVIDENCE[e.kind])+(e.reason?'<p>'+esc(e.reason)+'</p>':''),
   esc(e.reference),esc(e.actor_id),
-  e.kind==='admin_review'?'—':'<button type="button" data-tax-evidence-download="'+e.revision+'">Descarregar PDF</button>'
+  e.kind==='admin_review'||!archiveEnabled?'—':'<button type="button" data-tax-evidence-download="'+e.revision+'">Descarregar PDF</button>'
  ].map(v=>'<td style="border:1px solid #65736b;padding:6px;overflow-wrap:anywhere">'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>Ainda não existem comprovativos registados.</p>');
 }
-const messages={tax_process_conflict:'O processo foi alterado noutra sessão. Actualize antes de repetir.',tax_process_limit:'Limite de versões atingido. Contacte o apoio.',tax_process_order:'Confirme primeiro os comprovativos anteriores.',tax_process_invalid_pdf:'Seleccione um PDF válido até 2 MB.',tax_process_forbidden:'Não tem acesso a este processo.',tax_process_integrity_invalid:'O ficheiro não passou na verificação de integridade.'};
+const messages={tax_process_archive_disabled:'Arquivo de comprovativos ainda não activado.',tax_process_conflict:'O processo foi alterado noutra sessão. Actualize antes de repetir.',tax_process_limit:'Limite de versões atingido. Contacte o apoio.',tax_process_order:'Confirme primeiro os comprovativos anteriores.',tax_process_invalid_pdf:'Seleccione um PDF válido até 2 MB.',tax_process_forbidden:'Não tem acesso a este processo.',tax_process_integrity_invalid:'O ficheiro não passou na verificação de integridade.'};
 export function mountTaxProcess(panel,{client,business,admin=false,readOnly=false,isCurrent,auto=false}){
  if(!panel||panel.dataset.taxProcess!==business||!uuid(business)||panel.dataset.taxProcessMounted)return;
  panel.dataset.taxProcessMounted='true';
@@ -103,7 +105,7 @@ export function mountTaxProcess(panel,{client,business,admin=false,readOnly=fals
  });
  panel.addEventListener('submit',e=>{
   const form=e.target.closest('form[data-tax-evidence],form[data-tax-review]');if(!form)return;
-  e.preventDefault();e.stopPropagation();if(!state||readOnly||!current()||busy)return;
+  e.preventDefault();e.stopPropagation();if(!state?.archive_enabled||readOnly||!current()||busy)return;
   const fd=new FormData(form),reference=String(fd.get('reference')||'').trim(),expected=state.revision;
   if(!txt(reference,3,200))return say('Preencha a referência do documento.');
   const review=form.hasAttribute('data-tax-review');if(review!==admin)return;

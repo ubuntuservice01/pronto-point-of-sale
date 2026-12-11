@@ -6,7 +6,7 @@ import {normalizeTaxProcess,renderTaxProcess,renderTaxProcessShell,taxProcessFil
 import {renderTaxAuthority} from '../src/tax-authority.js';
 const business='11111111-1111-4111-8111-111111111111',actor='22222222-2222-4222-8222-222222222222';
 const bytes=new TextEncoder().encode('%PDF-1.4\n%%EOF\n'),sha256=createHash('sha256').update(bytes).digest('hex');
-const state={business_id:business,revision:1,signed:true,submitted:false,response:false,stage:'signed',events:[{revision:1,kind:'signed_request',reference:'<script>test</script>',created_at:'2026-12-11T00:00:00Z',sha256,bytes:bytes.length,decision:null,reason:null,actor_id:actor}]};
+const state={business_id:business,revision:1,archive_enabled:true,signed:true,submitted:false,response:false,stage:'signed',events:[{revision:1,kind:'signed_request',reference:'<script>test</script>',created_at:'2026-12-11T00:00:00Z',sha256,bytes:bytes.length,decision:null,reason:null,actor_id:actor}]};
 test('tenant scoped state and safe markup; merchant and admin controls separated',()=>{
  assert.equal(normalizeTaxProcess(state,business),state);
  assert.throws(()=>normalizeTaxProcess(state,actor));
@@ -17,6 +17,7 @@ test('tenant scoped state and safe markup; merchant and admin controls separated
  const admin=renderTaxProcess(state,true);assert.match(admin,/data-tax-review/);assert.doesNotMatch(admin,/value="reviewed"/);
  assert.doesNotMatch(renderTaxProcess(state,true,true),/data-tax-review/);
  assert.match(renderTaxProcessShell(business),/Meu Processo Fiscal/);
+ const disabled=renderTaxProcess({...state,archive_enabled:false});assert.match(disabled,/ainda não activado/);assert.doesNotMatch(disabled,/data-tax-evidence|data-tax-evidence-download/);
  assert.match(renderTaxAuthority({grant:{id:business,role:'owner',name:'Teste'}}),/Meu Processo Fiscal/);
  assert.equal(renderTaxAuthority({grant:{id:business,role:'cashier'}}),'');
 });
@@ -35,7 +36,7 @@ test('SQL keeps private evidence separate from fiscal release and scopes every o
  const sql=readFileSync(new URL('../docs/sql/pronto_tax_process.sql',import.meta.url),'utf8');
  assert.match(sql,/enable row level security/);assert.match(sql,/active_member_role\(p_business\)/);assert.match(sql,/auth\.sessions/);
  assert.match(sql,/is_ubuntu_super_admin\(\)/);assert.match(sql,/where business_id=p_business and revision=p_revision/);
- assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/tax_process_conflict/);assert.match(sql,/tax_process_no_truncate/);
+ assert.match(sql,/tax_process_archive_enabled/);assert.match(sql,/tax_process_archive_disabled/);assert.match(sql,/tax_process_verification_rollback/);assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/tax_process_conflict/);assert.match(sql,/tax_process_no_truncate/);
  assert.match(sql,/s\.response>s\.submitted/);assert.match(sql,/security invoker set search_path/);
  assert.doesNotMatch(sql,/\bupdate\s+public\./i);assert.doesNotMatch(sql,/grant\s+.+\s+on table\s+pronto_private\.tax_process_events/i);
 });
