@@ -15,3 +15,11 @@ Solicitar à AT: XSD e versão/namespace, dicionário e cardinalidades, taxonomi
 
 ## Exportador XML — modelo de referência PT
 Referência: SAF-T (PT) 1.04_01, Portaria 302/2016. Estrutura de referência própria: AuditFile, Header, MasterFiles, GeneralLedgerEntries, SourceDocuments e InternalExtensions. Dados moçambicanos, MZN e NUIT. O namespace próprio, os indicadores internos de ausência de homologação e a proibição de submissão são preservados. Não se afirma conformidade com o XSD português ou moçambicano. O conversor valida somas de documentos e linhas, referências, séries, contas, equilíbrio de lançamentos e XML bem formado. A secção de pagamentos é separada das facturas. O nome do ficheiro e a interface usam a designação "modelo de referência PT". Não foram adicionados certificado, assinatura, dados ou códigos fiscais fictícios. A geração não activa emissão fiscal nem altera os registos.
+
+
+## Actualização — 11/12/2026
+A Lei n.º 10/2025, de 29 de Dezembro (art. 27, n.º 10), altera a obrigação de entrega dos documentos de facturação nos termos a regulamentar. O Decreto n.º 72/2026, de 11 de Novembro, altera e republica o Regulamento do IVA, com entrada em vigor em 10/01/2027. Não antecipar regras futuras nem deduzir formatos a partir de notícias. Solicitar à AT o modelo transitório em vigor, instruções para a transição de Janeiro de 2027, diplomas aplicáveis à certificação e especificação SAF-T (Moz), incluindo talões, aquisição e autofacturação. Não foi localizado XSD oficial definitivo verificável nesta auditoria.
+Fontes adicionais:
+- https://inm.gov.mz/pt-br/content/sum%C3%A1rio-suplemento-n%C2%BA-1-de-291225-pag-2180-1-20-br-n%C2%BA-248-boletim-da-rep%C3%BAblica-i-serie-p%C3%A1g-1
+- https://www.pwc.pt/pt/pwcinforfisco/flash/mocambique/mocambique-alteracao-republicacao-regulamento-codigo-iva.html
+- https://portugalglobal.pt/pt/noticias/2026/novembro/mocambique-atualiza-regulamento-do-codigo-iva/

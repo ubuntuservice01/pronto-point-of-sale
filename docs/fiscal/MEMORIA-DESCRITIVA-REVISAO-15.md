@@ -2,6 +2,8 @@
 
 **Rascunho para validação técnica e revisão pelo Super Admin. Não publicar automaticamente.**
 
+Nota de actualização: revisão técnica de 11/12/2026, anexa à versão histórica de 02/12/2026. O texto histórico abaixo não deve ser apresentado isoladamente como relatório de verificação actual. A versão publicada continua a revisão 1; os resultados e pendências mais recentes encontram-se no anexo H-FISCAL-01.
+
 Base: memória oficial interna de 02/12/2026, conservada sem modificar as evidências históricas. A versão exacta, NUIT, sede, representante, testes de recuperação, SAF-T (Moz) e aprovação da AT continuam sujeitos a confirmação.
 
 MEMÓRIA DESCRITIVA DO SOFTWARE PRONTO POS
@@ -153,3 +155,16 @@ Os exemplares devem ser gerados em ambiente de demonstração, assinalados SEM V
 
 ### Exemplares disponíveis no módulo (Fase 15, por validar)
 Os seis exemplares são construídos a partir de dados sintéticos definidos em `src/fiscal-document-samples.js`. A pré-visualização de FT, FR, RC, NC e ND reutiliza o renderizador de documentos fiscais; a compra utiliza o renderizador comercial. O download directo utiliza o motor PDF A4 local, os mesmos valores, margens de 25,4 mm, linhas fechadas e marca SEM VALIDADE FISCAL. O recibo referencia e liquida FT DEMO/0001 sem gerar novo IVA; NC e ND referenciam a mesma factura e contêm motivo. O documento de compra é apenas um exemplo de registo comercial, não uma factura de fornecedor. Validar os exemplares e a impressão antes da publicação da memória. Não existem números de autorização ou dados de clientes reais nestes exemplos.
+
+
+## Anexo H-FISCAL-01 — actualização de 11/12/2026
+
+Versão de referência auditada: 0.13.0, commit 0d55a1cd9d0416e7387a13f52c00a361c4d69e55 (PR #160, testes e compilação aprovados no GitHub Actions, execução 48758867164). O Lovable reportou a recepção deste commit; confirmar independentemente o manifesto efectivamente servido em produção. Esta é uma fotografia da revisão auditada, não uma declaração de homologação.
+
+A consulta de metadados e contagens do PostgreSQL verificou 128 tabelas da aplicação com RLS, nenhuma sem RLS, 675 registos de selagem de auditoria, sete gatilhos activos na tabela de documentos fiscais emitidos e restrições validadas de unicidade, coerência monetária e moeda MZN. Não existem séries fiscais, documentos fiscais emitidos, lançamentos contabilísticos nem períodos de IVA encerrados na base consultada; zero empresas com libertação de emissão activa. As contagens nulas não provam o funcionamento dos fluxos. O arquivo de comprovativos do processo AT encontra-se instalado, desactivado e vazio. A memória publicada é a revisão 1, de 02/12/2026, e existem 32 capítulos de manuais publicados.
+
+A documentação fiscal deve considerar a Lei n.º 10/2025, de 29 de Dezembro, que alterou os artigos 27 e 31 do Código do IVA, e o Decreto n.º 72/2026, de 11 de Novembro, cuja entrada em vigor está prevista para 10/01/2027. O texto integral do novo regulamento e os procedimentos técnicos actualizados devem ser confirmados junto da AT. O Despacho de 22/12/2011, publicado em 29/02/2012, é referência para os elementos documentais e as capacidades do software, incluindo a menção “processada por computador”. Rever com a AT o âmbito actual das exigências, incluindo talões, identificação dos adquirentes e listagens de facturas pagas/canceladas. As notas de crédito não devem ser tratadas automaticamente como cancelamento integral.
+
+As seis amostras do módulo AT são demonstrativas e nunca documentos emitidos. O registo de compra não substitui factura do fornecedor. A autorização do contribuinte é distinta da avaliação do software. O formato A4 normalizado não constitui requisito de certificação APA nem prova de validade fiscal. O XML de referência PT continua sem validação XSD oficial moçambicana; o ficheiro transitório de comunicação mensal carece de confronto com o modelo AT. A rotina de backup independente não equivale a restauro comprovado; Storage, Auth e configuração exigem cobertura própria.
+
+Consultar docs/fiscal/HOMOLOGACAO-FISCAL-2026-12-11.md para evidências, critérios e bloqueios. Não publicar esta revisão nem declarar conformidade integral antes da revisão técnica e jurídica, identificação e assinatura do fabricante e validação das dependências externas.
