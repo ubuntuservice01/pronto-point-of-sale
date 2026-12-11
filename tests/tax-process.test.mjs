@@ -40,3 +40,9 @@ test('SQL keeps private evidence separate from fiscal release and scopes every o
  assert.match(sql,/s\.response>s\.submitted/);assert.match(sql,/security invoker set search_path/);
  assert.doesNotMatch(sql,/\bupdate\s+public\./i);assert.doesNotMatch(sql,/grant\s+.+\s+on table\s+pronto_private\.tax_process_events/i);
 });
+
+test('archive gate SQL uses a matched dollar quote',()=>{
+ const sql=readFileSync(new URL('../docs/sql/pronto_tax_process.sql',import.meta.url),'utf8');
+ assert.match(sql,/tax_process_archive_enabled\(\) returns boolean\s+language sql stable security invoker set search_path='' as \$gate\$[\s\S]*?\$gate\$;/);
+ assert.doesNotMatch(sql,/as \$\s*\n/);
+});

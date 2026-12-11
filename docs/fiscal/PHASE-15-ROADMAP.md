@@ -49,3 +49,6 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 ## Oitava entrega — preparação de instalação segura
 - Arquivo com activação fechada por defeito, independente da emissão fiscal. Consulta autorizada possível, mas anexos, descargas e decisões bloqueados até aprovação de segurança, análise de ficheiros e política de conservação.
 - Verifica sessões expiradas e revogadas; valida permissões, separação admin/comerciante, isolamento, ordem dos comprovativos, conflito de revisões, hash SHA-256, revisão e imutabilidade numa subtransacção revertida durante instalação. Nenhum documento de teste permanece. As sessões existentes são usadas apenas como contexto de teste, sem expor IDs ou credenciais.
+
+## Revisão pré-instalação
+- Corrigido delimitador SQL do indicador de activação e reforçadas as asserções de integridade na verificação de aceitação. A instalação deve executar o ficheiro integral, incluindo a verificação transaccional, com o arquivo fechado no estado final.

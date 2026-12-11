@@ -35,9 +35,9 @@ insert into pronto_private.tax_process_activation(singleton,enabled) values(true
 alter table pronto_private.tax_process_activation enable row level security;
 revoke all on table pronto_private.tax_process_activation from public,anon,authenticated,service_role;
 create function pronto_private.tax_process_archive_enabled() returns boolean
-language sql stable security invoker set search_path='' as $
+language sql stable security invoker set search_path='' as $gate$
  select coalesce((select enabled from pronto_private.tax_process_activation where singleton),false)
-$;
+$gate$;
 revoke all on function pronto_private.tax_process_archive_enabled() from public,anon,authenticated,service_role;
 
 -- All public entry points call this check; no direct table access or public object URLs.
@@ -179,7 +179,7 @@ declare
  owner_id uuid; owner_session uuid; own_business uuid; other_business uuid;
  admin_id uuid; admin_session uuid;
  r1 bigint; r2 bigint; r3 bigint; r4 bigint; r5 bigint;
- state jsonb; pdf text:=encode(convert_to('%PDF-1.4'||chr(10)||'%%EOF','UTF8'),'base64');
+ state jsonb; pdf text:=encode(convert_to('%PDF-1.4'||chr(10)||'%%EOF','UTF8'),'base64'); expected_hash text:=encode(extensions.digest(decode(pdf,'base64'),'sha256'),'hex');
 begin
  if has_table_privilege('authenticated','pronto_private.tax_process_events','SELECT')
  or has_table_privilege('authenticated','pronto_private.tax_process_events','INSERT')
@@ -211,7 +211,7 @@ begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'session_id',owner_session,'role','authenticated')::text,true);
   perform set_config('role','authenticated',true);
   state:=public.pronto_tax_process_read(own_business,false);
-  if state->>'revision'<>'0' or state->>'archive_enabled'<>'false' then raise exception 'tax_process_verify_initial';end if;
+  if (state->>'revision') is distinct from '0' or (state->>'archive_enabled') is distinct from 'false' then raise exception 'tax_process_verify_initial';end if;
   begin
    perform public.pronto_tax_process_upload(own_business,0,'signed_request','QA rollback',pdf);
    raise exception 'tax_process_verify_gate';
@@ -259,7 +259,7 @@ begin
   state:=public.pronto_tax_process_read(own_business,false);
   if state->>'stage'<>'response_received' or state->>'response'<>'true' then raise exception 'tax_process_verify_stage';end if;
   state:=public.pronto_tax_process_download(own_business,false,r3);
-  if state->>'base64'<>pdf or state->>'sha256'<>encode(extensions.digest(decode(pdf,'base64'),'sha256'),'hex') then raise exception 'tax_process_verify_hash';end if;
+  if (state->>'base64') is distinct from pdf or (state->>'sha256') is distinct from expected_hash then raise exception 'tax_process_verify_hash';end if;
   begin
    perform public.pronto_tax_process_download(other_business,false,r3);
    raise exception 'tax_process_verify_cross_download';
