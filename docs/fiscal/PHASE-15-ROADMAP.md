@@ -36,3 +36,8 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 - Comprovativos PDF privados (até 2 MiB, 10 versões por tipo), encadeados por revisão, referência e SHA-256, histórico de decisões do Super Admin.
 - Arquivo em bytea no esquema privado PostgreSQL; nenhum URL público; leitura e descarga autorizadas no servidor, sessão Auth existente e vínculo/horário activos. Revisões administrativas não alteram autorização de emissão. Substituição de evidência anterior invalida etapas posteriores para o estado actual, preservando o histórico.
 - SQL em docs/sql/pronto_tax_process.sql (não instalado). Interface integrada no módulo AT e central de conformidade por empresa. Sem renderizar PDFs de terceiros inline; validar malware, retenção, quotas e capacidade antes do lançamento. Não é verificação de assinatura digital ou autenticidade de comprovativos.
+
+## Sexta entrega — condições gerais de licenciamento
+- Minuta original versionada (0.1), 18 cláusulas, consulta e PDF A4 marcado RASCUNHO — SEM VIGÊNCIA, no módulo AT e na documentação do Super Admin.
+- Nenhuma nova condição contratual é activada, não há aceitação automática, alteração de preços, licenças, subscrições ou fluxos de pagamento. O dossier AT continua com 10 PDFs; a minuta é descarregada separadamente.
+- A minuta depende de aprovação jurídica e comercial. Checklist em docs/fiscal/LICENSING-TERMS-REVIEW.md.

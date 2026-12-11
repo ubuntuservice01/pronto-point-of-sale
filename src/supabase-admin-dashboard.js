@@ -5,6 +5,7 @@ import {renderAdminFiscalControl,fiscalControlInput} from './central-fiscal-cont
 import {renderAdminPGCCatalog,filterPGC,renderPGCRows,reviewPGCInput} from './central-pgc.js';
 import {renderAdminVATCatalog,scheduleVATInput} from './central-vat.js';
 import {renderFiscalCompliance,complianceRecordInput} from './admin-fiscal-compliance.js';
+import {renderLicenseTerms,mountLicenseTerms} from './pronto-license-terms.js';
 import {mountTaxProcess} from './tax-process.js';
 import {renderManualEditor,manualCollection} from './software-manual.js';
 import {renderMemoryEditor} from './software-memory.js';
@@ -103,6 +104,10 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
     mountTaxProcess(panel,{client,business:b.business_id,admin:true,readOnly:b.archived,
      isCurrent:()=>tab==='compliance'&&root.contains(panel)&&!busy&&compliance?.businesses.some(x=>x.business_id===b.business_id)});
    }
+  }
+  if(tab==='documentation'){
+   content.insertAdjacentHTML('beforeend',renderLicenseTerms({admin:true}));
+   mountLicenseTerms(content,{isCurrent:()=>tab==='documentation'&&!busy&&root.contains(content)&&!client.isScreenLocked?.()});
   }
   if(tab==='businesses')content.insertAdjacentHTML('afterbegin',renderAdminAnnouncementForm(globalAnnouncement)+renderAdminHrActivation(data.businesses,hrSettings));
   tabs.forEach(button=>{

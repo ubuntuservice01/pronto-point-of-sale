@@ -4,6 +4,7 @@ import {taxManualDocument,buildTaxDossier,downloadTaxDossier} from './tax-dossie
 import {normalizeSoftwareMemory} from './software-memory.js';
 import {memoryDocument} from './software-memory-format.js';
 import {renderTaxProcessShell,mountTaxProcess} from './tax-process.js';
+import {renderLicenseTerms,mountLicenseTerms} from './pronto-license-terms.js';
 import {SAMPLE_TYPES,sampleDocumentPDF,samplePrintHTML} from './fiscal-document-samples.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const TAX_ROLES=Object.freeze(['owner','manager','finance']);
@@ -39,11 +40,13 @@ export function renderTaxAuthority({grant,branding,today}){
  '<section class="shop-box" data-tax-dossier><h3>Dossier completo da Autoridade Tributária</h3><p class="shop-help">Um ficheiro ZIP com 10 PDFs: requerimento, memória publicada, dois manuais e seis exemplares demonstrativos. Inclui índice e revisões dos documentos. Confirme os dados do formulário acima para o dossier preenchido.</p><button type="button" class="shop-submit" data-tax-action="dossier">Descarregar dossier completo (.ZIP)</button><button type="button" class="secondary" data-tax-action="dossier-blank">Descarregar dossier com requerimento em branco (.ZIP)</button><p role="status" aria-live="polite" data-tax-dossier-status></p></section>'+
  '<div class="shop-box"><h3>Documentação do software</h3><p>Consulte as revisões publicadas pela Ubuntu Service. Não equivalem a certificação.</p><button type="button" data-tax-action="memory">Descarregar memória descritiva (PDF)</button><button type="button" data-tax-action="general">Manual técnico e funcional (PDF)</button><button type="button" data-tax-action="fiscal">Manual de procedimentos fiscais (PDF)</button></div>'+
  '<div class="shop-box"><h3>Exemplares de documentos comerciais</h3><p class="shop-help">Modelos ilustrativos com dados fictícios, sem validade fiscal. A pré-visualização abre o modelo de impressão do sistema; o PDF é descarregado directamente com o padrão A4.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+SAMPLE_TYPES.map(([id,title])=>'<section class="shop-box" style="margin:0"><h4>'+esc(title)+'</h4><p>SEM VALIDADE FISCAL</p><button type="button" data-tax-action="sample-preview" data-tax-sample="'+esc(id)+'">Pré-visualizar</button><button type="button" data-tax-action="sample-pdf" data-tax-sample="'+esc(id)+'">Descarregar PDF</button></section>').join('')+'</div></div>'+
+ renderLicenseTerms()+
  '<div class="shop-box"><h3>Como apresentar o pedido</h3><ol><li>Confirme os dados fiscais e a situação de aprovação do software.</li><li>Descarregue e assine o requerimento; junte a memória descritiva publicada.</li><li>Apresente o dossier junto da repartição competente.</li><li>Conserve o comprovativo e aguarde a decisão formal.</li></ol><p>O Pronto POS não submete o pedido automaticamente.</p></div><p role="status" aria-live="polite" data-tax-status></p></section>';
 }
 export function mountTaxAuthority(root,{client,isCurrent,business}){
  const panel=root.querySelector('[data-tax-authority]');if(!panel)return;
  mountTaxProcess(panel.querySelector('[data-tax-process]'),{client,business,isCurrent});
+ mountLicenseTerms(panel,{isCurrent:()=>isCurrent()&&!client.isScreenLocked?.()});
  const form=panel.querySelector('[data-tax-request]'),status=panel.querySelector('[data-tax-status]'),preview=panel.querySelector('[data-tax-preview]');
  const current=()=>panel.isConnected&&isCurrent()&&!client.isScreenLocked?.();
  const read=()=>Object.fromEntries(new FormData(form));
