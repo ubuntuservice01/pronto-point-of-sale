@@ -5,6 +5,7 @@ import {textDocumentPDF} from './pronto-formal-pdf.js';
 export const SAMPLE_TYPES=Object.freeze([['FT','Factura'],['FR','Factura-recibo'],['RC','Recibo'],['NC','Nota de crédito'],['ND','Nota de débito'],['COMPRA','Documento de compra']].map(Object.freeze));
 const labels=new Map(SAMPLE_TYPES);
 const money=n=>new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:true}).format(n/100)+' MT';
+const amount=n=>money(n).replace(/ MT$/,'');
 const qty=n=>String(n);
 const line=(description,quantity,unit,rate=1600)=>{
  const net=quantity*unit,vat=Math.round(net*rate/10000);
@@ -37,10 +38,10 @@ export function sampleDocument(type){
 }
 const cells=(d,l)=>{
  const receipt=d.document_type==='RC';
- return [l.description,qty(l.qty),receipt?'—':money(l.unit_net_price_cents),receipt?'—':money(l.discount_cents),receipt?'—':money(l.net_cents),receipt?'—':(l.rate_bps/100)+'%',receipt?'—':money(l.vat_cents),money(l.total_cents)];
+ return [l.description,qty(l.qty),receipt?'—':amount(l.unit_net_price_cents),receipt?'—':amount(l.discount_cents),receipt?'—':amount(l.net_cents),receipt?'—':(l.rate_bps/100)+'%',receipt?'—':amount(l.vat_cents),amount(l.total_cents)];
 };
 const columns=['Descrição','Qtd.','P. unit.','Desc.','Base','Taxa','IVA','Total'];
-const widths=[.27,.055,.12,.10,.12,.065,.12,.15];
+const widths=[.255,.065,.12,.085,.125,.07,.12,.16];
 const lineRows=d=>d.lines_snapshot.map(l=>cells(d,l));
 const emptyRows=d=>Array.from({length:Math.max(0,6-d.lines_snapshot.length)},()=>Array(columns.length).fill(''));
 function summary(d){
@@ -59,7 +60,7 @@ const parties=d=>[
 export function samplePDFModel(type){
  const d=sampleDocument(type),receipt=type==='RC',note=['NC','ND'].includes(type),purchase=type==='COMPRA';
  const paragraphs=[
-  'Referência ilustrativa: '+d.example_reference+' | 10/12/2026 | MZN',
+  'Referência ilustrativa: '+d.example_reference+' | 10/12/2026 | Valores em MT',
   {table:{columns:purchase?['Fornecedor','Comprador']:['Emitente','Adquirente'],widths:[.5,.5],rows:parties(d)}},
   ...(receipt||note?['Documento de origem: '+d.original_document_number]:[]),
   ...(note?['Motivo: '+d.correction_reason]:[]),
@@ -77,7 +78,7 @@ export function samplePrintHTML(type){
  const d=sampleDocument(type);
  if(type!=='COMPRA')return fiscalDocumentPrintHTML(d);
  return brandedDocumentHTML({branding:{displayName:d.seller_snapshot.name,address:d.seller_snapshot.address,primaryColor:'#087F68',secondaryColor:'#173F32'},
- title:'Documento de compra — SEM VALIDADE FISCAL',subtitle:'Exemplar demonstrativo de registo comercial. Dados fictícios.',
+ title:'Documento de compra — SEM VALIDADE FISCAL',subtitle:'Exemplar demonstrativo de registo comercial. Dados fictícios. Valores em MT.',
  meta:[['Referência ilustrativa',d.example_reference],['Data da operação',d.document_date],['Fornecedor',d.seller_snapshot.name],['NUIT do fornecedor',d.seller_snapshot.nuit],['Comprador',d.customer_snapshot.name],['NUIT do comprador',d.customer_snapshot.nuit]],
  sections:[{title:'Artigos adquiridos',columns,rows:[...lineRows(d),...emptyRows(d)]}],summary:summary(d),
  scopeNote:'Modelo ilustrativo. Não é factura do fornecedor, documento emitido ou prova de dedução de IVA. Pronto POS — Ubuntu Service, Lda.'});

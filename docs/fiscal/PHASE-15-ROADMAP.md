@@ -41,3 +41,7 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 - Minuta original versionada (0.1), 18 cláusulas, consulta e PDF A4 marcado RASCUNHO — SEM VIGÊNCIA, no módulo AT e na documentação do Super Admin.
 - Nenhuma nova condição contratual é activada, não há aceitação automática, alteração de preços, licenças, subscrições ou fluxos de pagamento. O dossier AT continua com 10 PDFs; a minuta é descarregada separadamente.
 - A minuta depende de aprovação jurídica e comercial. Checklist em docs/fiscal/LICENSING-TERMS-REVIEW.md.
+
+## Sétima entrega — auditoria de apresentação PDF
+- Renderização real, com Poppler, dos seis exemplares directos A4 do commit b7e5798 (blobs confirmados por hash), e teste com sequências longas de W/M. Detectadas quebras em cabeçalhos, montantes e moeda; corrigidas com métricas WinAnsi de Times, largura real das células, moeda indicada no cabeçalho, alinhamento e espaçamento. Os seis modelos corrigidos mantiveram uma página A4 e quadros fechados em nova renderização local.
+- O teste local isolou o gerador PDF; HTML/print do browser e memória/manuais publicados exigem QA separado. Não representa aprovação AT. SQL de comprovativos ainda não instalado: validar autenticação real, isolamento, retenção e tratamento de PDFs não confiáveis antes de activar.
