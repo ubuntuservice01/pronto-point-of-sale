@@ -25,3 +25,9 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 - Dados sintéticos, referências DEMO, sem NUIT reais, nenhuma chamada de emissão, numeração ou alteração de stock/contabilidade.
 - Pré-visualização dos cinco documentos pelo renderizador fiscal existente; compra pelo renderizador comercial. PDF directo partilha os mesmos valores fictícios, com grelha, margens e marca de água em todas as páginas.
 - Recibo liquida a FT de exemplo sem gerar novo IVA; NC/ND referenciam a FT; compra é registo ilustrativo, não factura de fornecedor. Taxa de 16% utilizada apenas como exemplo, não validação do regime.
+
+## Quarta entrega — dossier completo
+- ZIP local com 10 PDFs (requerimento preenchido ou em branco, memória publicada, manuais técnico e fiscal, seis exemplares), mais índice LEIA-ME com revisões.
+- Reutiliza o gerador ZIP/CRC-32 do exportador Excel e o motor PDF existente. Sem transferência de dados do formulário ou alteração de autorização.
+- Geração integral ou nenhuma descarga; se faltar uma das colecções publicadas, se a sessão/empresa mudar ou se o formulário for alterado durante a consulta, não descarregar o dossier desactualizado.
+- Validação de conteúdo, nomes, CRC-32, directório ZIP e permissões incluída nos testes. Validar PDFs reais e browser antes de publicar.
