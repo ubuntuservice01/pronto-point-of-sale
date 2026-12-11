@@ -46,14 +46,14 @@ begin
  end if;
  if not exists(select 1 from auth.sessions s join auth.users a on a.id=s.user_id
  where s.id=sid::uuid and s.user_id=u and (s.not_after is null or s.not_after>now())
- and (a.banned_until is null or a.banned_until<=now()) and a.email_confirmed_at is not null) then
+ and (a.banned_until is null or a.banned_until<=now()) and a.email_confirmed_at is not null and not a.is_anonymous) then
   raise exception 'inspection_forbidden' using errcode='42501';
  end if;
  return u;
 end $$;
 create function pronto_private.inspection_dedicated(p_user uuid) returns boolean
 language sql stable security invoker set search_path='' as $$
- select exists(select 1 from auth.users u where u.id=p_user and u.email_confirmed_at is not null
+ select exists(select 1 from auth.users u where u.id=p_user and u.email_confirmed_at is not null and not u.is_anonymous
  and (u.banned_until is null or u.banned_until<=now())
  and u.raw_app_meta_data->>'pronto_fiscal_inspector'='true'
  and coalesce(u.raw_app_meta_data->>'pronto_password_change_required','false')='false')
@@ -64,6 +64,20 @@ create function pronto_private.inspection_enabled() returns boolean
 language sql stable security invoker set search_path='' as $$
  select coalesce((select enabled from pronto_private.fiscal_inspection_activation where singleton),false)
 $$;
+
+-- Dedicated accounts cannot be assigned active merchant or Super Admin privileges.
+create function pronto_private.inspection_no_commercial_role() returns trigger
+language plpgsql security definer set search_path='' as $
+begin
+ if new.active and exists(select 1 from auth.users u where u.id=new.user_id and u.raw_app_meta_data->>'pronto_fiscal_inspector'='true')
+ then raise exception 'inspection_dedicated_account' using errcode='42501';end if;
+ return new;
+end $;
+revoke all on function pronto_private.inspection_no_commercial_role() from public,anon,authenticated,service_role;
+create trigger inspection_no_merchant_membership before insert or update on public.pronto_memberships
+for each row execute function pronto_private.inspection_no_commercial_role();
+create trigger inspection_no_super_admin before insert or update on pronto_private.ubuntu_super_admins
+for each row execute function pronto_private.inspection_no_commercial_role();
 
 -- Owner can inspect the grants and successful access history for their own business only.
 -- Account identity is provisioned and verified independently by an authorized Auth administrator.
@@ -149,7 +163,7 @@ begin
     order by case when p_section='ledger' then l.account_code else '' end,e.entry_date,e.id,l.line_no),'[]'::jsonb)
     into rows from public.pronto_gl_entries e join public.pronto_gl_lines l on l.business_id=b and l.entry_id=e.id
     where e.business_id=b and e.entry_date between p_from and p_to;
-   data:=jsonb_build_object('rows',rows);
+   data:=jsonb_build_object('rows',rows,'movement_listing_only',p_section='ledger');
   elsif p_section='trial_balance' then
    with movements as (
     select l.account_code,coalesce(sum(l.debit_cents::numeric) filter(where e.entry_date<p_from),0) od,

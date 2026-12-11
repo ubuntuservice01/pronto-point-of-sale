@@ -3,6 +3,7 @@ import {textDocumentPDF,downloadDocumentPDF} from './pronto-formal-pdf.js';
 import {taxManualDocument,buildTaxDossier,downloadTaxDossier} from './tax-dossier.js';
 import {normalizeSoftwareMemory} from './software-memory.js';
 import {memoryDocument} from './software-memory-format.js';
+import {renderInspectionOwner,mountInspectionOwner} from './fiscal-inspection-owner.js';
 import {renderTaxProcessShell,mountTaxProcess} from './tax-process.js';
 import {renderLicenseTerms,mountLicenseTerms} from './pronto-license-terms.js';
 import {SAMPLE_TYPES,sampleDocumentPDF,samplePrintHTML} from './fiscal-document-samples.js';
@@ -34,6 +35,7 @@ export function renderTaxAuthority({grant,branding,today}){
  const values={company:grant.name||'',nuit:branding?.nuit||'',address:branding?.address||'',date:today||''};
  return '<section class="shop-box" data-tax-authority><h2>Autoridade Tributária</h2><p class="shop-help">Prepare o pedido de autorização de utilização do Pronto POS. Os documentos não comprovam aprovação do software ou do contribuinte. A emissão oficial permanece sujeita aos controlos fiscais existentes.</p>'+
  (grant.id?renderTaxProcessShell(grant.id):'')+
+ (grant.id&&grant.role==='owner'?renderInspectionOwner():'')+
  '<div class="shop-box"><h3>Requerimento de autorização</h3><p>Confirme os dados legais e fiscais, descarregue o PDF, imprima, assine e carimbe.</p>'+
  '<form class="shop-form" data-tax-request autocomplete="off">'+TAX_FIELDS.map(([key,label,max])=>'<label>'+esc(label)+'<input name="'+key+'" required maxlength="'+max+'" value="'+esc(values[key]||'')+'"'+(key==='date'?' type="date"':key==='nuit'?' inputmode="numeric" pattern="[0-9]{9}"':'')+'></label>').join('')+
  '<p class="shop-help">Os dados não são enviados à AT nem guardados automaticamente. Confirme a repartição competente antes da entrega.</p><button type="button" class="secondary" data-tax-action="preview">Pré-visualizar requerimento</button><button type="submit" class="shop-submit">Descarregar requerimento preenchido (PDF)</button><button type="button" data-tax-action="blank">Descarregar modelo em branco (PDF)</button></form><article data-tax-preview hidden style="white-space:pre-wrap;border:1px solid #65736b;padding:24px;font:12pt Times New Roman,serif;line-height:1.5"></article></div>'+
@@ -46,6 +48,7 @@ export function renderTaxAuthority({grant,branding,today}){
 export function mountTaxAuthority(root,{client,isCurrent,business}){
  const panel=root.querySelector('[data-tax-authority]');if(!panel)return;
  mountTaxProcess(panel.querySelector('[data-tax-process]'),{client,business,isCurrent});
+ mountInspectionOwner(panel.querySelector('[data-inspection-owner]'),{client,business,isCurrent});
  mountLicenseTerms(panel,{isCurrent:()=>isCurrent()&&!client.isScreenLocked?.()});
  const form=panel.querySelector('[data-tax-request]'),status=panel.querySelector('[data-tax-status]'),preview=panel.querySelector('[data-tax-preview]');
  const current=()=>panel.isConnected&&isCurrent()&&!client.isScreenLocked?.();
