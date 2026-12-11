@@ -28,6 +28,7 @@ const viewRoles = {
  operations:['owner','manager'],
  assistant:['owner','manager','finance','stock'],
  branding:['owner'],
+ tax_authority:['owner','manager','finance'],
  settings:['owner'],
  team:['owner'],
  audit:['owner'],
@@ -62,6 +63,7 @@ const menuItems = [
  ['assistant','Pronto AI'],
  ['team','Colaboradores'],
  ['settings','Definições'],
+ ['tax_authority','Autoridade Tributária'],
  ['audit','Auditoria'],
  ['branches','Filiais'],
  ['transfers','Transferências'],
@@ -74,7 +76,7 @@ const menuItems = [
 
 const pharmacyViews=['pharmacy','trace'];
 const restaurantViews=['restaurant','kitchen','counter'];
-const settingsViews=['team','settings','audit','branches','operations'];
+const settingsViews=['team','settings','audit','branches','operations','tax_authority'];
 const validShopRole=role=>SHOP_NAVIGATION_ROLES.some(([id])=>id===role);
 
 export function canOpenShopView(view,role,businessType){
@@ -121,7 +123,7 @@ const navigationGroups = [
  ['Clientes e atendimento',['customers','debts','restaurant','counter','kitchen','pharmacy']],
  ['Produtos e stock',['products','inventory','stock_check','transfers','restock','stock_usage','trace','alerts']],
  ['Compras e finanças',['suppliers','purchases','shopping_list','expenses','reports']],
- ['Administração',['team','branches','settings','audit','assistant']]
+ ['Administração',['team','branches','settings','audit','assistant','tax_authority']]
 ];
 export function groupShopNavigation(items){
  const remaining=new Map(items);

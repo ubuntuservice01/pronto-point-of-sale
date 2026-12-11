@@ -1,3 +1,4 @@
+import {mountTaxAuthority} from './tax-authority.js';
 import {mountRestaurantReportPanel,restaurantReportDocumentData,restaurantReportCSV} from './restaurant-reports-ui.js';
 import {mountRecipePanel} from './restaurant-recipe-ui.js';
 import {createRestaurantGuestAdmin} from './restaurant-guest-admin.js';
@@ -370,6 +371,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,aiHistory:prontoAIHistory,aiBusy:prontoAIBusy,aiError:prontoAIError,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
+  if(view==='tax_authority'){
+   const business=grant.id,branch=branchId;
+   mountTaxAuthority(root,{client,business,isCurrent:()=>!signal.aborted&&!accessBlocked&&grant.id===business&&branchId===branch&&view==='tax_authority'&&authorizedView('tax_authority')});
+  }
   void operationsCharts.sync();
   guestAdmin?.render();serviceAdmin?.render();restaurantCheckout?.render();
   const recipePanel=root.querySelector('[data-recipe-panel]');
