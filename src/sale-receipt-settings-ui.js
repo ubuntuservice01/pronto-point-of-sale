@@ -1,3 +1,4 @@
+import {A4_CONTENT_WIDTH} from './pronto-document-format.js';
 import {saleReference} from './sale-reference.js';
 import {thermalReceiptGeometry,thermalGeometryStyle,thermalPrintableArea} from './ui/pronto-thermal-paper.js';
 import {windowsReceiptPrinter} from './ui/pronto-windows-print.js';
@@ -21,8 +22,8 @@ export function receiptSettingsFromForm(form){
 
 export function renderReceiptSettingsPreview({receipt,branding,logoUrl,receiptPreferences,paperFormat,position,calibration,area}){
  const format=paperFormat||receiptPreferences.paperFormat;
- const sample=receiptMarkup(receipt,{branding,logoUrl,receiptPreferences,example:true,scaled:format!=='a4'&&Boolean(calibration)});
- if(format==='a4')return '<div class="shop-receipt-preview" style="--pronto-paper-width:186mm">'+sample+'</div>';
+ const sample=receiptMarkup(receipt,{branding,logoUrl,receiptPreferences,example:true,a4:format==='a4',scaled:format!=='a4'&&Boolean(calibration)});
+ if(format==='a4')return '<div class="shop-receipt-preview shop-receipt-preview-a4" style="--pronto-paper-width:'+A4_CONTENT_WIDTH+'">'+sample+'</div>';
  const layout=thermalReceiptGeometry(format,{position,calibration,area});
  const style=Object.entries(thermalGeometryStyle(layout)).map(([key,value])=>key+':'+value).join(';');
  const measured=thermalPrintableArea(format,area);

@@ -78,7 +78,7 @@ export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false
   if(p.pageBreak){if(page.length)next();continue;}
   if(p.table){table(p.table.columns,p.table.rows,p.table.widths);continue;}
   if(p.bold&&y<M+95)next();
-  wrap(p.text,W-2*M-26,compact?11:12,!!p.bold).forEach(s=>line(s,{bold:!!p.bold,size:compact?11:12,space:compact?15:18}));y-=compact?4:6;
+  wrap(p.text,W-2*M-26,compact?11:12,!!p.bold).forEach(s=>line(s,{bold:!!p.bold,size:compact?11:12,space:compact?15:signature?18:24}));y-=compact?4:6;
  }
  if(signature){if(y<M+105)next();y-=20;line('________________________________',{center:true});line('Assinatura e carimbo',{center:true});}
  if(page.length||!pages.length)next();

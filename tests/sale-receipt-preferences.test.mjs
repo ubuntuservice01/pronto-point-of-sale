@@ -57,11 +57,19 @@ test('A4 skips thermal measurement and a new print cleans up the previous print 
  printSaleReceipt(receipt,{doc,win,paperFormat:'a4',example:true});
  assert.equal(styles[0].removed,true);
  assert.equal(sections[0].removed,true);
- assert.equal(styles[1].textContent,'@page{size:A4 portrait;margin:12mm}');
+ assert.equal(styles[1].textContent,'@page{size:A4 portrait;margin:25.4mm}');
  assert.match(sections[1].innerHTML,/Teste de impressão · Exemplo/);
  oldCleanup();
  assert.equal(sections[1].removed,undefined);
  assert.equal(listeners.size,1);
  [...listeners][0]();
  assert.equal(sections[1].removed,true);
+});
+
+test('A4 uses full article grid without changing thermal receipt markup',()=>{
+ const r=sampleSaleReceipt('Loja','Filial');
+ const thermal=receiptMarkup(r),a4=receiptMarkup(r,{a4:true});
+ assert.match(thermal,/<th>Artigo<\/th><th>Valor<\/th>/);assert.doesNotMatch(thermal,/P\. unitário|não substitui documento fiscal/);
+ assert.match(a4,/<th>Descrição<\/th><th>Qtd\.<\/th><th>P\. unitário<\/th><th>Total<\/th>/);
+ assert.match(a4,/não substitui documento fiscal/);assert.match(a4,/Troco/);
 });

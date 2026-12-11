@@ -52,3 +52,9 @@ O PDF directo utiliza fontes standard Times e WinAnsi; caracteres não suportado
 
 ## Revisão pré-instalação
 - Corrigido delimitador SQL do indicador de activação e reforçadas as asserções de integridade na verificação de aceitação. A instalação deve executar o ficheiro integral, incluindo a verificação transaccional, com o arquivo fechado no estado final.
+
+## Fase 15.16 — normalização dos formatos A4
+- Comprovativo operacional A4 e pré-visualização das definições: 25,4 mm, quatro colunas fechadas, quadro de totais, fonte Times e identificação não fiscal. Não altera markup ou geometria de impressão dos rolos térmicos.
+- Impressões antigas da memória e manuais: A4, margens simétricas, quadro, Times 12 pt e entrelinha dupla. PDFs formais extensos: entrelinha dupla; requerimento mantém espaçamento 1,5 para assinatura; exemplares e grelhas compactos por legibilidade.
+- Relatórios e documentos fiscais HTML: fonte Times e quadros fechados, tabelas comerciais compactas. Preservados os dados, regras de emissão e orientação paisagem onde necessária.
+- Não é conformidade APA integral: grelhas fechadas são padrão institucional, não a convenção APA. Paginação automática Página X de Y nos PDFs directos; impressão HTML depende do navegador. Restam auditoria visual de todos os fluxos, impressoras reais, recibos/relatórios do modo local legado, cartões QR (suporte físico distinto), e confirmar se RH possui exportação A4. Não declarar estes caminhos verificados.

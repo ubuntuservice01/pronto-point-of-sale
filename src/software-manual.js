@@ -1,3 +1,4 @@
+import {FORMAL_PRINT_CSS} from './pronto-document-format.js';
 // Published manual is plain text. Never execute administrator-supplied markup.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const date=s=>new Date(s).toLocaleString('pt-PT',{timeZone:'Africa/Maputo'});
@@ -50,7 +51,7 @@ export function mountSoftwareManual(client,root=document,kind='general'){
    const search=element('input');search.type='search';search.placeholder='Pesquisar vendas, caixa, stock, IVA…';search.setAttribute('aria-label','Pesquisar no manual');Object.assign(search.style,{display:'block',width:'100%',boxSizing:'border-box',margin:'12px 0'});
    const list=element('div'),article=element('article');
    const print=element('button','Imprimir manual / Guardar PDF');print.type='button';
-   print.onclick=()=>{if(client.isScreenLocked?.())return;const win=window.open('','_blank');if(!win)return;win.opener=null;win.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Manual Pronto POS</title><style>@page{margin:18mm}body{font:12pt Arial,sans-serif;line-height:1.5}section{break-before:page}section:first-of-type{break-before:auto}article{white-space:pre-wrap;overflow-wrap:anywhere}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h1>'+esc(headingText)+' — Pronto POS</h1>'+chapters.map(c=>'<section><h2>'+esc(chapterNumber(c,kind)+'. '+c.title)+'</h2><p>'+esc(c.audience)+' · Revisão '+esc(c.revision)+' · '+esc(date(c.created_at))+'</p><article>'+esc(c.body)+'</article></section>').join('')+'</body></html>');win.document.close();};
+   print.onclick=()=>{if(client.isScreenLocked?.())return;const win=window.open('','_blank');if(!win)return;win.opener=null;win.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Manual Pronto POS</title><style>'+FORMAL_PRINT_CSS+'section{break-before:page}section:first-of-type{break-before:auto}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><main class="formal-frame"><h1>'+esc(headingText)+' — Pronto POS</h1>'+chapters.map(c=>'<section><h2>'+esc(chapterNumber(c,kind)+'. '+c.title)+'</h2><p>'+esc(c.audience)+' · Revisão '+esc(c.revision)+' · '+esc(date(c.created_at))+'</p><article>'+esc(c.body)+'</article></section>').join('')+'</main></body></html>');win.document.close();};
    function show(c){
     article.replaceChildren(element('h3',chapterNumber(c,kind)+'. '+c.title),element('p',c.audience+' · Revisão '+c.revision+' · '+date(c.created_at)));
     const body=element('div',c.body);Object.assign(body.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:'1.6'});article.append(body);
