@@ -1,3 +1,4 @@
+import {A4_MARGIN} from '../pronto-document-format.js';
 import {saleReference} from '../sale-reference.js';
 // Confirmed sale summary. Only successful server responses may reach this screen.
 // Printable document is explicitly an operational receipt, not a fiscal invoice.
@@ -53,10 +54,10 @@ export function savedSaleReceipt({sale,items,payments,shop,branch,seller='',sett
   payments:allocations,cashReceived:settlement?.cashReceived??null,change:settlement?.change??null,
   duplicate:settlement?.duplicate===true,credit:sale.method==='credit',historical:!settlement,refunded:sale.status==='refunded'};
 }
-export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=false,scaled=false}={}){
+export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=false,scaled=false,a4=false}={}){
  const b=normalizeDocumentBranding(branding,r.shop);
  const preferences=normalizeSaleReceiptPreferences(receiptPreferences);
- const rows=r.items.map(p=>'<tr><td>'+esc(p.name)+'<small>'+esc(p.qty)+' × '+MONEY(p.unitCents)+(p.unit?' / '+esc(p.unit):'')+'</small></td>'+
+ const rows=a4?r.items.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.qty)+(p.unit?' '+esc(p.unit):'')+'</td><td>'+MONEY(p.unitCents)+'</td><td>'+MONEY(p.lineCents)+'</td></tr>').join(''):r.items.map(p=>'<tr><td>'+esc(p.name)+'<small>'+esc(p.qty)+' × '+MONEY(p.unitCents)+(p.unit?' / '+esc(p.unit):'')+'</small></td>'+
   '<td>'+MONEY(p.lineCents)+'</td></tr>').join('');
  const pay=r.payments.map(p=>'<div><span>'+esc(p.name)+'</span><strong>'+MONEY(p.cents)+'</strong></div>').join('');
  return '<div class="pronto-receipt-content">'+(scaled?'<div class="pronto-receipt-scale">':'')+
@@ -70,7 +71,7 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
   '<p><b>'+(example?'Teste de impressão · Exemplo':'Comprovativo de venda')+'</b></p>'+
   (r.reference?'<p>Ref.: '+esc(r.reference)+'</p>':'')+'<p>Data: '+esc(r.date)+'</p>'+
   (r.seller?'<p>Operador: '+esc(r.seller)+'</p>':'')+
-  '<table><thead><tr><th>Artigo</th><th>Valor</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+  '<table><thead><tr>'+(a4?'<th>Descrição</th><th>Qtd.</th><th>P. unitário</th><th>Total</th>':'<th>Artigo</th><th>Valor</th>')+'</tr></thead><tbody>'+rows+'</tbody></table>'+
   '<div class="pronto-receipt-totals">'+
   '<div><span>Subtotal</span><strong>'+MONEY(r.subtotal)+'</strong></div>'+
   (r.discount?'<div><span>Desconto</span><strong>−'+MONEY(r.discount)+'</strong></div>':'')+
@@ -80,7 +81,7 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
    '<div><span>Troco</span><strong>'+MONEY(r.change)+'</strong></div>':'')+
   (r.credit?'<p>'+(r.historical?'Venda a crédito.':'Venda a crédito — pagamento pendente.')+'</p>':'')+
   (r.refunded?'<p>Venda devolvida.</p>':'')+
-  '</div><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span></footer>'+(scaled?'</div>':'')+'</div>';
+  '</div>'+(a4?'<p class="pronto-receipt-nonfiscal">Comprovativo operacional — não substitui documento fiscal.</p>':'')+'<footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span></footer>'+(scaled?'</div>':'')+'</div>';
 }
 export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale',desktop=Boolean(windowsReceiptPrinter()),isCurrent=null}={}){
  if(!receipt?.id)throw Error('sale_not_confirmed');
@@ -177,13 +178,13 @@ export function printSaleReceipt(r,{doc=document,win=window,branding=null,logoUr
  const page=doc.createElement('section');
  page.id='pronto-sale-print';
  page.className='pronto-sale-print-page';
- page.innerHTML=receiptMarkup(r,{branding,logoUrl,receiptPreferences,example,scaled:format!=='a4'&&Boolean(calibration)});
+ page.innerHTML=receiptMarkup(r,{branding,logoUrl,receiptPreferences,example,a4:format==='a4',scaled:format!=='a4'&&Boolean(calibration)});
  doc.body.append(page);
  const pageStyle=doc.createElement('style');
  let receiptHeight=null;
  if(format==='a4'){
   page.classList.add('pronto-sale-print-a4');
-  pageStyle.textContent='@page{size:A4 portrait;margin:12mm}';
+  pageStyle.textContent='@page{size:A4 portrait;margin:'+A4_MARGIN+'}';
  }else{
   const layout=thermalReceiptGeometry(format,{position,calibration,area});
   const width=layout.paper;

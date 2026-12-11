@@ -93,3 +93,35 @@ dialog.pronto-sale-success-dialog{max-width:480px;text-align:center;padding:26px
  .pronto-sale-success-dialog .pronto-sale-success-ref{color:#52666c;overflow-wrap:anywhere}
  .pronto-sale-success-dialog .pronto-sale-success-actions button{min-height:50px;border-radius:8px}
 }
+
+/* A4 only. Preserve thermal markup, measurement and print calibration. */
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content{
+ box-sizing:border-box;max-width:100%;margin:0 auto!important;padding:12px!important;border:1px solid #65736b;
+ font:12pt/1.5 "Times New Roman",Times,serif;color:#17241f;box-decoration-break:clone;-webkit-box-decoration-break:clone;
+ -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content header{
+ padding-bottom:12px;border-bottom:1px solid #65736b;margin-bottom:12px;
+}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content header strong{font-size:16pt}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content header p,
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content>p{font-size:11pt;line-height:1.5}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content table{width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #65736b}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content thead{display:table-header-group}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th,
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content td{border:1px solid #65736b;padding:6px;font-size:10pt;white-space:normal;overflow-wrap:anywhere}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th{background:#e3eee8;color:#173f32}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th:first-child{width:43%}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th:nth-child(2){width:13%}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals{border:1px solid #65736b;padding:0;break-inside:avoid}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%);gap:0;border-bottom:1px solid #65736b;padding:0!important;margin:0}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div:last-child{border-bottom:0}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div>span{padding:5px 7px;border-right:1px solid #65736b}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div>strong{padding:5px 7px;text-align:right;overflow-wrap:anywhere}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-grand{background:#e3eee8;border-top:0;font-size:12pt}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>p{padding:5px 7px;margin:0}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content footer{margin-top:12px;border-top:1px solid #65736b;padding-top:8px;font-size:10pt}
+@media print{
+ body.pronto-printing #pronto-sale-print.pronto-sale-print-a4 .pronto-receipt-content{padding:12px!important;margin:0 auto!important}
+}

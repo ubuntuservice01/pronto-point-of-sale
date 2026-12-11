@@ -1,3 +1,4 @@
+import {FORMAL_PRINT_CSS} from './pronto-document-format.js';
 // Plain text only: no executable markup from administrator-controlled content.
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 export function normalizeSoftwareMemory(r,admin=false){
@@ -34,7 +35,7 @@ export function mountSoftwareAbout(client,root=document){
    const print=root.createElement('button');print.type='button';print.textContent='Imprimir / Guardar PDF';
    print.onclick=()=>{
     const win=window.open('','_blank');if(!win)return;
-    win.opener=null;win.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(r.title)+'</title><style>@page{margin:18mm}body{font:12pt Arial,sans-serif;line-height:1.5}article{white-space:pre-wrap;overflow-wrap:anywhere}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h1>'+esc(r.title)+'</h1><p>Revisão '+esc(r.revision)+' · '+esc(fmt(r.created_at))+'</p><article>'+esc(r.body)+'</article></body></html>');win.document.close();
+    win.opener=null;win.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(r.title)+'</title><style>'+FORMAL_PRINT_CSS+'</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><main class="formal-frame"><h1>'+esc(r.title)+'</h1><p>Revisão '+esc(r.revision)+' · '+esc(fmt(r.created_at))+'</p><article>'+esc(r.body)+'</article></main></body></html>');win.document.close();
    };
    const article=root.createElement('article');article.textContent=r.body;Object.assign(article.style,{whiteSpace:'pre-wrap',overflowWrap:'anywhere',lineHeight:'1.55',marginTop:'1rem'});
    dialog.append(title,print,article);
