@@ -12,11 +12,13 @@ const person='11111111-1111-4111-8111-111111111111';
 test('PIN stays unlocked only for a recent refresh of the same tab',()=>{
  const storage=new Storage(),now=50000;
  rememberPinContinuity(storage,person,now);
- const p={storage,userId:person,now:now+500,idleMs:600000};
+ const p={storage,userId:person,now:now+500};
  assert.equal(canResumePinContinuity({...p,navigationType:'reload'}),true);
  assert.equal(canResumePinContinuity({...p,navigationType:'navigate'}),false);
  assert.equal(canResumePinContinuity({...p,navigationType:'back_forward'}),false);
- assert.equal(canResumePinContinuity({...p,navigationType:'reload',now:now+600001}),false);
+ assert.equal(canResumePinContinuity({...p,navigationType:'reload',now:now+39_999}),true);
+ assert.equal(canResumePinContinuity({...p,navigationType:'reload',now:now+40_000}),false);
+ assert.equal(canResumePinContinuity({...p,navigationType:'reload',now:now+40_001}),false);
  clearPinContinuity(storage,person);
  assert.equal(canResumePinContinuity({...p,navigationType:'reload'}),false);
 });

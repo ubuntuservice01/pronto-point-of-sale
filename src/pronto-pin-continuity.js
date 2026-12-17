@@ -1,6 +1,7 @@
 // Per-tab PIN continuity. Never stores a password, a PIN or a merchant permission.
 // Reloading the same tab after recent activity need not prompt again, but opening
 // a closed browser/PWA window, backgrounding or manually locking always does.
+export const PIN_IDLE_MS=40_000; // 40 seconds of actual inactivity.
 const PREFIX='pronto.pin.recent.v1';
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(v);
 const key=userId=>PREFIX+':'+userId;
@@ -13,7 +14,7 @@ export function rememberPinContinuity(storage,userId,now=Date.now()){
  try{storage.setItem(key(userId),JSON.stringify({v:1,t:now}));}
  catch{/* Session still works without the optimisation. */}
 }
-export function canResumePinContinuity({storage,userId,navigationType,now=Date.now(),idleMs=600000}){
+export function canResumePinContinuity({storage,userId,navigationType,now=Date.now(),idleMs=PIN_IDLE_MS}){
  if(navigationType!=='reload'||!storage||!uuid(userId))return false;
  let raw;
  try{raw=storage.getItem(key(userId));}catch{return false;}

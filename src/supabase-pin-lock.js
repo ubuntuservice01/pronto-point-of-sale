@@ -1,7 +1,7 @@
 import {clearCustomerDisplay} from './ui/pronto-customer-display.js';
 import {setSupportChatIdentity} from './ui/pronto-support-chat.js';
 // Trusted-screen PIN gate for sessions already authenticated with Supabase Auth.
-import {clearPinContinuity,rememberPinContinuity,canResumePinContinuity} from './pronto-pin-continuity.js';
+import {clearPinContinuity,rememberPinContinuity,canResumePinContinuity,PIN_IDLE_MS} from './pronto-pin-continuity.js';
 import {pinCityBackdrop,readPinKPIs,clearPinKPIs} from './pin-city-ui.js';
 import {MONEY} from './supabase-shop-core.js';
 // Not a replacement for Supabase Auth / MFA and not a cold-start login credential.
@@ -30,7 +30,7 @@ export function dismissUnlockSoftKeyboard({doc,win}={}){
   result?.catch?.(()=>{});
  }catch{/* VirtualKeyboard is optional (including on iOS). */}
 }
-export const PIN_IDLE_MS=600000; // 10 minutes of actual inactivity.
+export {PIN_IDLE_MS};
 export function pinError(result){
  if(result?.reason==='incorrect_pin')return 'PIN incorrecto. Restam '+(result.remaining_attempts??'?')+' tentativas.';
  if(result?.reason==='temporarily_blocked'){
