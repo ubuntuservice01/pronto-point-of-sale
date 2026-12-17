@@ -63,7 +63,7 @@ test('Every merchant submit prevents default before inspecting busy state',()=>{
 });
 test('PIN never locks after product saves; idle protects genuinely inactive sessions',()=>{
  const pin=read('src/supabase-pin-lock.js');
- assert.equal(PIN_IDLE_MS,40_000);
+ assert.equal(PIN_IDLE_MS,600000);
  assert.match(pin,/\['pointerdown','keydown','touchstart','wheel','input','change','submit','focusin'\]/);
  assert.match(pin,/doc\.hidden&&opened&&!locking/);
  assert.match(pin,/pagehide/);
