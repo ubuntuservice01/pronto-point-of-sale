@@ -139,6 +139,7 @@ export async function mountProntoPinGate({
   if(mode==='unlock')dismissUnlockSoftKeyboard({doc,win});
   locking=true;forget();client.lockScreen();
   root.querySelector('[data-personal-profile-dialog]')?.close();
+  root.querySelector('.sale-extras[open]')?.close();
   setSupportChatIdentity(doc);
   clearCustomerDisplay(win);
   if(timer!==null)win.clearTimeout(timer);timer=null;

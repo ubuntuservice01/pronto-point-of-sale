@@ -41,20 +41,21 @@ export function normalizeCreditSnapshot(raw){
   generatedAt:raw.generated_at||null
  };
 }
-export function customerPicker(credit,selected=''){
+export function customerPicker(credit,selected='',focused=false){
  const list=credit?.customers.filter(c=>c.active)||[];
- return '<label>Cliente (opcional em venda paga)<select id="shop-sale-customer" name="customer_id">'+
-  '<option value="">Consumidor não identificado</option>'+
+ return (focused?'<label>':'<label>Cliente (opcional em venda paga)')+
+  '<select id="shop-sale-customer" name="customer_id" aria-label="Cliente">'+
+  '<option value="">'+(focused?'Cliente ocasional':'Consumidor não identificado')+'</option>'+
   list.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===selected?' selected':'')+'>'+esc(c.name)+(c.phone?' · '+esc(c.phone):'')+'</option>').join('')+'</select></label>';
 }
-export function creditCheckoutFields({credit,selected='',today='',method='cash'}={}){
- if(!credit)return '<p class="shop-help"></p>';
+export function creditCheckoutFields({credit,selected='',today='',method='cash',focused=false}={}){
+ if(!credit)return focused?customerPicker(null,'',true):'<p class="shop-help"></p>';
  const customer=credit.customers.find(c=>c.id===selected);
  const outstanding=customer?credit.debts.filter(d=>d.customerId===selected&&d.balance>0)
   .reduce((n,d)=>n+d.balance,0):0;
  const credits=customer?'<p class="shop-help">Limite: '+money(customer.creditLimit)+
   ' · Em dívida: '+money(outstanding)+(customer.creditBlocked?' · Crédito bloqueado':'')+'</p>':'';
- return customerPicker(credit,selected)+credits+
+ return customerPicker(credit,selected,focused)+credits+
   (method==='credit'?'<p class="shop-help">A venda a crédito cria uma dívida no servidor, sujeita ao limite do cliente e à disponibilidade do stock.</p>':'');
 }
 export function customerFinancialSummary(credit,customerId){

@@ -152,6 +152,16 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   // Chromium emulates the same CSS viewport as a normal Android installation.
   await js('(()=>{let m=document.querySelector("meta[name=viewport]");if(!m){m=document.createElement("meta");m.name="viewport";document.head.append(m);}m.content="width=device-width,initial-scale=1";return true;})()');
   await wait(310); // mobile drawer has a 200ms visibility transition
+  const focused=await js(`(()=>{
+   const get=s=>document.querySelector(s),visible=s=>get(s).getClientRects().length>0;
+   const initial={sidebar:visible('.shop-sidebar'),navigation:visible('.shop-mobile-bottom'),
+    search:visible('#shop-search'),payment:visible('.shop-methods'),cart:visible('[data-sale-cart]'),
+    empty:get('[data-sale-pay]').disabled};
+   get('.sale-home').click();
+   return initial;
+  })()`);
+  assert.deepEqual(focused,{sidebar:false,navigation:false,search:true,payment:false,cart:true,empty:true});
+  // Other modules still need the full mobile navigation and drawer.
   const mobile=await js([
    '(()=>{const app=document.querySelector(".shop-layout");',
    'const bottom=document.querySelector(".shop-mobile-bottom");',
@@ -169,6 +179,10 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   assert.deepEqual(mobile,{
    bottomVisible:true,fixed:true,bottomButtons:5,centralSell:true,sidebarHidden:true,open:true,sideVisible:true,closed:true
   });
+  assert.equal(await js(`(()=>{
+   document.querySelector('.shop-mobile-bottom [data-shop-view=sell]').click();
+   return !!document.querySelector('.shop-selling')&&!document.querySelector('.shop-mobile-bottom').getClientRects().length;
+  })()`),true);
   const scannerMobile=await js([
    '(()=>{const button=document.querySelector("[data-shop-scan]");const input=document.querySelector("#shop-search");',
    'return {shown:!!button&&getComputedStyle(button).display!=="none",nextToSearch:!!input&&input.closest(".shop-search-control")===button?.closest(".shop-search-control")};})()'
@@ -180,6 +194,21 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'return {closed:!document.querySelector(".shop-scan-dialog"),cart:document.querySelectorAll(".shop-cart-row").length};})()'
   ].join(''));
   assert.deepEqual(scannedManually,{closed:true,cart:1});
+  const cartSteps=await js(`(()=>{
+   const get=s=>document.querySelector(s),visible=s=>get(s).getClientRects().length>0;
+   get('[data-sale-cart]').click();
+   get('[data-qty="1"]').click();
+   const result={qty:get('[data-cart-qty]').value,price:get('[data-sale-pay]').textContent.trim(),
+    cart:visible('.sale-lines'),products:visible('.sale-catalog'),discountDisabled:get('[name=discount]').disabled};
+   get('[data-qty="-1"]').click();
+   get('[data-sale-pay]').click();
+   result.pay=visible('.shop-methods')&&!visible('.sale-lines');
+   get('[data-sale-back]').click();
+   get('[data-sale-products]').click();
+   result.returned=visible('.sale-catalog')&&visible('[data-sale-cart]')&&!visible('.shop-methods');
+   return result;
+  })()`);
+  assert.deepEqual(cartSteps,{qty:'2',price:'Pagar 140 MT',cart:true,products:false,discountDisabled:true,pay:true,returned:true});
   // On iPhone, BarcodeDetector may be missing. The camera must still open and
   // the locally bundled fallback must decode and release its video tracks.
   const fallback=await js([
@@ -201,6 +230,18 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   assert.deepEqual(fallback,{shown:true,decoded:'PR-000001',closed:true,cameraStopped:true,decoderStopped:true});
   await debug.send('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   await wait(80);
+  const desktop=await js(`(()=>{
+   const get=s=>document.querySelector(s),rect=s=>get(s).getBoundingClientRect();
+   get('[data-sale-filter="category:Alimentação"]').click();
+   const checks=[rect('.shop-sidebar').width===0,rect('.sale-catalog').left===0,
+    rect('.sale-products').right<rect('.sale-basket').left,rect('.sale-basket').right===innerWidth,
+    getComputedStyle(get('.sale-products')).gridTemplateColumns.split(' ').length===4,
+    rect('[data-sale-pay]').bottom<=innerHeight,rect('#shop-sale-form').height===0,
+    !!get('[data-sale-filter="category:Alimentação"][aria-pressed=true]'), !!get('[data-shop-add]')];
+   get('[data-sale-pay]').click();
+   return [...checks,rect('#shop-sale-form').height>0,window.__merchantTest.calls.length===0];
+  })()`);
+  assert.deepEqual(desktop,Array(11).fill(true));
   const sale=await js([
    '(async()=>{document.querySelector("[data-shop-method=mixed]").click();',
    'const f=document.getElementById("shop-sale-form");',
@@ -234,7 +275,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'document.querySelector("[data-sale-done=new]").click();',
    'const search=document.querySelector("#shop-search");search.value="PR-000001";',
    'search.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));',
-   'const submit=()=>{const f=document.querySelector("#shop-sale-form");f.elements.cash_received.value="100";f.requestSubmit();};',
+   'const submit=()=>{const pay=document.querySelector("[data-sale-pay]");if(pay.getClientRects().length)pay.click();const f=document.querySelector("#shop-sale-form");f.elements.cash_received.value="100";f.requestSubmit();};',
    't.outcome="stock";submit();await waitFor("#shop-checkout-feedback:not([hidden])");',
    'const rejected={pending:!!document.querySelector("[data-shop-check-sale]"),cash:document.querySelector("[name=cash_received]").value,',
    'feedback:document.querySelector("#shop-checkout-feedback").textContent,cart:document.querySelectorAll(".shop-cart-row").length};',

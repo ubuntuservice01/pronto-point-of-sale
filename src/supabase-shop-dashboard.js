@@ -1,3 +1,4 @@
+import {captureSaleView,showSaleStage} from './sale-workspace.js';
 import {mountTaxAuthority} from './tax-authority.js';
 import {mountRestaurantReportPanel,restaurantReportDocumentData,restaurantReportCSV} from './restaurant-reports-ui.js';
 import {mountRecipePanel} from './restaurant-recipe-ui.js';
@@ -256,6 +257,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(el){el.textContent=safe;el.classList.toggle('shop-error',warning);}
   const inline=root.querySelector('#shop-checkout-feedback');
   if(inline){inline.textContent=warning?safe:'';inline.hidden=!warning;}
+  const extra=root.querySelector('.sale-extras[open] [data-sale-extra-feedback]');
+  if(extra){
+   extra.textContent=warning?safe:'';extra.hidden=!warning;
+   if(warning)extra.scrollIntoView({block:'nearest'});
+  }
   // Global, screen-reader accessible feedback survives rerender() and empty cards.
   // Keep the existing inline notices as a secondary source of information.
   // Legacy customerMessage deliberately hides temporary statuses from inline text.
@@ -365,12 +371,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   clearProductPhotoPreview();
   routeHistory.record(view,settingsSection);
   restaurantCheckout?.capture();
+  const restoreSale=view==='sell'&&!cashierMode?captureSaleView(root):null;
   root.innerHTML=renderShopScreen({restaurantEta:etaContext(),serviceNotices:serviceAdmin?.getQueue(),orderNotices:guestAdmin?.getOrders(),guestNotices:guestAdmin?.getQueue(),menuSnapshot:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.snapshot:null,menuPhotos:menuScope?.business===grant.id&&menuScope?.branch===branchId?menuScope.photos:{},premiumStatus:premiumScope?.business===grant.id&&premiumScope?.branch===branchId?premiumScope.status:null,loyaltySnapshot:loyaltyScope?.business===grant.id&&loyaltyScope?.branch===branchId?loyaltyScope.snapshot:null,hrEnabled:hrBusinessId===grant.id&&hrEnabled,announcements:announcementBusiness===grant.id?announcements:[],trialStatus:trialStatusBusinessId===grant.id?trialStatus:null,account,grants:account.grants,grant,branches,branchId,data,cart,valueModeProducts:[...valueModeProducts],view,method,discount,query,feedback:notice,pending,
    draftAvailable:hasShopDraft(localStorage,scope()),credit,selectedCustomerId,customerQuery,debtFilter,creditDue,finance,supplierId,purchaseLines,pendingFinance,heldSales,returns,selectedReturnSaleId,inventory,selectedProductId,alertDays,inventoryQuery,report,reportFrom,reportTo,reportScope,branchManagement,transfers,restock,stockUsage,stockUsageShift,restaurant,restaurantSelection,transferLineCount,pendingTransfer,
    cashNoticeState:branchNotices.cash,shiftNoticeState:branchNotices.shift_handover,
    transferNotices:branchNotices.transfers.head,transferNoticePage:branchNotices.transfers.page,selectedTransfer:branchNotices.transfers.selected,
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,aiHistory:prontoAIHistory,aiBusy:prontoAIBusy,aiError:prontoAIError,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
+  restoreSale?.({pending,quantity:cart.length});
   if(view==='tax_authority'){
    const business=grant.id,branch=branchId;
    mountTaxAuthority(root,{client,business,isCurrent:()=>!signal.aborted&&!accessBlocked&&grant.id===business&&branchId===branch&&view==='tax_authority'&&authorizedView('tax_authority')});
@@ -425,6 +433,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  const updateSaleResults=()=>{
   const results=root.querySelector('#shop-product-results');
   if(!results)return;
+  results.scrollTop=0;
   results.innerHTML=renderShopProductResults(data?.products||[],query,{fast:cashierMode,cart,saleFilter,catalogPreferences});
   hydrateProductPhotos(results);
  };
@@ -946,9 +955,14 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const item=cart.find(x=>x.productId===id);
   const q=(item?.quantity||0)+delta;
   if(q>p.stock)return showMessage('Stock insuficiente.',true);
-  if(q<=0)cart=cart.filter(x=>x.productId!==id);
+  if(q<=0){
+   cart=cart.filter(x=>x.productId!==id);
+   valueModeProducts.delete(id);
+   if(!cart.length)discount='0';
+  }
   else if(item)item.quantity=q;
   else cart.push({productId:id,quantity:q});
+  if(!cashierMode&&root.querySelector('[data-sale-stage="pay"]'))showSaleStage(root,'catalog',false);
   notice='';render();
  };
  const scanCode=code=>{
@@ -991,9 +1005,38 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   note.textContent=description;
   syncCustomer();
  };
- const updatePanel=()=>{
+ const updatePanel=(editingDiscount=false)=>{
   const panel=root.querySelector('#shop-checkout-panel');
-  if(panel&&data)panel.outerHTML=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal,compact:cashierMode});
+  if(!panel||!data)return;
+  const next=shopPaymentPanel({method,cart,products:data.products,discount,session:session(),role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts:[...valueModeProducts],pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal,compact:cashierMode});
+  if(editingDiscount&&!cashierMode){
+   // Do not displace the focused field or lose a tap on Pagar when the field blurs.
+   const template=document.createElement('template');
+   template.innerHTML=next;
+   const fresh=template.content;
+   const totals=panel.querySelector('.sale-totals');
+   const discountField=totals.querySelector('.sale-discount');
+   for(const child of [...totals.children])if(child!==discountField)child.remove();
+   const updated=fresh.querySelector('.sale-totals');
+   const marker=updated.querySelector('.sale-discount');
+   while(updated.firstChild!==marker)totals.insertBefore(updated.firstChild,discountField);
+   marker.remove();
+   totals.append(...updated.childNodes);
+   panel.querySelector('.sale-payment').replaceWith(fresh.querySelector('.sale-payment'));
+   panel.querySelector('[data-sale-cart]').replaceWith(fresh.querySelector('[data-sale-cart]'));
+  }else{
+   const scroll=panel.querySelector('.sale-lines')?.scrollTop||0;
+   const active=panel.contains(document.activeElement)?document.activeElement:null;
+   panel.outerHTML=next;
+   const updated=root.querySelector('#shop-checkout-panel');
+   const list=updated?.querySelector('.sale-lines');
+   if(list){
+    list.scrollTop=scroll;hydrateProductPhotos(updated);
+    const target=active?.matches('[data-shop-method]')?'[data-shop-method][aria-pressed="true"]':
+     active?.matches('[data-shop-credit]')?'[data-shop-credit]':active?.id==='shop-sale-customer'?'#shop-sale-customer':null;
+    if(target)updated.querySelector(target)?.focus({preventScroll:true});
+   }
+  }
   // The mobile payment shortcuts are outside the checkout panel; keep both
   // groups in sync without replacing the search field or the product list.
   root.querySelectorAll('.shop-methods-mobile-quick [data-shop-method]').forEach(button=>{
@@ -1060,6 +1103,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const cashChange=cashReceived==null?null:Math.max(0,cashReceived-cashDue);
   confirmCustomer({total:result.total_cents,credit:Boolean(request.due_on),received:cashReceived,change:cashChange});
   pending=null;pendingUncertain=false;cart=[];discount='0';method='cash';query='';creditDue='';
+  selectedCustomerId='';valueModeProducts.clear();
   if(resumedHoldId&&typeof client.holdAction==='function'){
    try{await client.holdAction('hold_delete',cashData({hold_id:resumedHoldId}));}
    catch{/* Sale was committed; the held cart may require manual removal. */}
@@ -1226,10 +1270,18 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  // Close the notification popover without re-rendering a merchant's input form.
  root.addEventListener('pointerdown',event=>{
+  for(const menu of root.querySelectorAll('.shop-selling .shop-header details[open]')){
+   if(!menu.contains(event.target))menu.open=false;
+  }
   if(!notificationsOpen||event.target.closest('.shop-notification-area'))return;
   notificationsOpen=false;root.querySelector('.shop-notification-popover')?.remove();
   root.querySelector('[data-shop-notifications]')?.setAttribute('aria-expanded','false');
  },{signal});
+ root.addEventListener('wheel',event=>{
+  const bar=event.target.closest('.sale-categories');
+  if(!bar||event.ctrlKey||event.shiftKey||event.deltaX||bar.scrollWidth<=bar.clientWidth)return;
+  bar.scrollLeft+=event.deltaY;event.preventDefault();
+ },{passive:false,signal});
  let menuReturnFocus=null;
  const setShopMenuOpen=(open,trigger)=>{
   const shell=root.querySelector('.shop-layout');
@@ -1247,6 +1299,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
  };
  root.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&view==='sell'&&!notificationsOpen&&!event.defaultPrevented&&!event.target.closest('dialog')){
+   const menu=root.querySelector('.shop-selling .shop-header details[open]');
+   if(menu){menu.open=false;menu.querySelector('summary').focus();return;}
+   const step=root.querySelector('.shop-selling')?.dataset.saleStage;
+   if(step==='pay'||step==='cart'){showSaleStage(root,step==='pay'?'cart':'catalog');return;}
+  }
   if(event.key==='Escape'&&menuOpen&&window.matchMedia('(max-width:830px)').matches){
    event.preventDefault();setShopMenuOpen(false);return;
   }
@@ -1320,6 +1378,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   for(const [key,state] of Object.entries(branchNotices)){
    if(target!==key){state.page=null;state.selected=null;}
   }
+  if(target==='sell'&&view!=='sell')cashierMode=false;
   closeScanner?.();view=target;menuOpen=false;notificationsOpen=false;notice='';
   if(section!==null&&settingsSection!==section){
    settingsSection=section;catalogDraft=undefined;favoriteSearch='';
@@ -1340,6 +1399,46 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  root.addEventListener('click',async event=>{
   const el=event.target.closest('button');
   if(!el||busy||signal.aborted)return;
+  if(view==='sell'&&!accessBlocked&&!client.isScreenLocked?.()&&authorizedView('sell')){
+   if(el.hasAttribute('data-sale-filter')){
+    saleFilter=el.dataset.saleFilter;
+    for(const chip of root.querySelectorAll('[data-sale-filter]'))chip.setAttribute('aria-pressed',String(chip===el));
+    el.scrollIntoView({inline:'nearest',block:'nearest'});updateSaleResults();return;
+   }
+   if(el.hasAttribute('data-sale-cart')||el.hasAttribute('data-sale-back')){
+    showSaleStage(root,'cart');return;
+   }
+   if(el.hasAttribute('data-sale-products')){showSaleStage(root,'catalog');return;}
+   if(el.hasAttribute('data-sale-pay')){
+    if(!cart.length||el.disabled||lockPending())return;
+    if(!session()&&cashState?.policy.openingRequired!==false)return openShopView('cash');
+    showSaleStage(root,'pay');return;
+   }
+   if(el.hasAttribute('data-sale-clear')){
+    if(!cart.length||lockPending())return;
+    if(!await confirmShop('Eliminar todos os artigos desta venda?')||busy||pending||!el.isConnected||client.isScreenLocked?.())return;
+    cart=[];discount='0';method='cash';selectedCustomerId='';creditDue='';valueModeProducts.clear();
+    resumedHoldId=null;holdIdToSave=null;notice='';render();return;
+   }
+   if(el.hasAttribute('data-sale-extras')){
+    el.closest('details').open=false;
+    const dialog=root.querySelector('.sale-extras');
+    dialog.querySelector('[data-sale-extra-feedback]').hidden=true;
+    dialog.showModal();return;
+   }
+   if(el.hasAttribute('data-sale-close')){el.closest('dialog').close();return;}
+   if(el.hasAttribute('data-sale-pin')){
+    el.closest('details').open=false;
+    const action=el.dataset.salePin==='change'?'[data-pin-change]':'[data-pin-lock]';
+    document.querySelector('.pronto-pin-controls '+action)?.click();return;
+   }
+   if(el.hasAttribute('data-sale-support')){
+    el.closest('details').open=false;
+    // Let the originating click finish before the global outside-click listener runs.
+    setTimeout(()=>{if(!signal.aborted&&!root.inert)document.querySelector('#pronto-support > summary')?.click();},0);
+    return;
+   }
+  }
   if(el.hasAttribute('data-service-notice')){
    const business=grant.id,branch=branchId,id=el.getAttribute('data-service-notice');
    notificationsOpen=false;updateNoticePopover();await openShopView('counter');
@@ -1908,7 +2007,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(el.hasAttribute('data-remove')){
    if(lockPending())return;
-   cart=cart.filter(x=>x.productId!==el.dataset.remove);render();return;
+   cart=cart.filter(x=>x.productId!==el.dataset.remove);
+   valueModeProducts.delete(el.dataset.remove);
+   if(!cart.length)discount='0';
+   render();return;
   }
   if(el.hasAttribute('data-qty'))return void add(el.dataset.id,Number(el.dataset.qty));
   if(el.hasAttribute('data-shop-held-tab')){if(!authorizedView('held'))return;view='held';render();return;}
@@ -2036,6 +2138,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  // A signed logo can expire while the seller keeps the workspace open.
  root.addEventListener('error',event=>{
   const image=event.target;
+  if(image.matches?.('.sale-picture img[data-shop-product-photo]')){
+   image.removeAttribute('src');return;
+  }
   if(!image.matches?.('[data-shop-appearance-logo]')||image.getAttribute('src')==='/icon.svg')return;
   image.src='/icon.svg';
   const path=branding?.logoPath,businessId=grant.id;
@@ -2079,8 +2184,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const empty=root.querySelector('[data-credit-empty]');
    if(empty)empty.hidden=visible.size>0;
   }else if(el.name==='discount'){
+   if(pending||grant.role==='cashier')return;
    discount=el.value;
-   syncCustomer();
+   if(!cashierMode&&view==='sell')updatePanel(true);
+   else syncCustomer();
   }else if(el.name==='cash_received'||(el.name==='pay_cash'&&method==='mixed')){
    updateCashChangePreview();
   }
@@ -2213,7 +2320,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    stockConference=null;render();return;
   }
   if(el.id==='shop-alert-days'){alertDays=[7,15,30,60,90,180,365].includes(Number(el.value))?Number(el.value):30;try{localStorage.setItem(alertDaysKey(),String(alertDays));}catch{/* The current session still uses the selected threshold. */}render();return;}
-  if(el.name==='discount'){if(!lockPending())updatePanel();return;}
+  if(el.name==='discount'){if(!lockPending()&&cashierMode)updatePanel();return;}
   if(el.hasAttribute('data-cart-qty')){
    if(lockPending())return;
    const p=data.products.find(x=>x.id===el.dataset.cartQty),line=cart.find(x=>x.productId===el.dataset.cartQty);
@@ -2240,7 +2347,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   event.preventDefault();
   if(lockPending())return;
   const exact=data.products.find(p=>p.code.toLocaleLowerCase()===event.target.value.trim().toLocaleLowerCase());
-  if(exact){query='';add(exact.id);}
+  if(exact){
+   query='';add(exact.id);
+   if(!cashierMode&&!window.prontoWindowsPrint&&!window.prontoCustomerDisplay)root.querySelector('#shop-search')?.focus({preventScroll:true});
+  }
   else showMessage('Código não encontrado.',true);
  },{signal});
  root.addEventListener('submit',async event=>{
