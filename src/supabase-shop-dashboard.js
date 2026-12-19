@@ -1,3 +1,4 @@
+import {cartQuotationHTML} from './cart-quotation.js';
 import {bindSearch} from './ui/workspace.js';
 import {captureSaleView,showSaleStage,openSaleDialog} from './sale-workspace.js';
 import {mountTaxAuthority} from './tax-authority.js';
@@ -54,7 +55,6 @@ import {findScannedShopProduct,openShopCodeScanner,scannerCartSnapshot} from './
 import {PAYMENT_METHODS,toCents,toQuantity,makeSaleRequest,checkoutRejection,cartTotal,esc,MONEY} from './supabase-shop-core.js';
 import {quantityFromValueCents,validateSaleQuantity,allowsFractionalSale} from './sale-by-value.js';
 import {checkoutCashPreview} from './supabase-checkout-change.js';
-import {getPinKPIs,setPinKPIs,clearPinKPIs} from './pin-city-ui.js';
 import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './supabase-credit-core.js';
 import {creditStatementHTML,creditWhatsAppURL} from './supabase-credit-ui.js';
 import {shoppingListCSV,inventoryNotificationSummary,inventoryAlerts,renderInventoryResults} from './supabase-inventory-ui.js';
@@ -220,35 +220,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
- let pinMetricCheckedAt=0,pinMetricBusy=false;
- // Read only the branch and business currently authorised for this signed-in user.
- // PIN KPIs are aggregates retrieved AFTER PIN unlock; never query while locked.
- const refreshPinMetrics=async(force=false)=>{
-  if(signal.aborted||pinMetricBusy||accessBlocked||disconnected()||!branchId||
-   !['owner','manager','cashier','finance'].includes(grant.role)||
-   typeof client.reportsSnapshot!=='function'||client.isScreenLocked?.())return;
-  if(!force&&Date.now()-pinMetricCheckedAt<120000)return;
-  pinMetricBusy=true;pinMetricCheckedAt=Date.now();
-  const initialUser=account.userId,initialBusiness=grant.id,initialBranch=branchId;
-  const today=maputoDate(),firstDay=today.slice(0,8)+'01';
-  try{
-   const [dayReport,monthReport]=await Promise.all([
-    client.reportsSnapshot(initialBusiness,initialBranch,today,today),
-    client.reportsSnapshot(initialBusiness,initialBranch,firstDay,today)
-   ]);
-   if(signal.aborted||accessBlocked||client.isScreenLocked?.()||
-      account.userId!==initialUser||grant.id!==initialBusiness||branchId!==initialBranch)return;
-   setPinKPIs(getPinKPIs({today:dayReport,month:monthReport,
-     userId:initialUser,businessId:initialBusiness,branchId:initialBranch,
-     shopName:grant.name,role:grant.role}));
-  }catch{/* Hide figures rather than fabricating metrics on an unauthorised/offline request. */}
-  finally{pinMetricBusy=false;}
- };
-
  const authorizedView=target=>canOpenShopView(target,grant.role,grant.businessType)&&showBusinessMenuItem(target,enabledModules);
  const disconnected=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
  const leave=async()=>{
-  closeScanner?.();clearPinKPIs(account.userId);
+  closeScanner?.();
   clearProntoFeedback();
   aborter.abort();root.innerHTML='';
   try{await client.signOut();}finally{onLogout();}
@@ -428,11 +403,12 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
       setTimeout(()=>URL.revokeObjectURL(url),30000);
      }else if(format==='pdf'){
       const win=window.open('','_blank');if(!win)throw Error('print_window_blocked');
+      win.opener=null;
       try{
        const logoUrl=documentBranding?.logoPath?await client.documentLogoUrl(documentBranding.logoPath):'';
        if(!current())throw Error('restaurant_report_context');
-       const html=brandedDocumentHTML({...payload,branding:documentBranding,logoUrl,title,
-        subtitle:'Relatório interno · valores em meticais',scopeNote:'Documento não fiscal. Consulte as notas de interpretação.'}).replace('@page{size:A4;','@page{size:A4 landscape;');
+       const html=brandedDocumentHTML({...payload,landscape:true,branding:documentBranding,logoUrl,title,
+        subtitle:'Relatório interno · valores em meticais',scopeNote:'Documento não fiscal. Consulte as notas de interpretação.'});
        win.document.open();win.document.write(html);win.document.close();
        if(win.document.readyState==='complete'){if(!current())throw Error('restaurant_report_context');win.focus();win.print();}
        else win.addEventListener('load',()=>{if(!current()){win.close();return;}win.focus();win.print();},{once:true});
@@ -598,7 +574,6 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   for(const target of Object.keys(noticeViews)){
    if(!branchNotices[target].head&&!branchNotices[target].busy)void loadBranchNotices(target,{interactive:true});
   }
-  void refreshPinMetrics();
   void guestAdmin?.refresh({includeQrs:['restaurant','counter'].includes(view),force:true});
   void serviceAdmin?.refresh({force:true});
  };
@@ -646,7 +621,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    no_branch:'A sua conta não tem acesso a nenhuma filial activa. Contacte o proprietário.',
    not_associated:'A sua conta já não está associada a esta loja.'
   }[reason]||'Não é possível confirmar o acesso. Aguarde a ligação à internet.';
-  clearPinKPIs(account.userId);
+
   operationsSequence++;operations=initialOperations();resetBranchNotices();
   resetCustomer();
   accessBlocked=true;notificationsOpen=false;data=null;resetRestaurantEta();restaurant=null;pendingRestaurant=null;restaurantSelection='';shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
@@ -810,6 +785,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    void loadBranchNotices(target,{focusId:view===target?branchNotices[target].selected?.id||null:null});
   }
  };
+ let alertRefreshBusy=false;
  const refreshAlerts=async()=>{
   if(signal.aborted||accessBlocked||busy||alertRefreshBusy||disconnected()||document.hidden||
    client.isScreenLocked?.()||!authorizedView('alerts')||!branchId||typeof client.inventorySnapshot!=='function')return;
@@ -1173,7 +1149,6 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    return;
   }
   if(signal.aborted||accessBlocked||client.isScreenLocked?.())return;
-  void refreshPinMetrics(true);
   showMessage((wasRepeated?'Venda anteriormente registada, sem duplicação. ':result.debt_id?'Venda a crédito registada. ':'Venda concluída. ')+
    (receipt.reference?'Referência: '+receipt.reference+'.':''));
   const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
@@ -1531,12 +1506,6 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     const action=el.dataset.salePin==='change'?'[data-pin-change]':'[data-pin-lock]';
     document.querySelector('.pronto-pin-controls '+action)?.click();return;
    }
-   if(el.hasAttribute('data-sale-support')){
-    el.closest('details').open=false;
-    // Let the originating click finish before the global outside-click listener runs.
-    setTimeout(()=>{if(!signal.aborted&&!root.inert)document.querySelector('#pronto-support > summary')?.click();},0);
-    return;
-   }
   if(view==='sell'&&!accessBlocked&&!client.isScreenLocked?.()&&authorizedView('sell')){
    if(el.hasAttribute('data-sale-filter')){
     saleFilter=el.dataset.saleFilter;
@@ -1550,6 +1519,20 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(el.hasAttribute('data-sale-pay')){
     if(!cart.length||el.disabled||lockPending())return;
     return beginPayment();
+   }
+   if(el.hasAttribute('data-sale-quotation')){
+    if(!cart.length||pending||!data||restaurantEnabled())return;
+    let html;
+    try{
+     const customer=authorizedView('customers')?credit?.customers.find(c=>c.active&&c.id===selectedCustomerId):null;
+     html=cartQuotationHTML({cart,products:data.products,discount,fiscal,branding,logoUrl:brandLogoUrl,shop:grant.name,
+      branch:branches.find(b=>b.id===branchId)?.name,customer});
+    }catch{return showMessage('Confira os artigos, o desconto e as regras de IVA antes de criar a cotação.',true);}
+    const win=window.open('','_blank');
+    if(!win)return showMessage('Permita a abertura de janelas para imprimir ou guardar a cotação.',true);
+    try{win.opener=null;win.document.open();win.document.write(html);win.document.close();}
+    catch{win.close();showMessage('Não foi possível abrir a cotação. Tente novamente.',true);}
+    return;
    }
    if(el.hasAttribute('data-sale-clear')){
     if(!cart.length||lockPending())return;
@@ -1608,7 +1591,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const draft=readBrandingForm(form);
    const win=window.open('','_blank');
    if(!win)return showMessage('Autorize a janela de pré-visualização.',true);
-   win.document.write(brandedDocumentHTML({
+   win.opener=null;win.document.write(brandedDocumentHTML({
     branding:draft,logoUrl:selectedAppearanceLogo.get(form)||brandLogoUrl,title:'Pré-visualização de documento',
     subtitle:'Exemplo da identidade visual. Nenhum dado comercial é utilizado.',
     meta:[['Período','A definir'],['Filial','A definir']],
@@ -1879,6 +1862,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!credit)return;
    const win=window.open('','_blank');
    if(!win)return showMessage('Autorize a janela de impressão.',true);
+   win.opener=null;
    try{
     const debtId=el.dataset.creditReceipt;
     const customerId=debtId?credit.debts.find(d=>d.id===debtId)?.customerId:el.dataset.creditStatement;
@@ -1983,11 +1967,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
        stockConference.branchId!==branchId||stockConference.businessId!==grant.id)return;
     const win=window.open('','_blank');
     if(!win)return showMessage('Autorize a janela de impressão para guardar o PDF.',true);
+    win.opener=null;
     try{
      const content=stockConferencePrintData(stockConference,branches.find(b=>b.id===branchId)?.name||'Filial');
      const logoUrl=branding?.logoPath?await client.documentLogoUrl(branding.logoPath):'';
-     let html=brandedDocumentHTML({...content,branding,logoUrl,title:'Conferência física de inventário'});
-     html=html.replace('@page{size:A4;','@page{size:A4 landscape;');
+     const html=brandedDocumentHTML({...content,landscape:true,branding,logoUrl,title:'Conferência física de inventário'});
      win.document.write(html);win.document.close();
      win.addEventListener('load',()=>{win.focus();win.print();},{once:true});
     }catch(error){win.close();showMessage('Falhou a preparação do PDF: '+String(error.message||'erro'),true);}
@@ -1997,6 +1981,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(!report)return;
    const win=window.open('','_blank');
    if(!win)return showMessage('Autorize a janela de impressão.',true);
+   win.opener=null;
    try{
     const payload=reportDocumentData(report);
     const logoUrl=branding?.logoPath?await client.documentLogoUrl(branding.logoPath):'';
@@ -2474,13 +2459,13 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    const next=account.grants.find(x=>x.id===el.value);
    if(!next||busy){el.value=grant.id;return;}
    if(pending){el.value=grant.id;return showMessage('Resolva a venda pendente antes de mudar de empresa.',true);}
-   resetCustomer();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';void safeLoad(true,false,true);return;
+   resetCustomer();closeScanner?.();lastLogoRetry=0;grant=next;alertDays=readAlertDays();settingsSection='personalizacao';prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';void safeLoad(true,false,true);return;
   }
   if(el.id==='shop-branch-select'){
    if(busy){el.value=branchId;return;}
    if(pending){el.value=branchId;return showMessage('Resolva a venda pendente antes de mudar de filial.',true);}
    if(!branches.some(b=>b.id===el.value))return;
-   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();clearPinKPIs(account.userId);pinMetricCheckedAt=0;branchId=el.value;serviceMode=branches.find(b=>b.id===branchId)?.service||'tables';
+   resetCustomer();routeHistory.clear();resetCatalogScope();resetBranchNotices();notificationsOpen=false;updateNoticePopover();refreshAlertBadges();closeScanner?.();branchId=el.value;serviceMode=branches.find(b=>b.id===branchId)?.service||'tables';
    review=null;valueModeProducts.clear();resumedHoldId=null;holdIdToSave=null;creditDue='';selectedCustomerId='';guestAdmin?.reset();serviceAdmin?.reset();prontoAIHistory=[];prontoAIError='';prontoAIScopeKey='';resetRestaurantEta();restaurant=null;restaurantSelection='';shiftHandover=null;restock=null;stockUsage=null;stockUsageShift='';cart=[];method='cash';discount='0';query='';report=null;stockConference=null;void safeLoad(false,false,true);return;
   }
   if(el.id==='shop-stock-usage-shift'){stockUsageShift=el.value;render();return;}

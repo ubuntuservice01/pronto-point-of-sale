@@ -1,230 +1,103 @@
-.pronto-support {
-  --support-gap: 14px;
-  position: fixed;
-  z-index: 96;
-  left: max(var(--support-gap), env(safe-area-inset-left));
-  bottom: calc(var(--support-gap) + env(safe-area-inset-bottom));
-  color: #16372e;
+/* A single help centre. The launcher belongs to the current screen. */
+@media screen {
+ #pronto-support{position:fixed;z-index:96;left:max(16px,env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom))}
+ body:has(#app [data-open-support])>#pronto-support>[data-open-support]{display:none}
+ .pronto-pin-backdrop>#pronto-support{position:static;flex:none}
+ #app .ui-auth-top .ui-help{margin-left:auto}
+ :is(#app,.shop-layout) :is(.ui-auth-top,.shop-header,.pronto-admin-top-actions) button.ui-help[data-open-support],
+ #pronto-support button.ui-help[data-open-support]{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;min-width:44px;padding:8px 12px;border-radius:var(--raio);border:1px solid var(--acento);
+  font:600 14px var(--fonte);background:var(--acento);color:var(--sobre);box-shadow:none;cursor:pointer
+ }
+ :is(#app,.shop-layout) :is(.ui-auth-top,.shop-header,.pronto-admin-top-actions) button.ui-help[data-open-support]:hover,
+ #pronto-support button.ui-help[data-open-support]:hover{background:var(--pressionado)}
+ .ui-help>svg,#pronto-support svg,dialog.pronto-support-chat svg{width:20px;height:20px;flex:none;stroke-width:1.5}
+ body:has(#support-centre[open]){overflow:hidden}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat,.support-reader){
+  position:fixed;inset:0;margin:auto;background:var(--superficie);color:var(--texto);font:400 14px/1.45 var(--fonte);
+  width:min(420px,100vw - 24px);max-height:calc(100dvh - 32px - env(safe-area-inset-bottom));
+  padding:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--borda);border-radius:10px;box-shadow:var(--sombra);text-align:left
+ }
+ body dialog:is(.pronto-support-panel,.pronto-support-chat,.support-reader)::backdrop{background:rgb(12 26 23 / .38)}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat,.support-reader):not([open]){display:none}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat)>header{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;position:static;
+  background:var(--superficie);color:var(--texto);height:auto;border-bottom:1px solid var(--borda);padding:12px 12px 12px 20px;box-shadow:none
+ }
+ body dialog:is(.pronto-support-panel,.pronto-support-chat,.support-reader) :is(h2,h3,p){color:inherit;margin:0}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat,.support-reader) h2{font:600 20px/1.3 var(--fonte);letter-spacing:-.5px}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat) :is(header p,h3,footer){color:var(--secundario);font:500 13px/1.5 var(--fonte)}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat,.support-reader) :is(button,a,input){
+  display:flex;align-items:center;justify-content:center;gap:8px;margin:0;min-width:44px;min-height:44px;
+  text-decoration:none;font:500 14px/1.4 var(--fonte);background:var(--superficie);color:var(--texto);
+  border:1px solid var(--borda);border-radius:var(--raio);padding:8px 12px;
+  box-shadow:none;cursor:pointer;transition:background-color 150ms;letter-spacing:0
+ }
+ body dialog:is(.pronto-support-panel,.pronto-support-chat,.support-reader) :is(button,a):hover{background:var(--suave)}
+ body :is(#pronto-support,.pronto-support-chat,.support-reader) :focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat) header button{width:44px;background:transparent;padding:0;border:0}
+ #support-centre .support-content{display:grid;gap:20px;padding:20px}
+ #support-centre [data-support-chat-open],body .pronto-support-chat .pronto-chat-form button{
+  background:var(--acento);color:var(--sobre);border:0;padding:12px 16px;gap:12px;font-weight:600;text-align:left
+ }
+ #support-centre [data-support-chat-open]:hover,body .pronto-support-chat .pronto-chat-form button:hover{background:var(--pressionado)}
+ #support-centre [data-support-chat-open] small{display:block;color:inherit;font:400 12px/1.45 var(--fonte);margin-top:2px}
+ #support-centre h3{margin-bottom:8px}
+ #support-centre .support-phones,.pronto-support-chat footer>div{display:flex;flex-wrap:wrap;gap:8px}
+ #support-centre a,.pronto-support-chat footer a{flex:1 0 auto;padding:8px;color:var(--acento);font-weight:600;font-variant-numeric:tabular-nums}
+ #support-centre a svg,.pronto-support-chat footer a svg{width:16px}
+ #support-centre .support-docs button{border:0;border-radius:0;border-top:1px solid var(--borda);padding:10px 0;gap:12px;width:100%;justify-content:start;text-align:left}
+ #support-centre .support-docs button svg{width:18px;color:var(--secundario)}
+ #support-centre button svg:last-child:not(:only-child){margin-left:auto}
+ #support-centre .support-docs button[hidden],#support-centre .support-docs:not(:has(button:not([hidden]))),
+ body:has(.login-shell,.pronto-pin-backdrop) #support-centre .support-docs{display:none}
+ body dialog:is(.pronto-support-panel,.pronto-support-chat) footer{border-top:1px solid var(--borda);font-size:12px;padding:12px 20px;overflow-wrap:anywhere;background:var(--suave)}
+ body dialog.pronto-support-chat[open]{display:flex;flex-direction:column;width:min(480px,100vw - 24px);height:min(680px,100dvh - 32px)}
+ .pronto-support-chat>*{flex:none}
+ .pronto-support-chat .pronto-chat-messages{overflow:auto;flex:1;min-height:112px;display:flex;flex-direction:column;gap:12px;padding:16px 20px}
+ .pronto-support-chat .pronto-chat-messages:has(>p:only-child){flex:0 1 auto;min-height:86px}
+ .pronto-support-chat .pronto-chat-form{margin-top:auto}
+ .pronto-support-chat .pronto-chat-message{background:var(--suave);padding:12px;border-radius:8px;align-self:start;max-width:94%;overflow-wrap:anywhere;white-space:pre-line}
+ .pronto-support-chat .pronto-chat-message.operator{align-self:end;background:var(--activo)}
+ .pronto-support-chat .pronto-chat-topics{display:flex;gap:6px;flex-wrap:wrap;padding:4px 20px 12px;overflow:auto;max-height:162px}
+ body .pronto-support-chat .pronto-chat-topics button{color:var(--acento);padding:8px 10px;font-size:13px}
+ .pronto-support-chat .pronto-chat-form{padding:12px 20px;border-top:1px solid var(--borda)}
+ .pronto-support-chat .pronto-chat-form label{margin:0 0 6px;font:500 13px var(--fonte);color:var(--texto);display:block}
+ .pronto-support-chat .pronto-chat-form>div{display:flex;gap:8px}
+ body dialog.pronto-support-chat input{min-width:0;flex:1;cursor:text;font-size:16px;border-color:var(--campo)}
+ .pronto-support-chat footer>div{margin-top:8px}
+ body dialog.support-reader{width:min(816px,100vw - 24px);padding:24px}
+ body dialog.support-reader>*+*{margin-top:12px!important}
+ body dialog.support-reader button[aria-pressed=true]{background:var(--activo);color:var(--acento)}
+ body dialog.support-reader input{cursor:text;font-size:16px;border-color:var(--campo)}
 }
-
-body:has(.shop-layout) > .pronto-support {
-  bottom: calc(58px + env(safe-area-inset-bottom));
+@media screen and (max-width:1120px){
+ :is(#app,.shop-layout) :is(.shop-header,.pronto-admin-top-actions) button.ui-help[data-open-support] span{display:none}
+ :is(#app,.shop-layout) :is(.shop-header,.pronto-admin-top-actions) button.ui-help[data-open-support]{padding:0;width:44px}
 }
-
-.pronto-support > summary {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: max-content;
-  min-height: 46px;
-  padding: 0 15px;
-  list-style: none;
-  cursor: pointer;
-  border: 1px solid #00634e;
-  border-radius: 999px;
-  background: #086c55;
-  color: #fff;
-  box-shadow: 0 4px 16px #143f3633;
-  font-size: 14px;
-  font-weight: 700;
+@media screen and (max-width:520px){
+ #app .shop-layout .shop-header{gap:4px!important;padding-inline:8px!important}
+ #app .shop-selling .sale-store{min-width:0}
+ #app .shop-selling .sale-shift{font-size:12px;gap:4px}
+ #app .ui-auth-top{gap:4px}
+ #app .ui-auth-top button.ui-help[data-open-support]{font-size:13px;padding-inline:8px;gap:4px}
+ #app .ui-auth-top .pronto-brand-row{gap:6px}
+ #support-centre .support-content{padding:16px}
+ body dialog.pronto-support-chat footer{padding:8px 12px}
 }
-
-.pronto-support > summary::-webkit-details-marker {
-  display: none;
+@media screen and (max-width:365px){
+ #app .ui-auth-top button.ui-help[data-open-support] svg{display:none}
+ #app .shop-layout:not(.shop-selling) .shop-header .shop-brand strong{font-size:13px}
+ #app .shop-layout .shop-header .shop-header-actions{gap:0}
 }
-
-.pronto-support > summary:hover {
-  background: #075c49;
+@media screen and (max-height:610px){
+ body dialog.pronto-support-chat[open]{max-height:none;width:100%;max-width:none;height:100dvh;border-radius:0}
+ body dialog.pronto-support-chat footer{display:none}
+ .pronto-support-chat .pronto-chat-topics{flex-wrap:nowrap;padding:4px 12px}
+ .pronto-support-chat .pronto-chat-topics button{flex:none}
+ .pronto-support-chat .pronto-chat-form{padding:8px 12px}
+ body dialog.pronto-support-chat>header{padding:4px 12px}
 }
-
-.pronto-support :is(summary, a):focus-visible {
-  outline: 3px solid #078466;
-  outline-offset: 3px;
-}
-
-.pronto-support-icon {
-  display: block;
-  flex: none;
-  width: 28px;
-  height: 28px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .pronto-support:not([open]) > summary:not(:hover, :focus-visible) .pronto-support-icon {
-    animation: pronto-support-float 2.8s ease-in-out infinite;
-  }
-}
-
-@keyframes pronto-support-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-
-.pronto-pin-backdrop > .pronto-support {
-  z-index: 4;
-}
-
-@media (max-width: 550px) {
-  .pronto-pin-backdrop > .pronto-support > summary {
-    justify-content: center;
-    box-sizing: border-box;
-    width: 49px;
-    min-height: 49px;
-    padding: 0;
-  }
-
-  .pronto-pin-backdrop .pronto-support-label {
-    display: none;
-  }
-}
-
-.pronto-support-panel {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 0;
-  display: grid;
-  gap: 8px;
-  box-sizing: border-box;
-  width: min(270px, calc(100vw - 2 * var(--support-gap) - env(safe-area-inset-left) - env(safe-area-inset-right)));
-  max-height: calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  padding: 16px;
-  overflow: auto;
-  border: 1px solid #d3e6dd;
-  border-radius: 15px;
-  background: #fff;
-  box-shadow: 0 10px 30px #173f3430;
-}
-
-.pronto-support-panel h2,
-.pronto-support-panel p {
-  margin: 0;
-}
-
-.pronto-support-panel h2 {
-  font-size: 16px;
-}
-
-.pronto-support-panel p {
-  color: #426257;
-  font-size: 13px;
-}
-
-.pronto-support-panel a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: #ebf7f1;
-  color: #065846;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.pronto-support-panel a:hover {
-  text-decoration: underline;
-}
-
-@media (max-width: 830px) {
-  body:has(.shop-layout) > .pronto-support {
-    bottom: calc(100px + env(safe-area-inset-bottom));
-  }
-}
-
-@media print {
-  .pronto-support {
-    display: none;
-  }
-}
-
-.pronto-support-panel [data-support-chat-open] {
-  border: 0;
-  border-radius: 8px;
-  padding: 8px 12px;
-  background: #087058;
-  color: white;
-  font-weight: 750;
-  text-align: left;
-}
-.pronto-support-chat {
-  inset: auto auto max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-  width: min(430px, calc(100vw - 28px));
-  max-width: none;
-  max-height: min(660px, calc(100dvh - 28px));
-  margin: 0;
-  padding: 0;
-  border: 1px solid #d3e6dd;
-  border-radius: 16px;
-  background: white;
-  color: #16372e;
-  box-shadow: 0 12px 40px #173f3440;
-}
-.pronto-support-chat[open] { display: flex; flex-direction: column; }
-.pronto-support-chat::backdrop { background: #16372e4a; }
-.pronto-support-chat > header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: #086c55;
-  color: white;
-}
-.pronto-support-chat :is(h2, p) { margin: 0; }
-.pronto-support-chat > header p { color: #edf8f4; font-size: 13px; }
-.pronto-support-chat [data-chat-close] {
-  width: 44px;
-  border: 0;
-  border-radius: 8px;
-  background: #ffffff22;
-  color: white;
-  font-size: 22px;
-}
-.pronto-chat-messages {
-  flex: 1 1 250px;
-  min-height: 70px;
-  overflow: auto;
-  padding: 12px;
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  overscroll-behavior: contain;
-}
-.pronto-support-chat .pronto-chat-message {
-  width: fit-content;
-  max-width: 94%;
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: #edf6f1;
-  color: #16372e;
-  font-size: 14px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
-}
-.pronto-support-chat .operator { justify-self: end; background: #d7eee6; }
-.pronto-chat-topics { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px; }
-.pronto-chat-topics button {
-  border: 1px solid #bddbcf;
-  border-radius: 9px;
-  padding: 4px 8px;
-  background: white;
-  color: #065846;
-  font-size: 13px;
-}
-.pronto-chat-form { padding: 10px 12px; }
-.pronto-chat-form label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; }
-.pronto-chat-form > div { display: flex; gap: 7px; }
-.pronto-chat-form input {
-  width: 100%;
-  min-width: 0;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid #a8c9bd;
-  font-size: 16px;
-}
-.pronto-chat-form button { padding: 0 11px; border: 0; border-radius: 8px; background: #086c55; color: white; }
-.pronto-support-chat footer { padding: 6px 12px; border-top: 1px solid #d3e6dd; }
-.pronto-support-chat footer p { font-size: 12px; line-height: 1.4; color: #426257; }
-.pronto-support-chat footer > div { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.pronto-support-chat footer a { display: inline-flex; align-items: center; min-height: 44px; color: #065846; font-weight: 700; }
-@media print { .pronto-support-chat { display: none!important; } }
+@media print{#pronto-support,dialog.pronto-support-chat,dialog.support-reader,.ui-help{display:none!important}}

@@ -8,7 +8,5 @@ body .pin-city-theme .pronto-pin-panel :is(button,input){background:var(--superf
 body .pin-city-theme .pronto-pin-panel .pronto-pin-keypad button{font-size:16px}
 body .pin-city-theme .pronto-pin-panel button:hover{background:var(--suave)}
 body .pin-city-theme .pronto-pin-panel .pronto-pin-primary{background:var(--acento);color:var(--sobre)}
-.pin-city-actions,.pin-city-stats{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
-.pin-city-stats div{display:grid;gap:4px;border-right:1px solid var(--borda);padding:0 12px;color:var(--secundario);font-size:13px}
-.pin-city-stats strong{font:600 16px var(--fonte);font-variant-numeric:tabular-nums;color:var(--texto)}
+.pin-city-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 }

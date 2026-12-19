@@ -1,36 +1,7 @@
-/* Brand-coloured confirmed checkout decision and thermal-printer receipt. */
-dialog.pronto-sale-success-dialog{max-width:480px;text-align:center;padding:26px 26px 24px}
-.pronto-sale-success-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
-.pronto-sale-success-icon{width:56px;height:56px;display:grid;place-items:center;color:#078063;background:#e1f6e9;border-radius:50%;font-size:30px;font-weight:900}
-.pronto-sale-success-dialog h2{margin:12px 0 6px;font-size:27px;color:#153d30;line-height:1.15}
-.pronto-sale-success-copy{font-size:14px;color:#52685b;line-height:1.5}
-.pronto-sale-success-total{font-size:clamp(28px,6vw,39px);font-weight:900;color:#087f68;margin:15px 0 5px}
-.pronto-sale-success-ref{font-size:13px;color:#738278}
-.pronto-sale-success-note{font-size:12px;color:#92540b;background:#fff6e4;border-radius:8px;padding:9px}
-.pronto-sale-success-actions{display:grid;gap:10px;margin-top:25px}
-.pronto-sale-success-actions button{width:100%;min-height:50px}
-.pronto-sale-print-action{border:1px solid #96cfb7;background:#e8f5ed;color:#076e53}
-.pronto-sale-print-action:hover{background:#d6eee0}
-.pronto-sale-paper-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 4px;text-align:left}
-.pronto-sale-paper-setting label{font-size:13px;font-weight:700;margin:0;color:#335345}
-.pronto-sale-paper-setting select{width:auto;min-width:152px;padding:8px 10px;font-size:13px;min-height:40px}
-.pronto-sale-print-help{font-size:11px;line-height:1.5;color:#667b70;text-align:left;margin:9px 0}
 #pronto-sale-print{display:none}
 #pronto-sale-print.pronto-sale-print-measure{display:block!important;visibility:hidden!important;position:fixed!important;left:-10000px!important;top:0!important;width:var(--pronto-paper-width)!important;padding:2mm 0!important;margin:0!important;box-sizing:border-box!important}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content{width:var(--pronto-content-width,100%);max-width:calc(100% - var(--pronto-content-left,0mm));margin:0 auto 0 var(--pronto-content-left,0mm);padding:0;font:11px/1.35 ui-monospace,monospace;color:#000;background:#fff;overflow-wrap:anywhere}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content header,:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content footer{display:block;height:auto;padding:0;margin:0;border:0;background:transparent;text-align:center;color:#000}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content header strong{font-size:15px}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content header p,:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content footer p{margin:3px 0;font-size:10px;color:#000}
-:is(#pronto-sale-print,.shop-receipt-preview) :is(.pronto-receipt-content,.pronto-receipt-scale)>p{font-size:11px;line-height:1.3;margin:4px 0;color:#000}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-brand-logo{display:block;width:55px;height:46px;object-fit:contain;margin:0 auto 6px}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content table{width:100%;border-collapse:collapse;margin:10px 0;text-align:left;table-layout:auto}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content th,:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content td{border-bottom:1px dashed #555;padding:5px 1px;font-size:11px;vertical-align:top}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content td:last-child,:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content th:last-child{text-align:right;white-space:nowrap}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content small{display:block;font-size:9px;color:#111}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-totals{border-top:1px dashed #333;padding-top:7px}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-totals>div{display:flex;justify-content:space-between;gap:6px;padding:2px 0}
-:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-grand{border-top:1px solid #333;border-bottom:1px solid #333;font-size:14px;font-weight:800;margin:5px 0;padding:6px 0!important}
 @media print{
+ html:has(body.pronto-printing){background:#fff!important;color-scheme:light}
  body.pronto-printing > :not(#pronto-sale-print){display:none!important}
  body.pronto-printing{width:auto!important;margin:0!important;padding:0!important;background:#fff!important}
  body.pronto-printing #pronto-sale-print{display:block!important;visibility:visible!important;position:static!important;width:var(--pronto-paper-width)!important;margin:0!important;padding:2mm 0!important;box-sizing:border-box!important;break-inside:avoid}
@@ -39,12 +10,6 @@ dialog.pronto-sale-success-dialog{max-width:480px;text-align:center;padding:26px
  body.pronto-printing #pronto-sale-print.pronto-sale-print-a4 .pronto-receipt-content{width:100%!important}
  #pronto-sale-print.pronto-sale-print-a4 tr{break-inside:avoid}
 }
-
-.pronto-sale-success-change{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:13px 16px;border-radius:12px;background:#e7f7ed;border:1px solid #b9dfc7;text-align:left}
-.pronto-sale-success-change span{font-size:13px;color:#3a6850;font-weight:700}
-.pronto-sale-success-change strong{font-size:22px;color:#087f68;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:440px){.pronto-sale-success-change{flex-wrap:wrap}.pronto-sale-success-change strong{font-size:21px}}
-
 
 .shop-receipt-settings .shop-receipt-toggle{display:flex;align-items:center;gap:9px}
 .shop-receipt-settings .shop-receipt-toggle input[type="checkbox"]{width:18px;height:18px;min-height:0}
@@ -85,43 +50,89 @@ dialog.pronto-sale-success-dialog{max-width:480px;text-align:center;padding:26px
 .shop-customer-preview>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .shop-customer-preview-total{color:#aeffcd;background:#123f35;border-radius:8px;padding:10px;font-size:1.15rem}
 
-/* Only the on-screen success dialog changes; thermal receipt styles are untouched. */
-@media screen{
- dialog.pronto-sale-success-dialog{border-radius:14px}
- .pronto-sale-success-dialog h2{font-size:24px;color:#203345}
- .pronto-sale-success-dialog .pronto-sale-success-total{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
- .pronto-sale-success-dialog .pronto-sale-success-ref{color:#52666c;overflow-wrap:anywhere}
- .pronto-sale-success-dialog .pronto-sale-success-actions button{min-height:50px;border-radius:8px}
+/* Receipt geometry is measured on screen. Keep lengths, leading and fonts identical in print. */
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content{
+ width:var(--pronto-content-width,100%);max-width:calc(100% - var(--pronto-content-left,0mm));
+ margin:0 auto 0 var(--pronto-content-left,0mm);padding:0;background:#fff;color:#000;color-scheme:light;
+ font:11px/1.35 Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
 }
+.pronto-receipt-content .receipt-heading{break-inside:avoid;break-after:avoid}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content :is(header,footer){
+ display:block;position:static;box-shadow:none;height:auto;padding:0;margin:0;border:0;background:transparent;text-align:center;color:inherit
+}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content p{font:inherit;color:inherit;margin:2px 0;line-height:1.32}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content :is(strong,b){font-weight:700;color:inherit}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content header strong{font-size:15px}
+.pronto-receipt-brand-logo{display:block;width:52px;height:44px;object-fit:contain;margin:0 auto 6px}
+.pronto-receipt-content .receipt-reference{margin:8px 0;padding:5px 0;border-block:1px dashed currentColor}
+.pronto-receipt-content .receipt-reference b{font-size:12px}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content table{
+ margin:0 0 6px;width:100%;min-width:0;border:0;background:transparent;border-collapse:collapse;table-layout:fixed;text-align:left;color:inherit;font:inherit
+}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content :is(td,th){
+ position:static;padding:4px 0;vertical-align:top;color:inherit;background:transparent;border:0;white-space:normal;overflow-wrap:anywhere;font:inherit;text-align:left
+}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content th{padding-top:0;font-weight:700;border-bottom:1px solid currentColor}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content :is(td,th):last-child{text-align:right;width:42%;padding-left:3px}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content small{display:block;color:inherit;font-size:10px;margin-top:2px}
+.pronto-receipt-totals{border-top:1px dashed currentColor;padding-top:5px;break-inside:avoid}
+.pronto-receipt-totals>div{display:flex;justify-content:space-between;gap:6px;padding:2px 0}
+.pronto-receipt-totals>div>strong{text-align:right;flex:none;max-width:68%}
+.pronto-receipt-totals .pronto-receipt-grand{font-size:14px;font-weight:700;line-height:1.2;border-block:1.5px solid currentColor;padding:6px 0;margin:4px 0}
+:is(#pronto-sale-print,.shop-receipt-preview) .pronto-receipt-content .pronto-receipt-nonfiscal{
+ text-align:center;font-size:10px;border-top:1px dashed currentColor;margin:8px 0 3px;padding-top:5px;break-after:avoid
+}
+.pronto-receipt-content footer{break-inside:avoid}
 
-/* A4 only. Preserve thermal markup, measurement and print calibration. */
+/* A4 uses the same labels and amounts with more space for item names. */
 :is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content{
- box-sizing:border-box;max-width:100%;margin:0 auto!important;padding:12px!important;border:1px solid #65736b;
- font:12pt/1.5 "Times New Roman",Times,serif;color:#17241f;box-decoration-break:clone;-webkit-box-decoration-break:clone;
- -webkit-print-color-adjust:exact;print-color-adjust:exact;
+ width:100%;margin:0 auto;font:10pt/1.45 "DM Sans",Arial,sans-serif;color:#172722;
+ -webkit-print-color-adjust:exact;print-color-adjust:exact;font-variant-numeric:tabular-nums
+}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .receipt-heading{
+ border-top:3px solid var(--doc-accent,#006c55);display:flex;justify-content:space-between;align-items:start;gap:16px;padding:14px 0 20px
 }
 :is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content header{
- padding-bottom:12px;border-bottom:1px solid #65736b;margin-bottom:12px;
+ flex:1;min-width:0;display:flex;text-align:left;align-items:flex-start;gap:12px;font-size:9pt
 }
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content header strong{font-size:16pt}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content header p,
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content>p{font-size:11pt;line-height:1.5}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content table{width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid #65736b}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content thead{display:table-header-group}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th,
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content td{border:1px solid #65736b;padding:6px;font-size:10pt;white-space:normal;overflow-wrap:anywhere}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th{background:#e3eee8;color:#173f32}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th:first-child{width:43%}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th:nth-child(2){width:13%}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals{border:1px solid #65736b;padding:0;break-inside:avoid}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,40%);gap:0;border-bottom:1px solid #65736b;padding:0!important;margin:0}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div:last-child{border-bottom:0}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div>span{padding:5px 7px;border-right:1px solid #65736b}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>div>strong{padding:5px 7px;text-align:right;overflow-wrap:anywhere}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-grand{background:#e3eee8;border-top:0;font-size:12pt}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-totals>p{padding:5px 7px;margin:0}
-:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content footer{margin-top:12px;border-top:1px solid #65736b;padding-top:8px;font-size:10pt}
-@media print{
- body.pronto-printing #pronto-sale-print.pronto-sale-print-a4 .pronto-receipt-content{padding:12px!important;margin:0 auto!important}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .pronto-receipt-brand-logo{flex:none;width:56px;height:54px;margin:0}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .receipt-heading header strong{font-size:15pt}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .receipt-reference{text-align:right;max-width:48%;margin:0;padding:0;border:0}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .receipt-reference b{font-size:14pt;letter-spacing:-.3pt}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content table{border:1px solid #65736b;margin:0 0 16px}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .pronto-receipt-content thead{display:table-header-group}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content :is(th,td):nth-child(n){
+ padding:7px;border:1px solid #bccac4;width:22%;text-align:right
+}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content :is(th,td):first-child{width:42%;text-align:left}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content :is(th,td):nth-child(2){width:14%}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content th{background:#eaf1ee;color:#213c34}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .pronto-receipt-totals{border:0;margin-left:auto;width:min(100%,96mm)}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .pronto-receipt-totals>div{padding:5px 8px;border-bottom:1px solid #d9e0dc}
+:is(.pronto-sale-print-a4,.shop-receipt-preview-a4) .pronto-receipt-totals .pronto-receipt-grand{background:#eaf1ee;border-top:2px solid #006c55;font-size:13pt;padding:9px 8px}
+:is(#pronto-sale-print.pronto-sale-print-a4,.shop-receipt-preview.shop-receipt-preview-a4) .pronto-receipt-content .pronto-receipt-nonfiscal{
+ margin-top:20px;padding-top:10px;border-top:1px solid #bccac4;color:#475952;font-size:9pt
+}
+.shop-receipt-preview-a4{padding:20px;box-sizing:border-box}
+@media screen and (max-width:720px){
+ .shop-receipt-preview-a4 .receipt-heading{display:block}
+ .shop-receipt-preview-a4 .receipt-heading .receipt-reference{max-width:none;text-align:left;margin-top:8px}
+ .shop-receipt-preview-a4{overflow-x:auto;padding:12px}
+ .shop-receipt-preview-a4 .pronto-receipt-content{min-width:480px}
+}
+@media screen{
+ body dialog.pronto-sale-success-dialog{width:min(440px,94vw);max-height:92dvh;overflow:auto;padding:20px 24px;text-align:left}
+ .pronto-sale-success-head,.pronto-sale-paper-setting,.pronto-sale-success-change{display:flex;justify-content:space-between;align-items:center;gap:8px}
+ .pronto-sale-success-icon{color:var(--acento);display:flex}
+ body dialog.pronto-sale-success-dialog h2{font:600 20px var(--fonte);margin:4px 0;color:var(--texto)}
+ .pronto-sale-success-total{font:600 28px var(--fonte);font-variant-numeric:tabular-nums;color:var(--texto);margin:8px 0;overflow-wrap:anywhere}
+ .pronto-sale-success-change{background:var(--activo);padding:8px 12px;border-radius:var(--raio);color:var(--acento);flex-wrap:wrap}
+ .pronto-sale-success-change strong{font-size:16px;overflow-wrap:anywhere}
+ .pronto-sale-success-dialog :is(.pronto-sale-success-copy,.pronto-sale-success-ref,.pronto-sale-print-help){font-size:13px;color:var(--secundario);margin:8px 0;overflow-wrap:anywhere}
+ .pronto-sale-success-note{font-size:13px;background:var(--fundo-aviso);color:var(--aviso);padding:8px}
+ .pronto-sale-paper-setting{flex-wrap:wrap;margin-top:16px}
+ .pronto-sale-paper-setting label{font:500 13px var(--fonte);color:var(--texto);margin:0}
+ .pronto-sale-paper-setting select{max-width:100%;min-width:0;flex:1 1 174px;font:400 14px var(--fonte);min-height:44px;background:var(--superficie);color:var(--texto);border:1px solid var(--campo);border-radius:8px;padding:6px}
+ .pronto-sale-success-actions{display:grid;gap:8px;margin-top:20px}
+ .pronto-sale-success-actions button{width:100%;min-height:44px}
 }

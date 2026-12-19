@@ -2,8 +2,6 @@ import {clearCustomerDisplay} from './ui/pronto-customer-display.js';
 import {setSupportChatIdentity} from './ui/pronto-support-chat.js';
 // Trusted-screen PIN gate for sessions already authenticated with Supabase Auth.
 import {clearPinContinuity,rememberPinContinuity,canResumePinContinuity} from './pronto-pin-continuity.js';
-import {pinCityBackdrop,readPinKPIs,clearPinKPIs} from './pin-city-ui.js';
-import {MONEY} from './supabase-shop-core.js';
 // Not a replacement for Supabase Auth / MFA and not a cold-start login credential.
 const valid=value=>typeof value==='string'&&/^[0-9]{5}$/.test(value);
 export const PIN_FOOTER_TEXT='Plataforma desenvolvida pela Ubuntu Service Limitada — Criando pontes entre o físico e o digital.';
@@ -42,7 +40,7 @@ export function pinError(result){
  return 'Não foi possível validar o PIN. Verifique a ligação e tente novamente.';
 }
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function pinScreen({mode='unlock',email='',message='',metrics=null}={}){
+export function pinScreen({mode='unlock',email='',message=''}={}){
  const setup=mode==='create',change=mode==='change',recover=mode==='recover',passwordSetup=mode==='password';
  const title=passwordSetup?'Criar nova palavra-passe':setup?'Criar PIN de 5 dígitos':change?'Alterar PIN':recover?'Recuperar PIN':'Ecrã bloqueado';
  const subtitle=passwordSetup?'Primeiro acesso · Passo 1 de 2. Substitua a palavra-passe provisória. Depois criará o PIN de 5 dígitos.':
@@ -71,8 +69,7 @@ export function pinScreen({mode='unlock',email='',message='',metrics=null}={}){
      '<span>'+escape(key)+'</span></button>';
    }).join('')+'</div>'+
    '<button class="pronto-pin-primary" type="submit">Desbloquear</button></form>';
- return pinCityBackdrop({metrics})+
- '<section class="pronto-pin-panel">'+
+ return '<section class="pronto-pin-panel">'+
  '<div class="pronto-pin-brand"><img src="/icon.svg" alt=""><strong>Pronto <span class="pin-pos-green">POS</span></strong></div>'+
  '<h2 id="pronto-pin-title">'+title+'</h2><p class="pronto-pin-intro">'+subtitle+'</p>'+
  '<p class="pronto-pin-account">'+escape(email)+'</p>'+fields+
@@ -105,7 +102,7 @@ export async function mountProntoPinGate({
  };
  const restoreSupport=()=>{
   if(support&&overlay?.contains(support)){
-   support.open=false;
+   support.querySelector?.('dialog[open]')?.close();
    doc.body.appendChild(support);
   }
  };
@@ -120,7 +117,7 @@ export async function mountProntoPinGate({
   forget();
  };
  const signout=async()=>{
-  cleanup();clearPinKPIs(account.userId);
+  cleanup();
   try{await client.signOut();}finally{onLogout();}
  };
  const resetIdle=()=>{
@@ -149,8 +146,8 @@ export async function mountProntoPinGate({
    overlay.setAttribute('aria-labelledby','pronto-pin-title');
    doc.body.appendChild(overlay);
   }
-  overlay.innerHTML=pinScreen({mode,email:account.email,metrics:readPinKPIs(account.userId)});
-  if(support){support.open=false;overlay.appendChild(support);}
+  overlay.innerHTML=pinScreen({mode,email:account.email});
+  if(support){support.querySelector?.('dialog[open]')?.close();overlay.appendChild(support);}
   const form=overlay.querySelector('#pronto-pin-form');
   const alert=overlay.querySelector('#pronto-pin-message');
   const entry=overlay.querySelector('#pronto-pin-entry');
@@ -276,7 +273,7 @@ export async function mountProntoPinGate({
  const onPinKeyboard=e=>{
   const entry=overlay?.querySelector('#pronto-pin-entry');
   if(!entry||destroyed||processing||e.defaultPrevented)return;
-  if(support?.contains(e.target))return;
+  if(support?.contains(e.target)||e.target?.closest?.('dialog[open]'))return;
   const key=pinKeyboardKey(e);
   if(!key)return;
   if(key==='Enter'){

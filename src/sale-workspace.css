@@ -13,7 +13,7 @@
   font-family:Inter,"Segoe UI",Arial,sans-serif;
  }
  .shop-selling>.shop-sidebar,.shop-selling>.shop-sidebar-shade,.shop-selling>.shop-mobile-bottom,
- body:has(.shop-selling)>.pronto-pin-controls,body:has(.shop-selling)>#pronto-support:not([open]){display:none!important}
+ body:has(.shop-selling)>.pronto-pin-controls{display:none!important}
  .shop-selling :is(button,summary,select){cursor:pointer;touch-action:manipulation}
  .shop-selling button:disabled{cursor:default}
  .shop-selling :is(button,summary,input,select):focus-visible{outline:3px solid #138679;outline-offset:-3px}
@@ -459,7 +459,7 @@
  .service-workspace .restaurant-table-tile[aria-pressed=true]{border-color:#00775f}
  .service-workspace .service-management{background:white;border:1px solid #d1dfdc;border-radius:13px;padding:18px;margin:16px 0}
  .service-workspace .service-management summary{font-weight:700;cursor:pointer}
- body:has(.shop-layout .shop-profile-menu)>.pronto-pin-controls,body:has(.shop-layout .shop-profile-menu)>#pronto-support:not([open]){display:none!important}
+ body:has(.shop-layout .shop-profile-menu)>.pronto-pin-controls{display:none!important}
  .shop-layout:not(.shop-selling) .shop-profile-popover svg{width:20px;height:20px}
  .shop-layout:not(.shop-selling) .shop-account small{font-weight:650;color:#38766a}
  .shop-layout:not(.shop-selling) .shop-profile-popover{max-height:calc(100dvh - 92px);overflow:auto}

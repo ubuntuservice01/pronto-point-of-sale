@@ -11,17 +11,7 @@ mountSoftwareVersion();
 mountNumberPad();
 mountScreenView();
 const support=document.querySelector('#pronto-support');
-if(support){
- mountSupportChat(support);
- document.addEventListener('click',event=>{
-  if(support.open&&!support.contains(event.target))support.open=false;
- });
- support.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||!support.open)return;
-  support.open=false;
-  support.querySelector('summary').focus();
- });
-}
+if(support)mountSupportChat(support);
 
 // Public hosting opens the real Supabase sign-in, never the fictitious demo.
 const entry=selectProntoEntry({

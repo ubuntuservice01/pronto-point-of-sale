@@ -19,7 +19,7 @@ export function mountSoftwareAbout(client,root=document){
   if(dialog?.open)return;
   if(!dialog){
    dialog=root.createElement('dialog');dialog.setAttribute('aria-label','Sobre o Pronto POS');
-   Object.assign(dialog.style,{width:'min(760px,92vw)',maxHeight:'85vh',border:'1px solid #bbb',borderRadius:'12px',padding:'20px',overflow:'auto',background:'#fff',color:'#1c2929'});
+   dialog.className='support-reader';
    root.body.append(dialog);
   }
   dialog.replaceChildren();

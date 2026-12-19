@@ -1,4 +1,4 @@
-import {appearanceButton,searchButton} from './ui/workspace.js';
+import {supportButton,appearanceButton,searchButton} from './ui/workspace.js';
 import {businessPreset,presetCategories} from './business-presets.js';
 import {cashDialog,saleMoney,saleHeader,saleProfileTools,saleCatalog,saleProduct,saleLine,salePanel} from './sale-workspace.js';
 import {renderTaxAuthority} from './tax-authority.js';
@@ -34,7 +34,7 @@ import {renderReturnView} from './supabase-returns-ui.js';
 import {renderInventoryView,inventoryNotificationSummary,stockSummary} from './supabase-inventory-ui.js';
 import {icon} from './icons.js';
 import {renderFiscalSettings} from './supabase-fiscal-ui.js';
-import {calculateFiscalSale} from './fiscal.js';
+import {cartTaxBreakdown} from './cart-quotation.js';
 import {renderReportsView} from './supabase-reports-ui.js';
 import {renderDocumentBrandingSettings} from './supabase-document-branding.js';
 import {renderTransfersView,canReceiveTransfer,transferNoticeText} from './supabase-transfers-ui.js';
@@ -78,7 +78,8 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
  const rxLabel=needsRx?(rxRequested?'Verificar validação':'Pedir validação'):'';
  let subtotal=0,total=0,err='';
  try{({subtotal,total}=cartTotal(cart,products,toCents(discount)))}catch(e){err=e.message;}
- const fiscalTotals=(()=>{try{if(!fiscal?.settings)return null;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(fiscal.settings.effectiveFrom&&today<fiscal.settings.effectiveFrom)return null;return calculateFiscalSale({settings:fiscal.settings,categoryRules:fiscal.rules||[],discountCents:toCents(discount),lines:cart.map(row=>({product:products.find(p=>p.id===row.productId),grossCents:Math.round(products.find(p=>p.id===row.productId).priceCents*row.quantity)}))});}catch{return null;}})();
+ let fiscalTotals=null;
+ try{fiscalTotals=cartTaxBreakdown(cart,products,discount,fiscal);}catch{/* Incomplete fiscal data leaves the breakdown unavailable. */}
  const creditCustomer=credit?.customers.find(c=>c.id===selectedCustomerId&&c.active);
  const outstanding=creditCustomer?credit.debts.filter(d=>d.customerId===creditCustomer.id&&d.balance>0)
   .reduce((sum,d)=>sum+d.balance,0):0;
@@ -129,6 +130,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
   field('discount',cashier?'Desconto (requer gerente)':'Desconto (MT)',discount,'type="number" min="0" step="0.01" inputmode="decimal"'+(cashier?' disabled':''))+'</div>'+
   '<div class="shop-totals shop-total"><span>Total</span><strong>'+MONEY(total)+'</strong></div>'+
   (err?'<p class="shop-error">Confira os artigos, as quantidades e o desconto no carrinho.</p>':'')+
+  (cart.length&&!pending?'<button type="button" data-sale-quotation>Cotação</button>':'')+
   paymentHTML+pendingControls)+'</div>';
 }
 
@@ -635,10 +637,10 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  const names=(String(account.displayName||'').trim()||account.email?.split('@')[0]||'Perfil').split(/\s+/);
  const initials=names[0][0]+(names.length>1?names.at(-1)[0]:'');
  const avatar=!account.personalProfile?.avatar?esc(initials.toUpperCase()):profileAvatar(account.personalProfile);
- const profileHTML='<details class="shop-profile-menu"><summary title="Perfil do utilizador"><span class="ui-sr">Perfil do utilizador</span><span class="shop-profile-avatar" aria-hidden="true">'+avatar+'</span><span class="shop-profile-caption">'+esc(names[0])+'</span><span class="shop-profile-chevron" aria-hidden="true">'+icon('chevron_down')+'</span></summary><div class="shop-profile-popover"><div class="shop-profile-identity"><strong>'+esc(account.email)+'</strong><small>'+esc(grant.name)+' · '+esc(grant.role)+'</small></div><button type="button" data-shop-profile>'+icon('user')+'<span>Meu perfil</span></button>'+((hrEnabled||grant.role==='owner')?'<button type="button" data-shop-hr>'+icon('team')+'<span>'+(grant.role==='owner'?'Recursos Humanos':'Minhas solicitações e salários')+'</span></button>':'')+(grant.role==='owner'?'<button type="button" data-shop-announcement>'+icon('alerts')+'<span>Comunicado da empresa</span></button>':'')+appearanceButton(true)+saleProfileTools()+'<button type="button" data-shop-logout>'+icon('logout')+'<span>Terminar sessão</span></button></div></details>';
+ const profileHTML=(selling?supportButton():'')+'<details class="shop-profile-menu"><summary title="Perfil do utilizador"><span class="ui-sr">Perfil do utilizador</span><span class="shop-profile-avatar" aria-hidden="true">'+avatar+'</span><span class="shop-profile-caption">'+esc(names[0])+'</span><span class="shop-profile-chevron" aria-hidden="true">'+icon('chevron_down')+'</span></summary><div class="shop-profile-popover"><div class="shop-profile-identity"><strong>'+esc(account.email)+'</strong><small>'+esc(grant.name)+' · '+esc(grant.role)+'</small></div><button type="button" data-shop-profile>'+icon('user')+'<span>Meu perfil</span></button>'+((hrEnabled||grant.role==='owner')?'<button type="button" data-shop-hr>'+icon('team')+'<span>'+(grant.role==='owner'?'Recursos Humanos':'Minhas solicitações e salários')+'</span></button>':'')+(grant.role==='owner'?'<button type="button" data-shop-announcement>'+icon('alerts')+'<span>Comunicado da empresa</span></button>':'')+appearanceButton(true)+saleProfileTools()+'<button type="button" data-shop-logout>'+icon('logout')+'<span>Terminar sessão</span></button></div></details>';
  const actionsHTML=searchButton()+'<span data-shop-fullscreen></span>'+shopClockMarkup()+
  (!restaurantEnabled&&grant.businessType!=='pharmacy'&&nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">'+icon('module')+'</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
- '<div class="shop-notification-area">'+
+ (selling?'':supportButton())+'<div class="shop-notification-area">'+
  '<button type="button" class="shop-notification-trigger" data-shop-notifications aria-controls="shop-notification-panel" aria-expanded="'+notificationsOpen+'" aria-label="Notificações: '+notificationCount+' alerta(s)" title="Notificações">'+icon('alerts')+badge(notificationCount,'data-shop-bell-count')+'</button>'+
  notificationPopover+'</div>';
  const toolbar='<div class="shop-toolbar"><label><span>Empresa</span><select id="shop-business-select">'+grants.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===grant.id?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>'+

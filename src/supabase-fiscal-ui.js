@@ -1,4 +1,6 @@
-import {DOCUMENT_GRID_CSS} from './pronto-document-format.js';
+import {A4_MARGIN,PAPER_CSS,PRINT_BUTTON} from './pronto-document-format.js';
+import {brandedDocumentHTML} from './supabase-document-branding.js';
+import {displayDay} from './ui/workspace.js';
 import {vatCatalogSummary,vatCatalogRate} from './central-vat.js';
 import {SOFTWARE_BUILD,softwareVersionLabel} from './software-version.js';
 import {validateJournalLedger} from './fiscal-export-integrity.js';
@@ -25,8 +27,8 @@ export function renderFiscalSeries(fiscal,role='owner'){
 }
 
 const fiscalLabel=type=>Object.fromEntries(seriesTypes)[type]||'Documento fiscal';
-const fiscalMoney=cents=>new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(cents||0)/100)+' MT';
-const fiscalUnitNet=cents=>Number.isFinite(Number(cents))&&cents!=null?new Intl.NumberFormat('pt-MZ',{minimumFractionDigits:2,maximumFractionDigits:6}).format(Number(cents)/100)+' MT':'—';
+const fiscalMoney=cents=>MONEY(Number(cents||0));
+const fiscalUnitNet=cents=>Number.isFinite(Number(cents))&&cents!=null?new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:6,useGrouping:'always'}).format(Number(cents)/100)+' MT':'—';
 const fiscalMethod=method=>({cash:'Numerário',credit:'Crédito',mpesa:'M-Pesa',emola:'e-Mola',card:'Cartão',transfer:'Transferência',mixed:'Pagamento misto'})[method]||method||'—';
 const hidden=(name,value)=>'<input type="hidden" name="'+esc(name)+'" value="'+esc(value)+'">';
 const fiscalPairs=(title,rows)=>'<table class="fiscal-pairs"><thead><tr><th colspan="2">'+esc(title)+'</th></tr></thead><tbody>'+rows.map(([label,value])=>'<tr><th scope="row">'+esc(label)+'</th><td>'+esc(value??'—')+'</td></tr>').join('')+'</tbody></table>';
@@ -35,13 +37,13 @@ export function fiscalDocumentBody(d){
  const seller=d.seller_snapshot||{},customer=d.customer_snapshot||{},pay=d.payment_snapshot||{};
  const preview=d.preview===true||!d.document_number,receipt=d.document_type==='RC',note=['NC','ND'].includes(d.document_type);
  return '<article class="fiscal-document">'+
- '<h2>'+esc(fiscalLabel(d.document_type))+'</h2>'+
- '<p><strong>'+esc(preview?'PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL':d.document_number)+'</strong></p>'+
+ '<div class="fiscal-head"><h2>'+esc(fiscalLabel(d.document_type))+'</h2>'+
+ '<strong>'+esc(preview?'PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL':d.document_number)+'</strong></div>'+
  (preview&&d.demonstrative===true?'<p class="fiscal-example-warning"><strong>EXEMPLAR DEMONSTRATIVO — SEM VALIDADE FISCAL</strong><br>Referência ilustrativa: '+esc(d.example_reference||'—')+' · Dados fictícios</p>':'')+
- '<p>Data de emissão: '+esc(d.document_date||'')+' · Moeda: '+esc(d.currency||'MZN')+'</p>'+
+ '<p>Data de emissão: '+esc(displayDay(d.document_date))+' · Moeda: '+esc(d.currency||'MZN')+'</p>'+
  (!preview?'<p>Série: '+esc(d.series_code||'—')+' · Número: '+esc(d.sequence_number||'—')+'</p>':'')+
- (pay.sale_date?'<p>Data da operação: '+esc(String(pay.sale_date).slice(0,10))+'</p>':'')+
- (pay.paid_at?'<p>Data do pagamento: '+esc(String(pay.paid_at).slice(0,10))+'</p>':'')+
+ (pay.sale_date?'<p>Data da operação: '+esc(displayDay(pay.sale_date))+'</p>':'')+
+ (pay.paid_at?'<p>Data do pagamento: '+esc(displayDay(pay.paid_at))+'</p>':'')+
  (note||receipt?'<p>Factura original: '+esc(d.original_document_number||pay.original_document_number||d.original_document_id||'—')+(note?'<br>Motivo: '+esc(d.correction_reason||''):'')+'</p>':'')+
  '<div class="fiscal-parties">'+fiscalPairs('Emitente',[
   ['Nome',seller.name||'—'],...(seller.trade_name&&seller.trade_name!==seller.name?[['Nome comercial',seller.trade_name]]:[]),
@@ -49,20 +51,52 @@ export function fiscalDocumentBody(d){
  ])+fiscalPairs('Adquirente',[
   ['Nome',customer.name||'—'],['NUIT',customer.nuit||'—'],['Endereço',customer.address||'—'],...(customer.state_purchase?[['Aquisição do Estado','Sim']]:[])
  ])+'</div>'+
- '<table class="fiscal-lines"><thead><tr><th>Descrição</th><th>Qtd.</th><th>Unit. s/ IVA</th><th>Desconto</th><th>Base s/ IVA</th><th>Taxa / IVA</th><th>Total</th></tr></thead><tbody>'+
- d.lines_snapshot.map(l=>'<tr><td>'+esc(l.description||'')+(l.exemption_reason?'<br><small>Motivo: '+esc(l.exemption_reason)+'</small>':'')+'</td><td>'+esc(l.qty)+'</td><td>'+esc(receipt?'—':fiscalUnitNet(l.unit_net_price_cents??(Number(l.qty)>0?Number(l.net_cents)/Number(l.qty):null)))+'</td><td>'+esc(l.discount_cents==null?'—':fiscalMoney(l.discount_cents))+'</td><td>'+esc(receipt?'—':fiscalMoney(l.net_cents))+'</td><td>'+esc(receipt?'—':(Number(l.rate_bps||0)/100)+'% / '+fiscalMoney(l.vat_cents))+'</td><td>'+esc(fiscalMoney(l.total_cents))+'</td></tr>').join('')+
- (d.lines_snapshot.length<6?Array.from({length:6-d.lines_snapshot.length},()=>'<tr class="fiscal-blank" aria-hidden="true">'+Array.from({length:7},()=>'<td>&nbsp;</td>').join('')+'</tr>').join(''):'')+'</tbody></table>'+
+ '<div class="table-scroll"><table class="fiscal-lines"><thead><tr><th>Descrição</th><th>Qtd.</th><th>Unit. s/ IVA</th><th>Desconto</th><th>Base s/ IVA</th><th>Taxa / IVA</th><th>Total</th></tr></thead><tbody>'+
+ d.lines_snapshot.map(l=>'<tr><td>'+esc(l.description||'')+(l.exemption_reason?'<br><small>Motivo: '+esc(l.exemption_reason)+'</small>':'')+'</td><td>'+esc(l.qty)+'</td><td>'+esc(receipt?'—':fiscalUnitNet(l.unit_net_price_cents??(Number(l.qty)>0?Number(l.net_cents)/Number(l.qty):null)))+'</td><td>'+esc(l.discount_cents==null?'—':fiscalMoney(l.discount_cents))+'</td><td>'+esc(receipt?'—':fiscalMoney(l.net_cents))+'</td><td>'+(receipt?'—':esc((Number(l.rate_bps||0)/100)+'%')+'<br>'+esc(fiscalMoney(l.vat_cents)))+'</td><td>'+esc(fiscalMoney(l.total_cents))+'</td></tr>').join('')+
+ (d.lines_snapshot.length<6?Array.from({length:6-d.lines_snapshot.length},()=>'<tr class="fiscal-blank" aria-hidden="true">'+Array.from({length:7},()=>'<td>&nbsp;</td>').join('')+'</tr>').join(''):'')+'</tbody></table></div>'+
  (receipt?'<p>Liquidação de factura. Não representa uma nova venda nem novo IVA.</p>':'')+
- fiscalPairs('Resumo e totais',[
+ '<div class="fiscal-settlement">'+fiscalPairs('Resumo e totais',[
   ...(!receipt?[['Total sem IVA',fiscalMoney(d.net_cents)],['IVA',fiscalMoney(d.vat_cents)],...(pay.discount_cents!=null?[['Desconto total',fiscalMoney(pay.discount_cents)]]:[]),...(pay.tax_regime?[['Regime fiscal',Object.fromEntries(regimes)[pay.tax_regime]||pay.tax_regime]]:[])]:[]),
   [note?'Total a rectificar':'Total',fiscalMoney(d.total_cents)]
  ])+
- (note?'<p>Rectificação fiscal; não constitui por si só um pagamento ou reembolso.</p>':fiscalPairs('Pagamento',[['Método',fiscalMethod(pay.method)],['Valor',fiscalMoney(pay.amount_cents)]]))+
+ (note?'<p>Rectificação fiscal; não constitui por si só um pagamento ou reembolso.</p>':fiscalPairs('Pagamento',[['Método',fiscalMethod(pay.method)],['Valor',fiscalMoney(pay.amount_cents)]]))+'</div>'+
  (['FT','FR','NC','ND'].includes(d.document_type)?'<p class="fiscal-processing-mention">'+(preview?'Menção prevista: ':'')+'Processada por computador — Pronto POS.</p>':'')+
  (preview?'<p>Documento de preparação. Não constitui factura ou recibo emitido.</p>':'')+'</article>';
 }
+const fiscalPrintCSS=`
+.fiscal-document{font-size:9.5pt}
+.fiscal-head{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:3px solid var(--brand);padding:12px 0;break-after:avoid}
+.fiscal-head h2{font-size:18pt;letter-spacing:-.4pt}
+.fiscal-head strong{max-width:60%;text-align:right;color:#194539;overflow-wrap:anywhere}
+.fiscal-document p{margin:4px 0;color:#3b4d48}
+.fiscal-document .fiscal-example-warning{padding:6px 10px;border:1px solid #9b854f;color:#634c1e;background:#fbf6eb;break-inside:avoid}
+.fiscal-parties,.fiscal-settlement{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0;align-items:start;break-inside:avoid}
+.fiscal-pairs{font-size:9pt;line-height:1.3;table-layout:auto}
+.fiscal-pairs th,.fiscal-pairs td{padding:5px 7px}
+.fiscal-pairs tbody th{background:#f6f8f7;font-weight:400;width:33%;color:#41544d}
+.fiscal-pairs tbody tr:first-child td{font-weight:600}
+.fiscal-lines{font-size:8.5pt;line-height:1.3;--grid-min:580px}
+.fiscal-lines :is(th,td){padding:5px 4px}
+.fiscal-lines th:first-child{width:24%}
+.fiscal-lines th:nth-child(2){width:7%}
+.fiscal-lines :is(th,td):nth-child(n+2){text-align:right}
+.fiscal-lines td:last-child{font-weight:600}
+.fiscal-blank td{height:17px;font-size:4pt;padding:0}
+.fiscal-settlement>:first-child{grid-area:1/2}
+.fiscal-settlement>:last-child{grid-area:1/1}
+.fiscal-settlement .fiscal-pairs tbody th{width:48%}
+.fiscal-settlement td{text-align:right}
+.fiscal-settlement>:first-child tr:last-child :is(th[scope=row],td){background:#eaf1ee;font-weight:600;font-size:11pt;border-top:2px solid var(--brand)}
+.fiscal-processing-mention{padding-top:10px;border-top:1px solid var(--line);font-size:9pt;break-after:avoid}
+@media screen and (max-width:630px){
+ .fiscal-parties,.fiscal-settlement{display:flex;flex-direction:column;gap:12px}
+ .fiscal-head{display:block}.fiscal-head strong{display:block;text-align:left;max-width:none;margin-top:6px}
+}
+`;
 export function fiscalDocumentPrintHTML(d){
- return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(fiscalLabel(d.document_type))+'</title><style>@page{size:A4;margin:25.4mm}body{font:12pt/1.5 "Times New Roman",Times,serif;color:#18232d;margin:24px;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3{margin:16px 0 8px}p{line-height:1.5}table{width:100%;border-collapse:collapse}'+DOCUMENT_GRID_CSS+'.fiscal-document{border:1px solid #65736b;padding:12px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.fiscal-parties{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;align-items:start}.fiscal-pairs{margin:8px 0;break-inside:avoid}.fiscal-pairs tbody th{width:40%;background:#f4f7f5;color:#17241f}.fiscal-lines th:first-child,.fiscal-lines td:first-child{width:25%}.fiscal-lines td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}.fiscal-blank td{height:22px}.fiscal-lines{font-size:9pt;line-height:1.25}.fiscal-pairs{font-size:10pt;line-height:1.3}.fiscal-parties .fiscal-pairs{font-size:10pt}@media print{body{margin:0}.print{display:none}}</style></head><body><button class="print" onclick="window.print()">Imprimir / Guardar PDF</button>'+fiscalDocumentBody(d)+'</body></html>';
+ const title=esc(fiscalLabel(d.document_type));
+ return '<!doctype html><html lang="pt-MZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title>'+
+  '<style>@page{size:A4;margin:'+A4_MARGIN+'}'+PAPER_CSS+fiscalPrintCSS+'</style></head><body>'+PRINT_BUTTON+fiscalDocumentBody(d)+'</body></html>';
 }
 
 export function parseFiscalNoteAdjustments(entries){
@@ -531,7 +565,7 @@ export function glReportPrintHTML(r,branding={},sourceHash=''){
  const p=glReportDocumentData(r);branding=branding||{};
  p.summary.push(['Versão do cliente',softwareVersionLabel()],['Revisão Git',SOFTWARE_BUILD.revision||'Não confirmada']);
  if(sourceHash)p.summary.push(['SHA-256 dos dados de origem (não do PDF)',sourceHash]);
- return '<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>'+esc(p.title)+'</title><style>@page{size:A4 landscape;margin:25.4mm}body{font:12pt/1.5 "Times New Roman",Times,serif;color:#18232d;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1{font-size:16pt}table{width:100%;border-collapse:collapse;font-size:9pt;line-height:1.25;table-layout:fixed}'+DOCUMENT_GRID_CSS+'body{border:1px solid #65736b;padding:10px}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Imprimir / Guardar PDF</button><h2>'+esc(branding.displayName||'Pronto POS')+'</h2><p>'+esc(branding.nuit?'NUIT: '+branding.nuit:'')+' '+esc(branding.address||'')+'</p><h1>'+esc(p.title)+'</h1><p>'+esc(p.period)+'</p>'+p.summary.map(([k,v])=>'<p><strong>'+esc(k)+':</strong> '+esc(v)+'</p>').join('')+p.sections.map(s=>'<table><thead><tr>'+s.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')+'</body></html>';
+ return brandedDocumentHTML({branding,landscape:true,title:p.title,subtitle:p.period,meta:p.summary,sections:p.sections});
 }
 export function renderGLReports(fiscal,role='owner'){
  if(role!=='owner')return '';

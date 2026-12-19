@@ -23,8 +23,6 @@ export function dashboardMetrics(state,tenantId,at=new Date()){
 export function dashboardInsightsHTML(state,tenantId,{lang='pt',money,showFinances=true,showDebts=true,at=new Date()}={}){
  const en=lang==='en',m=dashboardMetrics(state,tenantId,at),p=m.report;
  const cards=[
-  [en?'Today’s sales':'Vendas de hoje',money(p.net),'↗'],
-  [en?'Transactions today':'Vendas realizadas',p.transactions,'✓'],
   [en?'Low-stock products':'Stock baixo',m.low,'!']
  ];
  if(showFinances)cards.splice(1,0,[p.completeCostData?(en?'Estimated operating result':'Resultado operacional estimado'):(en?'Partial gross margin':'Margem bruta parcial'),money(p.completeCostData?p.netOperatingResult:p.estimatedGrossMargin),'◈']);

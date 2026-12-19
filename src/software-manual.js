@@ -40,7 +40,7 @@ export function mountSoftwareManual(client,root=document,kind='general'){
  const element=(tag,text)=>{const el=root.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
  button.onclick=async()=>{
   if(dialog?.open)return;
-  if(!dialog){dialog=element('dialog');dialog.setAttribute('aria-label',headingText);Object.assign(dialog.style,{width:'min(860px,92vw)',maxHeight:'85vh',border:'1px solid #bbb',borderRadius:'12px',padding:'20px',overflow:'auto',background:'#fff',color:'#1c2929'});root.body.append(dialog);dialog.addEventListener('close',closeViewer);}
+  if(!dialog){dialog=element('dialog');dialog.setAttribute('aria-label',headingText);dialog.className='support-reader';root.body.append(dialog);dialog.addEventListener('close',closeViewer);}
   dialog.replaceChildren();
   const seq=++request,heading=element('h2',headingText+' — Pronto POS'),close=element('button','Fechar'),status=element('p','A carregar os capítulos…');
   close.type='button';close.onclick=()=>dialog.close();status.setAttribute('role','status');dialog.append(heading,close,status);dialog.showModal();

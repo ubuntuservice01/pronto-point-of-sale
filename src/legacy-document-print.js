@@ -23,14 +23,14 @@ export function legacyReceiptHTML({sale,tenantId,tenantName,customerName='',mone
   ...(!credit&&sale.received!=null?[[pick('Recebido','Received'),money(sale.received)]]:[]),
   ...(sale.change!=null?[[pick('Troco','Change'),money(sale.change)]]:[])
  ];
- return brandedDocumentHTML({branding:{displayName:tenantName},title:pending?provisional:pick('Comprovativo de venda','Sale receipt'),
+ return brandedDocumentHTML({printButton:false,branding:{displayName:tenantName},title:pending?provisional:pick('Comprovativo de venda','Sale receipt'),
  subtitle:notice,meta,sections,summary,
  scopeNote:notice+(pending?' '+pick('Aguarda sincronização com o servidor.','Awaiting server synchronization.'):'')});
 }
 export function legacyReportHTML({report,tenantName,from,to,money,lang='pt'}){
  if(!report||typeof money!=='function')throw Error('report_context_invalid');
  const en=lang==='en',pick=(pt,enText)=>en?enText:pt;
- return brandedDocumentHTML({branding:{displayName:tenantName},title:pick('Relatório do negócio','Business report'),
+ return brandedDocumentHTML({printButton:false,branding:{displayName:tenantName},title:pick('Relatório do negócio','Business report'),
  subtitle:pick('Relatório de gestão não fiscal — modo local.','Non-fiscal management report — local mode.'),
  meta:[[pick('Período (UTC)','Period (UTC)'),(from||'—')+' — '+(to||'—')],[pick('Cobertura de custos','Cost coverage'),report.costedSales+'/'+report.transactions]],
  sections:[{title:pick('Indicadores financeiros','Financial indicators'),columns:[pick('Descrição','Description'),pick('Valor','Amount')],

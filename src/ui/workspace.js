@@ -6,6 +6,7 @@ const normalise=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036
 export const displayDay=value=>String(value||'').slice(0,10).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
 export const skeleton=(text='A carregar dados…')=>'<div class="ui-loading" role="status"><span>'+esc(text)+'</span><i></i><i></i><i></i></div>';
 export const appearanceButton=(label=false)=>'<button type="button" data-theme-toggle class="ui-theme" aria-label="Modo escuro" aria-pressed="false"><span>'+icon('moon')+'</span><span>'+icon('sun')+'</span>'+(label?'Modo escuro':'')+'</button>';
+export const supportButton=()=>'<button type="button" class="ui-help" data-open-support aria-haspopup="dialog" aria-controls="support-centre" aria-label="Suporte" title="Suporte">'+icon('headset')+'<span>Suporte</span></button>';
 export const searchButton=()=>'<button type="button" class="ui-search-launch" data-ui-search aria-keyshortcuts="Control+k Meta+k" title="Pesquisar">'+icon('search')+'<span>Pesquisar</span><kbd>Ctrl K</kbd></button>';
 
 const sources=new WeakMap();
@@ -75,7 +76,7 @@ function openSearch(doc){
 }
 
 function annotate(table){
- if(!table.tHead||!table.tBodies.length||table.closest('.ui-catalog'))return;
+ if(!table.tHead||!table.tBodies.length||table.closest('.ui-catalog,.fiscal-document,.shop-receipt-preview,#pronto-sale-print'))return;
  const headings=Array.from(table.tHead.rows[0]?.cells||[],th=>th.textContent.trim());
  if(!headings.length)return;
  table.classList.add('ui-responsive');

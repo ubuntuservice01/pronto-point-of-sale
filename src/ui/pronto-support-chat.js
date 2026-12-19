@@ -1,3 +1,4 @@
+import {icon} from '../icons.js';
 import {answerSupport,starterTopics,supportTopic} from '../support-assistant.js';
 
 const sessions=new WeakMap();
@@ -8,21 +9,46 @@ export function setSupportChatIdentity(doc,name=''){
 
 export function mountSupportChat(support,doc=document){
  const opener=support.querySelector('[data-support-chat-open]');
- if(!opener)return;
+ const panel=support.querySelector('#support-centre');
+ if(!opener||!panel)return;
+ const addIcon=(element,name)=>element.insertAdjacentHTML('afterbegin',icon(name));
+ addIcon(support.querySelector('[data-open-support]'),'headset');
+ const close=panel.querySelector('[data-help-close]');
+ addIcon(close,'close');
+ close.onclick=()=>panel.close();
+ addIcon(opener,'chat');
+ opener.insertAdjacentHTML('beforeend',icon('forward'));
+ for(const phone of panel.querySelectorAll('a[href^="tel:"]'))addIcon(phone,'phone');
+ for(const button of panel.querySelectorAll('.support-docs button')){
+  addIcon(button,button.id==='pronto-about-button'?'info':'book');
+  button.insertAdjacentHTML('beforeend',icon('forward'));
+ }
+ doc.addEventListener('click',e=>{
+  if(!e.target.closest('[data-open-support]')||panel.open)return;
+  panel.showModal();
+  opener.focus({preventScroll:true});
+ });
+ const dismissBackdrop=el=>el.addEventListener('click',e=>{
+  if(e.target!==el)return;
+  const r=el.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)el.close();
+ });
+ dismissBackdrop(panel);
  let firstName='',previousId='';
  const dialog=doc.createElement('dialog');
  dialog.className='pronto-support-chat';
  dialog.setAttribute('aria-labelledby','pronto-chat-title');
- dialog.innerHTML='<header><div><h2 id="pronto-chat-title">Assistente Pronto POS</h2><p>Ubuntu Service</p></div>'+
-  '<button type="button" data-chat-close aria-label="Fechar conversa">×</button></header>'+
+ dialog.innerHTML='<header><div><h2 id="pronto-chat-title">Assistente virtual</h2><p>Pronto POS · Respostas automáticas</p></div>'+
+  '<button type="button" data-chat-close aria-label="Fechar conversa">'+icon('close')+' </button></header>'+
   '<div class="pronto-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>'+
   '<div class="pronto-chat-topics" aria-label="Temas de ajuda"></div>'+
   '<form class="pronto-chat-form"><label for="pronto-chat-question">A sua pergunta</label>'+
-  '<div><input id="pronto-chat-question" name="question" required maxlength="350" autocomplete="off" placeholder="Ex.: Como peço reposição?">'+
+  '<div><input id="pronto-chat-question" name="question" required maxlength="350" autocomplete="off" placeholder="Como imprimo um recibo?">'+
   '<button type="submit">Enviar</button></div></form>'+
-  '<footer><p>Escreva apenas a sua dúvida. Guarde as senhas e códigos de acesso para os ecrãs de entrada.</p>'+
+  '<footer><p>Não partilhe o PIN, a palavra-passe ou dados de clientes.</p>'+
   '<div></div></footer>';
  doc.body.append(dialog);
+ dismissBackdrop(dialog);
  const contacts=dialog.querySelector('footer div');
  for(const phone of support.querySelectorAll('a[href^="tel:"]'))contacts.append(phone.cloneNode(true));
  const log=dialog.querySelector('[role="log"]');
@@ -51,20 +77,19 @@ export function mountSupportChat(support,doc=document){
   input.value='';previousId='';
   const personalized=firstName&&!support.closest('.pronto-pin-backdrop')&&
    !doc.querySelector('#app .login-shell');
-  append((personalized?'Olá, '+firstName+'!':'Olá!')+' Sou o assistente virtual da Ubuntu Service para o Pronto POS. Em que posso ajudar?','assistant');
+  append((personalized?firstName+', em que posso ajudar?':'Em que posso ajudar?')+' Escolha um tema ou escreva a sua pergunta.','assistant');
   suggest(starterTopics);
  }
  opener.addEventListener('click',()=>{
   if(dialog.open)return;
-  support.open=false;
   reset();
   dialog.showModal();
-  input.focus();
+  if(doc.defaultView?.matchMedia('(pointer:fine)').matches)input.focus();
  });
  dialog.querySelector('[data-chat-close]').addEventListener('click',()=>dialog.close());
  dialog.addEventListener('close',()=>{
   log.replaceChildren();choices.replaceChildren();input.value='';
-  support.querySelector('summary')?.focus({preventScroll:true});
+  if(panel.open)opener.focus({preventScroll:true});
  });
  dialog.querySelector('form').addEventListener('submit',event=>{
   event.preventDefault();
@@ -90,5 +115,7 @@ export function mountSupportChat(support,doc=document){
  sessions.set(doc,name=>{
   firstName=name;
   if(dialog.open)dialog.close();
+  if(panel.open)panel.close();
+  for(const viewer of doc.querySelectorAll('dialog.support-reader[open]'))viewer.close();
  });
 }

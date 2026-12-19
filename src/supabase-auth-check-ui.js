@@ -1,4 +1,4 @@
-import {appearanceButton} from './ui/workspace.js';
+import {supportButton,appearanceButton} from './ui/workspace.js';
 import {establishmentFields,bindEstablishment,establishmentType} from './establishment.js';
 import {mountSoftwareManual} from './software-manual.js';
 import {mountSoftwareAbout} from './software-memory.js';
@@ -29,7 +29,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   root.innerHTML='<section class="login-shell pronto-auth-test">'+
    '<div class="pronto-login-layout">'+
     '<div class="pronto-login-left">'+
-     '<header class="ui-auth-top"><div class="pronto-brand-row"><img src="/icon.svg" alt="" width="32" height="32"><h1>Pronto POS</h1></div>'+appearanceButton()+'</header>'+
+     '<header class="ui-auth-top"><div class="pronto-brand-row"><img src="/icon.svg" alt="" width="32" height="32"><h1>Pronto POS</h1></div>'+supportButton()+appearanceButton()+'</header>'+
      '<div class="panel login-panel">'+content+'</div>'+
      '<footer>Um sistema da Ubuntu Service, Lda.</footer>'+
     '</div>'+

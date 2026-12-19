@@ -49,8 +49,7 @@ export function saleHeader({grant,branch,branches,nav,branding,brandHTML,session
 }
 export function saleProfileTools(){
  return '<button type="button" data-sale-pin="lock">'+glyph('lock')+'Bloquear</button>'+
-  '<button type="button" data-sale-pin="change">'+icon('settings')+'Alterar PIN</button>'+
-  '<button type="button" data-sale-support>'+glyph('help')+'Suporte</button>';
+  '<button type="button" data-sale-pin="change">'+icon('settings')+'Alterar PIN</button>';
 }
 
 export function saleCatalog({products,query,filter,preferences,canCreate,cards,pharmacy=false}){
@@ -112,7 +111,9 @@ export function salePanel({cart,cartHTML,customerHTML,discountHTML,taxesHTML,sub
   '<button type="button" class="sale-cart-open" data-sale-cart>'+glyph('basket')+'Ver venda ('+cart.length+')<strong>'+money(total)+'</strong>'+glyph('next')+'</button>'+
   '<div class="sale-basket-body">'+
    '<div class="sale-heading"><button type="button" data-sale-products aria-label="Voltar aos produtos">'+glyph('back')+'</button>'+
-   glyph('basket')+'<h2 tabindex="-1">Venda actual</h2><button type="button" data-sale-clear title="Limpar venda" aria-label="Limpar venda"'+(!cart.length||pendingHTML?' disabled':'')+'>'+glyph('delete')+'</button></div>'+
+   glyph('basket')+'<h2 tabindex="-1">Venda actual</h2>'+
+   (cart.length&&!pendingHTML?'<button type="button" data-sale-quotation title="Imprimir ou guardar cotação" aria-label="Cotação">'+icon('quotation')+'<span>Cotação</span></button>':'')+
+   '<button type="button" data-sale-clear title="Limpar venda" aria-label="Limpar venda"'+(!cart.length||pendingHTML?' disabled':'')+'>'+glyph('delete')+'</button></div>'+
    '<div class="sale-client">'+icon('user')+customerHTML+icon('chevron_down')+'</div>'+
    '<div class="shop-cart-list sale-lines">'+(cartHTML||'<p class="sale-empty">'+glyph('basket')+'Escolha um produto para iniciar a venda.</p>')+'</div>'+
    '<div class="sale-totals"><div><span>Subtotal</span><span>'+money(subtotal)+'</span></div>'+taxesHTML+discountHTML+

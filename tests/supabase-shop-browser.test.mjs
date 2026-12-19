@@ -101,6 +101,23 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   ].join('');
   // Five payment methods plus a separate mixed-payment selector.
   const start=await js(init);assert.deepEqual(start,{search:true,buttons:6});
+  const help=await js(`(async()=>{
+   const html=await (await fetch('/index.html')).text();
+   const support=new DOMParser().parseFromString(html,'text/html').getElementById('pronto-support');
+   document.body.append(support);
+   const {mountSupportChat}=await import('/src/ui/pronto-support-chat.js');mountSupportChat(support);
+   const get=s=>document.querySelector(s),trigger=get('.shop-header [data-open-support]');
+   const visible=trigger.getBoundingClientRect().width>=44;
+   trigger.click();
+   const centre=get('#support-centre');
+   const modal=centre.matches(':modal'),phones=centre.querySelectorAll('a[href^="tel:+258"]').length;
+   get('[data-support-chat-open]').click();
+   const input=get('#pronto-chat-question');input.value='Como imprimo uma cotação?';input.form.requestSubmit();
+   const answer=get('.pronto-chat-messages').textContent.includes('Cotação');
+   get('[data-chat-close]').click();get('[data-help-close]').click();
+   return {visible,modal,phones,answer,closed:!centre.open};
+  })()`);
+  assert.deepEqual(help,{visible:true,modal:true,phones:2,answer:true,closed:true});
   const quickSearch=await js(`(()=>{
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));
    const input=document.querySelector('.ui-palette input');
@@ -209,6 +226,12 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    const get=s=>document.querySelector(s),visible=s=>get(s).getClientRects().length>0;
    get('[data-sale-cart]').click();
    get('[data-qty="1"]').click();
+   const savedOpen=window.open,requests=window.__merchantTest.calls.length;
+   let quote='';
+   const popup={document:{open(){},write(html){quote=html;},close(){}}};
+   try{window.open=()=>popup;get('[data-sale-quotation]').click();}finally{window.open=savedOpen;}
+   if(popup.opener!==null||!quote.includes('Cotação sem valor fiscal')||!quote.includes('140,00 MT')||
+      requests!==window.__merchantTest.calls.length)throw Error('Quotation should retain the cart and never charge it');
    const result={qty:get('[data-cart-qty]').value,price:get('[data-sale-pay]').textContent.trim(),
     cart:visible('.sale-lines'),products:visible('.sale-catalog'),discountDisabled:get('[name=discount]').disabled};
    get('[data-qty="-1"]').click();
@@ -364,7 +387,8 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   const unlocked=await js([
    '(async()=>{const form=document.querySelector("#pronto-pin-form");',
    'const screen=document.querySelector(".pronto-pin-backdrop");',
-   'const animations=[...screen.querySelectorAll(".pronto-pin-panel,.pronto-pin-keypad,.pin-city-stats")].map(el=>getComputedStyle(el).animationName);',
+   'if(screen.querySelector(".pin-city-stats,[data-pin-kpi]"))throw Error("Locked screen exposes sales");',
+   'const animations=[...screen.querySelectorAll(".pronto-pin-panel,.pronto-pin-keypad")].map(el=>getComputedStyle(el).animationName);',
    'if(!animations.length||animations.some(name=>name!=="none"))throw Error("Lock screen should be static");',
    'for(const digit of "48291")form.querySelector("[data-pin-key="+String.fromCharCode(34)+digit+String.fromCharCode(34)+"]").click();form.requestSubmit();',
    'for(let i=0;i<80&&document.querySelector(".pronto-pin-backdrop");i++)await new Promise(r=>setTimeout(r,20));',

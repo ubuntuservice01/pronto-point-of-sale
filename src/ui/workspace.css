@@ -157,12 +157,9 @@ body .ui-palette input{flex:1;min-width:0;padding:8px 4px;min-height:44px;font-s
 #app .shop-layout .shop-mobile-bottom button[aria-current=page]{color:var(--acento);background:var(--activo)}
 #app .shop-layout button.shop-sidebar-shade{background:rgb(15 31 27 / .44);border:0;border-radius:0;backdrop-filter:none}
 #app .shop-layout .shop-sidebar{transition-duration:150ms}
-body .pronto-pin-controls,body #pronto-support:not([open])>summary{box-shadow:none;background:var(--superficie);border:1px solid var(--borda);color:var(--acento);border-radius:var(--raio);font:500 13px var(--fonte);padding:4px}
+body .pronto-pin-controls{box-shadow:none;background:var(--superficie);border:1px solid var(--borda);color:var(--acento);border-radius:var(--raio);font:500 13px var(--fonte);padding:4px}
 body .pronto-pin-controls button{min-height:44px;background:var(--superficie);color:var(--acento);border-radius:6px;padding:4px 12px;border:0;font:500 13px var(--fonte)}
-body #pronto-support:not([open])>summary{display:grid;place-items:center;width:48px;height:48px;min-height:44px;gap:0;font-size:0}
-body #pronto-support:not([open])>summary svg{width:22px;height:22px;stroke-width:1.5}
-body #pronto-support:not([open])>summary span:not(:has(svg)){display:none}
-body .pronto-pin-controls button:hover,body #pronto-support:not([open])>summary:hover{background:var(--suave)}
+body .pronto-pin-controls button:hover{background:var(--suave)}
 
 /* Reports, dashboard and tabs */
 #app .shop-layout .operations-dashboard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;background:none;border:0;box-shadow:none;padding:0;margin-bottom:16px}
@@ -373,8 +370,8 @@ body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);col
 @media screen and (max-width:1100px){
  #app .shop-layout:not(.shop-selling) .shop-main{padding:20px 16px 100px!important}
  #app .ui-period .operations-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
- #app .shop-layout .shop-header .shop-header-clock,#app .shop-header [data-shop-fullscreen],#app .shop-header .ui-search-launch :is(span,kbd),#app .pronto-admin-topbar .ui-search-launch :is(span,kbd){display:none!important}
- #app .shop-layout .shop-header .ui-search-launch{display:inline-grid;width:44px;height:44px;place-items:center;padding:0}
+ .shop-layout .shop-header .shop-header-clock,.shop-layout .shop-header [data-shop-fullscreen],.shop-layout .shop-header .ui-search-launch :is(span,kbd),#app .pronto-admin-topbar .ui-search-launch :is(span,kbd){display:none!important}
+ :is(#app,.shop-layout) .shop-header .ui-search-launch{display:inline-grid;width:44px;height:44px;place-items:center;padding:0}
  #app .shop-layout .ui-register{grid-template-columns:minmax(0,1fr)}
  #app .shop-layout .ui-register>section:has([data-shop-form=product_create]){grid-row:1}
  #app .shop-layout :is(.executive-kpi,.stock-kpi,.pronto-kpi){padding:12px}
@@ -401,7 +398,7 @@ body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);col
  #app .shop-layout .shop-mobile-cashier-copy small{display:none}
  #app .shop-layout .shop-mobile-cashier-copy strong{font-weight:500;color:var(--texto)}
  #app .ui-page-bar button{padding:8px 12px;font-size:13px}
- body:has(.shop-layout:not(.shop-selling,.service-workspace)) .pronto-pin-controls,body:has(.shop-layout:not(.shop-selling,.service-workspace)) #pronto-support{bottom:calc(72px + env(safe-area-inset-bottom))!important}
+ body:has(.shop-layout:not(.shop-selling,.service-workspace)) .pronto-pin-controls{bottom:calc(72px + env(safe-area-inset-bottom))!important}
 }
 @media screen and (max-width:760px){
  #app .shop-layout .shop-header .shop-brand{flex:1;max-width:none}
@@ -527,4 +524,35 @@ body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);col
  #app .shop-layout .shop-cashier-toggle svg,#app .shop-layout .shop-mobile-cashier-icon svg{display:block}
  #app .shop-layout .shop-cashier-toggle{align-items:center;gap:8px}
  #app .shop-layout .shop-mobile-cashier-icon{display:grid;place-items:center;width:28px;height:28px}
+}
+@media screen{
+ #app .shop-selling .sale-heading{gap:8px}
+ #app .shop-selling .sale-heading [data-sale-quotation]{margin-left:auto;display:inline-flex;align-items:center;gap:4px;width:auto;min-width:44px;min-height:44px;padding:4px 8px;border:1px solid var(--borda);border-radius:var(--raio);background:var(--superficie);color:var(--acento);font:500 13px var(--fonte)}
+ #app .shop-selling .sale-heading [data-sale-quotation] svg{width:18px;height:18px}
+ #app .shop-selling .sale-heading [data-sale-quotation]:hover{background:var(--activo)}
+ #app .shop-selling .sale-heading [data-sale-quotation]+[data-sale-clear]{margin-left:0;min-width:44px}
+ #app .shop-selling .sale-heading [data-sale-products]{min-width:44px}
+}
+@media screen and (max-width:1150px){
+ #app .shop-selling .sale-heading>svg{display:none}
+}
+@media screen and (max-width:390px){
+ #app .shop-selling .sale-heading h2{font-size:16px}
+ #app .shop-selling .sale-heading [data-sale-quotation] svg{display:none}
+ #app .shop-selling .sale-heading{gap:4px;padding:0}
+}
+@media screen{
+ #app .fiscal-document{line-height:1.45;overflow-wrap:anywhere}
+ #app .fiscal-head{border-top:2px solid var(--acento);padding-top:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+ #app .fiscal-head h2{margin:0;font-size:20px}
+ #app .fiscal-head strong{color:var(--acento)}
+ #app .fiscal-parties,#app .fiscal-settlement{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));align-items:start;gap:12px;margin:16px 0}
+ #app .fiscal-document .table-scroll{overflow:auto}
+ #app .fiscal-document .fiscal-lines{min-width:680px}
+ #app .fiscal-document table{border:1px solid var(--borda);border-collapse:collapse;width:100%;font-size:13px;text-align:left}
+ #app .fiscal-document :is(td,th){padding:6px 8px;border:1px solid var(--borda);color:var(--texto)}
+ #app .fiscal-document .fiscal-lines :is(th,td):not(:first-child),#app .fiscal-settlement td{text-align:right}
+ #app .fiscal-document thead th,#app .fiscal-settlement>:first-child tr:last-child td{background:var(--activo);font-weight:600}
+ #app .fiscal-document .fiscal-blank{display:none}
+ #app .fiscal-pairs th[scope=row]{background:var(--suave);font-weight:500}
 }
