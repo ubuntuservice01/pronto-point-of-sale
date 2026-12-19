@@ -65,10 +65,12 @@ test('inventory migration checks role, branch, revision, lot quantities and audi
  assert.match(fix,/'AJ-'\|\|left/);
 });
 
-test('Inventory search reaches products beyond the initial 300 rows, escapes data and shows selected stock state',()=>{
+test('Inventory search reaches products beyond the first page, escapes data and shows selected stock state',()=>{
  const products=Array.from({length:305},(_,i)=>({...inventory.products[0],id:'p'+i,name:'Artigo '+i,code:'SKU-'+i,category:i===304?'Especial <seguro>':'Geral'}));
  const snapshot={...inventory,products};
- assert.match(renderInventoryResults(snapshot),/300 de 305/);
+ assert.match(renderInventoryResults(snapshot),/1–12 de 305/);
+ assert.match(renderInventoryResults(snapshot,'','',{page:25}),/301–305 de 305/);
+ assert.match(renderInventoryResults(snapshot,'','',{category:'Especial <seguro>'}),/SKU-304/);
  const result=renderInventoryResults(snapshot,'especial','p304');
  assert.match(result,/1 de 1/);
  assert.match(result,/data-inventory-select="p304" aria-pressed="true"/);

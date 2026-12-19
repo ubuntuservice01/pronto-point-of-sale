@@ -32,7 +32,7 @@ test('Visible merchant screens and PIN contain no backend product or database na
   }
  }
 });
-test('Premium loader shows brand, indicative steps, POS artwork and genuine progress',async()=>{
+test('Loader identifies the operation without simulated steps or an invented percentage',async()=>{
  const previous=globalThis.document;
  let lastNode;
  const make=(tag)=>({
@@ -51,28 +51,20 @@ test('Premium loader shows brand, indicative steps, POS artwork and genuine prog
  globalThis.document={body:{append(node){lastNode=node;node.isConnected=true;}},createElement:make};
  try{
   const loader=startProntoLoading();
-  assert.equal(lastNode.querySelector('.pronto-load-number').textContent,'');
-  for(const text of [/Pronto POS/,/Menos complicações, mais negócio\./,/A preparar a sua loja/,/Isto pode levar alguns instantes\./,/Ubuntu Service, Lda\./,/pronto-load-printer/,/pronto-load-terminal/,/\/icon\.svg/])assert.match(lastNode.innerHTML,text);
-  assert.doesNotMatch(lastNode.innerHTML,/https?:\/\/(?!www\.w3\.org)/,'no external artwork');
-  assert.doesNotMatch(lastNode.innerHTML,/data-state="done"/,'no step claims completion before finish');
-  await new Promise(r=>setTimeout(r,175));
-  assert.ok(Number(lastNode.querySelector('.pronto-load-number').textContent.replace('%',''))<100);
+  assert.match(lastNode.innerHTML,/ui-loading/);
+  assert.match(lastNode.innerHTML,/role="status"/);
+  assert.doesNotMatch(lastNode.innerHTML,/https?:|[0-9]+%|data-state="done"/);
+  assert.equal(lastNode.querySelector('.ui-loading span').textContent,'A preparar a sua loja');
   assert.equal(startProntoLoading(),loader,'reuse same loader across boot/auth');
-  assert.notEqual(lastNode.querySelector('[data-step="0"]').attributes.get('data-state'),'done');
+  loader.setTitle('A obter produtos');
+  assert.equal(lastNode.querySelector('.ui-loading span').textContent,'A obter produtos');
   await loader.finish();
-  assert.equal(lastNode.querySelector('.pronto-load-number').textContent,'100%');
-  assert.equal(lastNode.querySelector('[data-step="0"]').attributes.get('data-state'),'done');
   assert.equal(lastNode.isConnected,false);
-  const next=startProntoLoading();
-  const fresh=lastNode;
+  const next=startProntoLoading({title:'A preparar o seu painel',mode:'admin'});
+  assert.equal(lastNode.querySelector('.ui-loading span').textContent,'A preparar o seu painel');
+  assert.equal(lastNode.dataset.mode,'admin');
   next.cancel();
-  assert.equal(fresh.isConnected,false);
-  assert.notEqual(fresh.querySelector('.pronto-load-number').textContent,'100%');
-  const admin=startProntoLoading({title:'A preparar o seu painel',mode:'admin'});
-  assert.match(lastNode.innerHTML,/A preparar o seu painel/);
-  assert.match(lastNode.innerHTML,/Lojas e licenças/);
-  assert.doesNotMatch(lastNode.innerHTML,/Carregar produtos/);
-  admin.cancel();
+  assert.equal(lastNode.isConnected,false);
  }finally{stopProntoLoading();globalThis.document=previous;}
 });
 test('PWA precaches loader and app never prints a fake completion on errors',()=>{
@@ -92,7 +84,6 @@ test('PWA precaches loader and app never prints a fake completion on errors',()=
  assert.match(sw,/src\/customer-copy\.js/);
  assert.match(source('index.html'),/src\/ui\/pronto-loading\.css/);
  const css=source('src/ui/pronto-loading.css');
- assert.match(css,/data-state="done"/);
- assert.match(css,/prefers-contrast/);
- assert.match(css,/prefers-reduced-motion/);
+ assert.match(css,/\.ui-loading/);
+ assert.doesNotMatch(css,/@keyframes|animation:/);
 });

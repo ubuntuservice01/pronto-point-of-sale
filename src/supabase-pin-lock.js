@@ -74,7 +74,6 @@ export function pinScreen({mode='unlock',email='',message='',metrics=null}={}){
  return pinCityBackdrop({metrics})+
  '<section class="pronto-pin-panel">'+
  '<div class="pronto-pin-brand"><img src="/icon.svg" alt=""><strong>Pronto <span class="pin-pos-green">POS</span></strong></div>'+
- '<div class="pronto-pin-lock-icon" aria-hidden="true">🔒</div>'+
  '<h2 id="pronto-pin-title">'+title+'</h2><p class="pronto-pin-intro">'+subtitle+'</p>'+
  '<p class="pronto-pin-account">'+escape(email)+'</p>'+fields+
  '<p class="pronto-pin-message" id="pronto-pin-message" role="alert" aria-live="polite">'+escape(message)+'</p>'+
@@ -82,11 +81,7 @@ export function pinScreen({mode='unlock',email='',message='',metrics=null}={}){
  (mode==='unlock'||mode==='change'?'<button class="pronto-pin-exit" type="button" id="pronto-pin-forgot">Esqueci o PIN</button>':'')+
  '<button class="pronto-pin-exit" type="button" id="pronto-pin-signout">Terminar sessão</button></div>'+
  '<small>O PIN protege o acesso à sua conta.</small>'+
- '<div class="pin-city-mobile-kpis" aria-label="Resumo da loja">'+
-  '<div><span>Vendas hoje</span><strong>'+(metrics?escape(MONEY(metrics.todayCents)):'—')+'</strong></div>'+
-  '<div><span>Este mês</span><strong>'+(metrics?escape(MONEY(metrics.monthCents)):'—')+'</strong></div>'+
- '</div></section>'+
- '<footer class="pin-city-footer">Plataforma desenvolvida pela <strong>Ubuntu Service Limitada</strong> — Criando pontes entre o físico e o digital.</footer>';
+ '</section>';
 }
 export async function mountProntoPinGate({
  root,client,account,open,onLogout,
@@ -269,7 +264,7 @@ export async function mountProntoPinGate({
   setSupportChatIdentity(doc,account.displayName);
   win.dispatchEvent(new Event('pronto-customer-unlocked'));
   toolbar=doc.createElement('div');toolbar.className='pronto-pin-controls';
-  toolbar.innerHTML='<button type="button" data-pin-lock>🔒 Bloquear</button><button type="button" data-pin-change>Alterar PIN</button>';
+  toolbar.innerHTML='<button type="button" data-pin-lock>Bloquear</button><button type="button" data-pin-change>Alterar PIN</button>';
   doc.body.appendChild(toolbar);
   toolbar.querySelector('[data-pin-lock]').onclick=()=>show('unlock');
   toolbar.querySelector('[data-pin-change]').onclick=()=>show('change');

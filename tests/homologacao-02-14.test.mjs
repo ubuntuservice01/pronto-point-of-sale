@@ -112,7 +112,8 @@ test('H11 — PWA: only static GET assets fall back to cache, versioned offline 
  assert.match(sw,/shop-sidebar\.css/);
  const merchantUI=file('src/supabase-shop-ui.js');
  assert.doesNotMatch(merchantUI,/Piloto PostgreSQL/);
- assert.match(merchantUI,/Menos complicações, mais negócio/);
+ assert.doesNotMatch(merchantUI,/Menos complicações, mais negócio/);
+ assert.match(sw,/ui\/workspace\.css/);
 });
 test('H12 — printing: cash change and escaped non-fiscal receipt',()=>{
  const receipt=confirmedSaleReceipt({request:request(),result:{sale_id:S,total_cents:85000,change_cents:15000},

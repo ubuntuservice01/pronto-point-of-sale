@@ -73,7 +73,7 @@ export function renderProvisioningForms(tab,data){
    field('Validade da inscrição','valid_until','date','',false)+
    '<label>Decisão<select name="active"><option value="true">Activar após verificação documental</option><option value="false">Revogar autorização</option></select></label>',
    'pharmacy_professional_set','Guardar validação profissional');
-  return '<div class="pronto-admin-form-sections">'+invite+'<details class="pronto-admin-panel"><summary>Já existe uma conta? Associação avançada</summary>'+associate+'</details>'+list+'<details class="pronto-admin-panel"><summary>💊 Validação profissional para farmácias</summary>'+verify+'</details></div>'+help;
+  return '<div class="pronto-admin-form-sections">'+invite+'<details class="pronto-admin-panel"><summary>Já existe uma conta? Associação avançada</summary>'+associate+'</details>'+list+'<details class="pronto-admin-panel"><summary>Validação profissional para farmácias</summary>'+verify+'</details></div>'+help;
  }
  return '';
 }

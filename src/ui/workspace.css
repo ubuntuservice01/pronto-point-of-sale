@@ -1,0 +1,530 @@
+/* Shared semantic colours. Thermal documents and printed reports keep their own geometry. */
+@font-face{font-family:"DM Sans";font-style:normal;font-weight:100 1000;font-display:swap;src:url("/fonts/dm-sans-latin.woff2") format("woff2")}
+:root{
+ --fundo:#f4f5f5;--superficie:#fafbfa;--texto:#192523;--secundario:#52615e;
+ --borda:#d8dfdc;--campo:#7f8d89;--acento:#006c55;--sobre:#f6fcfa;--activo:#e0efe9;--pressionado:#005543;
+ --suave:#ebefed;--erro:#9c3836;--fundo-erro:#f9edeb;--aviso:#795417;--fundo-aviso:#f9f2df;--sucesso:#336550;
+ --fonte:"DM Sans",system-ui,sans-serif;--escala:12px 13px 14px 16px 20px 28px;
+ --espaco:4px;--raio:8px;--sombra:0 12px 36px rgb(12 31 26 / .15);--tap:44px;--ritmo:150ms;
+ --pronto-font:var(--fonte);--pronto-page:var(--fundo);--pronto-surface:var(--superficie);
+ --pronto-text:var(--texto);--pronto-text-muted:var(--secundario);--pronto-border:var(--borda);
+ --pronto-input-border:var(--campo);--pronto-card-radius:var(--raio);--pronto-control-radius:var(--raio);
+ --pronto-primary-default:var(--acento);--pronto-on-primary-default:var(--sobre);
+ --pronto-secondary-default:var(--activo);--pronto-on-secondary-default:var(--acento);
+ --pronto-danger:var(--erro);--pronto-danger-bg:var(--fundo-erro);--pronto-warning:var(--aviso);--pronto-warning-bg:var(--fundo-aviso);
+ --pronto-success:var(--sucesso);--pronto-success-bg:var(--activo);--pronto-info:var(--texto);--pronto-info-bg:var(--suave);
+ --pronto-shadow-card:none;--pronto-shadow-floating:var(--sombra);--pronto-focus:var(--acento);
+ --green:var(--acento);--app-bg:var(--fundo);--ink:var(--texto);--muted:var(--secundario);--line:var(--borda);
+ color-scheme:light
+}
+:root[data-theme=dark]{
+ color-scheme:dark;--fundo:#131918;--superficie:#1b2321;--texto:#e4ebe8;--secundario:#b1bfbb;
+ --borda:#384542;--campo:#738580;--suave:#283431;--acento:#70cfb3;--sobre:#10261f;--activo:#203f36;--pressionado:#8bdcc4;
+ --erro:#ffaba6;--fundo-erro:#432a29;--aviso:#ebc784;--fundo-aviso:#393121;--sucesso:#91c8a8;--sombra:0 16px 40px rgb(0 0 0 / .38)
+}
+@media screen{
+html[data-theme],html[data-theme] body,#app{background:var(--fundo)!important;color:var(--texto);font:400 14px/1.45 var(--fonte);font-variant-numeric:tabular-nums}
+body #app :is(.shop-layout,.pronto-admin-shell,.login-shell,.workspace,.shop-workspace,.shop-main,.pronto-admin-workspace){
+ font-family:var(--fonte);background:var(--fundo)!important;color:var(--texto);min-width:0
+}
+#app :is(h1,h2,h3,h4,h5,b,strong,th){font-weight:600}
+#app :is(h1,h2,h3,h4,h5){color:var(--texto);line-height:1.25;overflow-wrap:anywhere}
+#app h2{font-size:28px;letter-spacing:-.8px}
+#app h3{font-size:16px;letter-spacing:-.2px}
+#app h4{font-size:14px}
+#app small{font-size:12px}
+#app .shop-help,#app .pronto-admin-muted,#app .activity-heading p{font-size:13px;font-weight:400;color:var(--secundario);line-height:1.5}
+#app :is(.shop-error,[role=alert]:not(:empty)){color:var(--erro)}
+#app :is(.shop-error,#shop-message,[role=alert]):empty,.ui-palette p:empty{display:none}
+#app :is(.panel,.shop-box,.pronto-card,.pronto-admin-card,.shop-two>section,.credit-list-item,.pronto-stock-profile,.stock-summary,.ui-stock-list,.ui-detail-history,.ui-disclosure){
+ background:var(--superficie);color:var(--texto);border:1px solid var(--borda);box-shadow:none;border-radius:var(--raio);min-width:0
+}
+#app .shop-box{padding:20px;margin:0 0 16px}
+#app .shop-box>h3:first-child{margin:0 0 12px}
+#app .shop-two{gap:16px;min-width:0}
+#app :is(button,input,select,textarea,summary),body .ui-palette :is(button,input){font-family:var(--fonte);font-variant-numeric:tabular-nums;box-shadow:none;transition:background-color var(--ritmo),border-color var(--ritmo),color var(--ritmo);letter-spacing:normal}
+#app :is(button,summary),body .pronto-modal button,.ui-palette button{min-height:var(--tap);cursor:pointer;touch-action:manipulation;font-size:14px;font-weight:500}
+#app :is(button:disabled,input:disabled,select:disabled,textarea:disabled){opacity:.55;cursor:not-allowed}
+#app :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible,body :is(.pronto-pin-backdrop,.pronto-modal,.ui-palette) :focus-visible{outline:2px solid var(--acento)!important;outline-offset:2px;scroll-margin-block:80px}
+#app :is(.login-shell,.shop-layout:not(.shop-selling),.pronto-admin-shell,.workspace) button,body .pronto-modal button,.ui-palette button{
+ background:var(--superficie);border:1px solid var(--borda);color:var(--texto);padding:8px 14px;line-height:1.35;border-radius:var(--raio);box-shadow:none
+}
+#app :is(.login-shell,.shop-layout:not(.shop-selling),.pronto-admin-shell,.workspace) button:enabled:hover,body .ui-palette button:hover{background:var(--suave);border-color:var(--campo)}
+#app :is(.shop-layout,.workspace,.pronto-admin-shell) button:is([aria-pressed=true],.selected,.active,[aria-selected=true]){background:var(--activo);border-color:var(--acento);color:var(--acento)}
+#app :is(.login-panel,.shop-layout,.pronto-admin-shell,.workspace) button:is(.primary,.ui-primary,.shop-submit,.sale-pay,.sale-cart-open),body .pronto-modal button.primary{
+ background:var(--acento);border:1px solid var(--acento);color:var(--sobre);font-weight:600;border-radius:var(--raio);box-shadow:none
+}
+#app :is(.login-panel,.shop-layout,.pronto-admin-shell,.workspace) button:is(.primary,.ui-primary,.shop-submit,.sale-pay,.sale-cart-open):enabled:hover{background:var(--pressionado);border-color:var(--pressionado);color:var(--sobre)}
+#app :is(.shop-layout,.pronto-admin-shell,.login-shell) button:is(.danger,.destructive,.ui-danger,.pronto-catalog-delete),.pronto-modal button.danger{background:var(--fundo-erro);border:1px solid var(--erro);color:var(--erro)}
+#app :is(.shop-layout,.pronto-admin-shell,.login-shell) button:is(.danger,.destructive,.ui-danger,.pronto-catalog-delete):enabled:hover{background:var(--erro);color:var(--fundo-erro)}
+#app :is(.shop-layout,.pronto-admin-shell,.login-shell) button:is(.ui-ghost,.ui-theme,.operations-link,.ui-search-launch),#app .ui-auth-top button.ui-theme{
+ color:var(--acento);background:transparent;display:inline-flex;align-items:center;justify-content:center;width:auto;gap:8px;padding:8px 12px;border:1px solid transparent
+}
+#app button:is(.ui-theme,.ui-search-launch)>span{line-height:1}
+#app .ui-theme svg,#app .ui-search-launch svg{width:18px;height:18px;display:block}
+:root:not([data-theme=dark]) .ui-theme>span:nth-child(2),:root[data-theme=dark] .ui-theme>span:first-child{display:none}
+#app :is(.login-panel,.shop-layout:not(.shop-selling),.pronto-admin-shell,.workspace) :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=range],[type=color]),select,textarea),.pronto-modal :is(input,select,textarea){
+ border:1px solid var(--campo);border-radius:var(--raio);background:var(--superficie);color:var(--texto);min-width:0;max-width:100%;min-height:44px;padding:8px 12px;font-size:14px;font-weight:400;box-shadow:none;line-height:1.4
+}
+#app input::placeholder,#app textarea::placeholder,.ui-palette input::placeholder{color:var(--secundario);opacity:1}
+#app :is(input,textarea,select):is(:user-invalid,[aria-invalid=true]){border-color:var(--erro)!important}
+#app :is(input,textarea,select):enabled:hover{border-color:var(--secundario)}
+#app input:is([type=checkbox],[type=radio]){width:18px;height:18px;min-width:18px;accent-color:var(--acento);margin:0}
+#app .shop-form label,#app .ui-stock-filters label,#app .pronto-admin-shell label{display:grid;gap:6px;min-width:0;margin:0;font-size:13px;font-weight:500;color:var(--texto)}
+#app label:has(input:is([type=checkbox],[type=radio])):not(:has(input[type=text])){display:flex;align-items:center;min-height:44px;gap:8px}
+#app :is(a,.shop-link){color:var(--acento)}
+#app svg[stroke=currentColor]{stroke-width:1.5}
+#app [hidden]{display:none!important}
+#app .ui-sr,#app .shop-toolbar label>span{position:absolute!important;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+#app :is(.shop-layout,.pronto-admin-shell) button.ui-search-launch{background:var(--fundo);color:var(--secundario);border-color:var(--borda);min-width:44px}
+#app .ui-search-launch kbd{border:1px solid var(--borda);background:var(--superficie);border-radius:6px;padding:2px 6px;font:500 12px var(--fonte)}
+body .ui-palette,body .pronto-modal,#app dialog{background:var(--superficie);color:var(--texto);box-shadow:var(--sombra);border:1px solid var(--borda);border-radius:10px;font:400 14px/1.45 var(--fonte);font-variant-numeric:tabular-nums}
+body .ui-palette{width:min(560px,94vw);padding:0;max-height:80dvh;margin:10dvh auto auto}
+body dialog::backdrop,#app dialog::backdrop{background:rgb(17 30 26 / .48);backdrop-filter:none}
+.ui-find{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--borda)}
+body .ui-palette input{flex:1;min-width:0;padding:8px 4px;min-height:44px;font-size:16px;background:transparent;border:0;color:var(--texto)}
+.ui-palette button{width:44px;padding:0;display:grid;place-items:center}
+.ui-palette [role=listbox]{padding:8px;max-height:55dvh;overflow:auto}
+.ui-palette [role=option]{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:12px;padding:8px 12px;border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.ui-palette [role=option]:hover{background:var(--suave)}
+.ui-palette [role=option][aria-selected=true]{color:var(--acento);background:var(--activo)}
+.ui-palette small{color:var(--secundario);font-size:12px;text-align:right}
+.ui-palette p{margin:0;padding:0 20px 24px;color:var(--secundario)}
+}
+
+/* Navigation and frequent actions */
+@media screen{
+#app .shop-layout:not(.shop-selling){--shop-header-height:calc(60px + env(safe-area-inset-top,0px));--shop-sidebar-width:232px}
+#app .shop-layout.shop-menu-collapsed{--shop-sidebar-width:68px}
+#app .shop-layout:not(.shop-selling) .shop-header,#app .pronto-admin-topbar{
+ background:var(--superficie);border:0;border-bottom:1px solid var(--borda);border-radius:0;box-shadow:none;padding:8px 20px;gap:16px
+}
+#app .shop-layout:not(.shop-selling) .shop-header{inset:0 0 auto;height:var(--shop-header-height)!important;padding-top:calc(8px + env(safe-area-inset-top,0px))!important}
+#app .shop-layout .shop-brand img{width:32px;height:32px}
+#app .shop-layout .shop-brand strong{font:600 20px/1.2 var(--fonte);letter-spacing:-.6px;color:var(--texto)}
+#app .shop-header .shop-header-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+#app .shop-layout .shop-header button:is(.shop-mobile-menu-trigger,.shop-notification-trigger,[data-shop-fullscreen] button),#app .shop-layout .shop-sidebar button:is(.shop-sidebar-collapse,.shop-sidebar-close){
+ width:44px;min-width:44px;height:44px;min-height:44px;padding:0;background:none;color:var(--secundario);border:1px solid transparent
+}
+#app .shop-layout .shop-profile-menu summary{color:var(--texto);font-size:14px}
+#app .shop-layout .shop-profile-menu summary .shop-profile-avatar{background:var(--activo);color:var(--acento);font:600 13px var(--fonte);width:32px;height:32px}
+#app .shop-layout .shop-profile-caption{max-width:112px;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500;overflow:hidden}
+#app .shop-layout .shop-profile-menu[open] summary{background:var(--suave)}
+#app :is(.shop-profile-popover,.shop-notification-popover,.sale-options,.sale-line-menu>div){
+ background:var(--superficie);border:1px solid var(--borda);box-shadow:var(--sombra);border-radius:var(--raio);color:var(--texto);max-height:75dvh;overflow:auto
+}
+#app .shop-layout .shop-profile-identity{border-color:var(--borda)}
+#app .shop-layout .shop-profile-identity small{color:var(--secundario)}
+#app .shop-layout .shop-profile-popover button{background:var(--superficie);width:100%;border:0;padding:12px 16px;justify-content:start;border-radius:0;color:var(--texto)}
+#app .shop-layout .shop-profile-popover button:hover{background:var(--suave)}
+#app .shop-layout .shop-sidebar,#app .pronto-admin-sidebar{background:var(--superficie);border-color:var(--borda);box-shadow:none}
+#app .shop-layout .shop-sidebar-top{min-height:56px;padding:6px 12px 6px 20px;border-color:var(--borda)}
+#app .shop-layout .shop-sidebar-title,#app .shop-nav .shop-nav-group-title,#app .pronto-admin-nav-title{font:500 12px/1.4 var(--fonte);letter-spacing:.15px;color:var(--secundario);text-transform:none}
+#app .shop-layout .shop-nav{padding:8px}
+#app .shop-layout .shop-sidebar-footer{padding:12px 20px;border-color:var(--borda);font:400 12px var(--fonte);color:var(--secundario)}
+#app .shop-layout .shop-nav-group{gap:0;border-color:var(--borda);margin:0}
+#app .shop-layout .shop-nav-group-title{padding:12px}
+#app .shop-layout .shop-nav button,#app .pronto-admin-shell .pronto-admin-nav button{
+ display:flex;align-items:center;text-align:left;min-height:44px;width:100%;gap:12px;border:0;padding:8px 12px;color:var(--texto);background:transparent;font:400 14px/1.3 var(--fonte)
+}
+#app .shop-nav button .shop-nav-icon,#app .pronto-admin-nav .admin-nav-icon{display:inline-grid;place-items:center;background:none;color:var(--secundario);width:20px;min-width:20px;height:20px}
+#app :is(.shop-nav,.pronto-admin-nav) svg{width:19px;height:19px}
+#app .shop-layout .shop-nav button:hover,#app .pronto-admin-shell .pronto-admin-nav button:hover{background:var(--suave)}
+#app .shop-layout .shop-nav button[aria-current=page],#app .pronto-admin-shell .pronto-admin-nav button[aria-current=page]{background:var(--activo);color:var(--acento);font-weight:600}
+#app :is(.shop-nav,.pronto-admin-nav) button[aria-current=page] span{color:var(--acento)}
+#app .shop-layout .shop-nav button::before,#app .pronto-admin-nav button::before{display:none}
+#app .shop-layout:not(.shop-selling,.service-workspace) .shop-toolbar{
+ display:flex;align-items:center;gap:12px;flex-wrap:nowrap;margin:0!important;padding:6px 24px!important;border:0;border-bottom:1px solid var(--borda);box-shadow:none;background:var(--superficie);border-radius:0
+}
+#app .shop-layout.service-workspace .shop-workspace>.shop-toolbar{display:none!important}
+#app .shop-toolbar label{flex:0 1 auto;display:flex;align-items:center;min-width:0;gap:0;margin:0!important}
+#app .shop-layout:not(.shop-selling) .shop-toolbar label select{
+ width:auto;max-width:24vw;min-width:0;min-height:var(--tap)!important;color:var(--texto);background:var(--superficie);border:1px solid transparent;font:500 14px var(--fonte);text-overflow:ellipsis;padding:8px
+}
+#app .shop-layout:not(.shop-selling) .shop-toolbar label select:hover{background:var(--suave)}
+#app .shop-layout:not(.shop-selling) .shop-toolbar button{display:grid;place-items:center;padding:0;border:1px solid transparent;background:transparent;color:var(--secundario);width:44px;min-width:44px;min-height:44px}
+#app .shop-layout:not(.shop-selling) .shop-toolbar button:enabled:hover{background:var(--suave)}
+#app .shop-layout .shop-toolbar .shop-route-arrows{display:flex;gap:0;border-left:1px solid var(--borda)}
+#app .shop-layout .shop-cash-indicator{margin-left:auto;padding:4px 8px;border-radius:6px;color:var(--secundario);background:var(--suave);font:500 13px var(--fonte);white-space:nowrap}
+#app .shop-layout:not(.shop-selling) .shop-main{margin:0 auto;max-width:1424px;padding:24px 28px 96px!important;width:100%;min-width:0}
+#app .ui-page-title{margin:0 0 16px}
+#app :is(.personal-profile-incomplete,.pronto-trial-banner,.shop-pending,.credit-warning){padding:8px 12px;font:400 13px/1.4 var(--fonte);background:var(--fundo-aviso);color:var(--aviso);border:1px solid var(--borda);box-shadow:none;border-radius:var(--raio);margin-bottom:16px}
+#app .shop-layout .shop-mobile-cashier-entry{box-shadow:none;background:var(--superficie);border:0;border-bottom:1px solid var(--borda);border-radius:0;margin:0;padding:8px 16px;width:100%}
+#app .shop-mobile-cashier-entry :is(small,.shop-mobile-cashier-icon){color:var(--secundario);background:none}
+#app .shop-layout .shop-mobile-bottom{background:var(--superficie);box-shadow:none;border-top:1px solid var(--borda);backdrop-filter:none}
+#app .shop-layout .shop-mobile-bottom button{background:none;color:var(--secundario);border:0;min-height:52px;min-width:0;padding:4px 0}
+#app .shop-layout .shop-mobile-bottom button small{font:500 12px var(--fonte);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#app .shop-layout .shop-mobile-bottom button[aria-current=page]{color:var(--acento);background:var(--activo)}
+#app .shop-layout button.shop-sidebar-shade{background:rgb(15 31 27 / .44);border:0;border-radius:0;backdrop-filter:none}
+#app .shop-layout .shop-sidebar{transition-duration:150ms}
+body .pronto-pin-controls,body #pronto-support:not([open])>summary{box-shadow:none;background:var(--superficie);border:1px solid var(--borda);color:var(--acento);border-radius:var(--raio);font:500 13px var(--fonte);padding:4px}
+body .pronto-pin-controls button{min-height:44px;background:var(--superficie);color:var(--acento);border-radius:6px;padding:4px 12px;border:0;font:500 13px var(--fonte)}
+body #pronto-support:not([open])>summary{display:grid;place-items:center;width:48px;height:48px;min-height:44px;gap:0;font-size:0}
+body #pronto-support:not([open])>summary svg{width:22px;height:22px;stroke-width:1.5}
+body #pronto-support:not([open])>summary span:not(:has(svg)){display:none}
+body .pronto-pin-controls button:hover,body #pronto-support:not([open])>summary:hover{background:var(--suave)}
+
+/* Reports, dashboard and tabs */
+#app .shop-layout .operations-dashboard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;background:none;border:0;box-shadow:none;padding:0;margin-bottom:16px}
+#app .operations-dashboard .operations-heading{grid-column:1/-1;margin:0;align-items:center}
+#app .operations-dashboard .operations-heading h2{margin:0;font-size:28px;letter-spacing:-.8px}
+#app .shop-layout .executive-period-presets{display:flex;gap:4px;margin:0;flex-wrap:wrap}
+#app .shop-layout .executive-period-presets button{font-size:13px}
+#app .ui-period{position:relative}
+#app .ui-period summary,#app .ui-disclosure summary,#app .executive-chart-data summary{border:1px solid var(--borda);border-radius:var(--raio);background:var(--superficie);padding:12px;color:var(--texto);font:500 14px var(--fonte)}
+#app .ui-period[open]{grid-column:1/-1}
+#app .ui-period[open] summary{width:fit-content;margin-left:auto}
+#app .ui-period .operations-filter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;margin-top:12px;background:var(--superficie);border:1px solid var(--borda);padding:16px;border-radius:var(--raio);align-items:end}
+#app .shop-main .executive-dashboard{display:grid;gap:16px;margin:0 0 16px}
+#app .executive-dashboard :is(.executive-heading,.executive-chart-heading){margin:0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#app .executive-dashboard :is(h3,p){margin:0}
+#app .shop-layout .executive-kpis,#app .shop-layout :is(.stock-kpis,.pronto-stock-profile .pronto-kpis){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;background:var(--superficie);border:1px solid var(--borda);border-radius:var(--raio);overflow:hidden}
+#app .shop-layout :is(.stock-kpi,.pronto-kpi,.executive-kpi){display:flex;flex-direction:column;align-items:start;gap:4px;min-width:0;min-height:0;padding:16px 20px;border:0;border-right:1px solid var(--borda);background:transparent;box-shadow:none;border-radius:0}
+#app .shop-layout :is(.stock-kpi,.pronto-kpi,.executive-kpi):last-child{border-right:0}
+#app .shop-layout :is(.executive-kpi small,.executive-kpi span,.executive-kpi p,.stock-kpi dt,.pronto-kpi dt,.executive-period,.executive-chart-time,.executive-chart-heading span){font:400 13px/1.4 var(--fonte);color:var(--secundario);letter-spacing:0;text-transform:none}
+#app .shop-layout :is(.executive-kpi strong,.stock-kpi dd,.pronto-kpi dd){margin:0;font:600 20px/1.3 var(--fonte);letter-spacing:-.6px;color:var(--texto);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#app .shop-layout .executive-kpi-icon,#app .shop-layout .executive-kpi::after,#app .shop-layout .executive-kpi::before{display:none}
+#app .shop-layout .executive-charts{gap:16px;margin:0}
+#app .shop-layout .executive-chart{margin:0;box-shadow:none;min-width:0}
+#app .executive-chart h3{font-size:16px;margin:0 0 8px}
+#app .executive-chart-data{background:none;border-color:var(--borda)}
+#app .executive-chart-data summary{font-size:13px;background:transparent;border:0;color:var(--acento)}
+#app .executive-bar-track{background:var(--suave)}
+#app .executive-bar-track span{background:var(--acento)}
+#app .executive-bar-track span.negative{background:var(--erro)}
+#app .executive-trend text{fill:var(--secundario)}
+#app .shop-layout :is(.executive-insights,.operations-event,.operations-metric,.credit-line,.credit-debt-item,.stock-movement,.stock-operation-card,.credit-list-item){background:var(--superficie);border-color:var(--borda);color:var(--texto);border-radius:var(--raio);box-shadow:none}
+#app .shop-layout :is(.operations-metric dt,.operations-event time,.operations-event p,.stock-movement small,.credit-list-item small,.credit-line small){color:var(--secundario)}
+#app .shop-layout :is(.operations-metric dd,.operations-event strong,.credit-list-item strong,.credit-line strong){color:var(--texto)}
+#app .shop-layout :is(.owner-settings-tabs,[role=tablist]) button:is(.selected,[aria-selected=true]){border-color:var(--acento);background:var(--activo);color:var(--acento);box-shadow:none}
+#app .shop-layout .owner-settings-tabs small{color:var(--secundario)}
+
+/* Inventory, forms and tables */
+#app .ui-page-bar,#app .ui-page-bar>div,#app .ui-pagination{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#app .ui-page-bar{justify-content:space-between;margin:0 0 16px}
+#app .ui-page-bar h2{margin:0}
+#app .shop-layout .stock-summary{border:none;background:transparent;margin:0 0 16px;padding:0}
+#app .stock-summary>h3,#app .stock-summary>p{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px}
+#app .ui-stock-list{margin-bottom:16px}
+#app .ui-stock-filters{display:grid;grid-template-columns:minmax(190px,2fr) repeat(2,minmax(120px,1fr)) auto;padding:16px;gap:12px;align-items:end}
+#app .ui-stock-filters :is(input,select){width:100%}
+#app .ui-stock-filters button{font-size:13px}
+#app :is(.pronto-table-wrap,.pronto-admin-table-wrap,.ui-table-wrap,.executive-chart-table){overflow:auto;max-height:min(64dvh,760px);scroll-padding-top:48px;background:var(--superficie);border-radius:0;border-color:var(--borda)}
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;color:var(--texto);font-variant-numeric:tabular-nums}
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table :is(th,td){padding:10px 16px;text-align:left;border:0;border-bottom:1px solid var(--borda);vertical-align:middle;line-height:1.4;background:var(--superficie);color:var(--texto);font-weight:400}
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table th{background:var(--suave);position:sticky;top:0;z-index:1;font:500 13px/1.4 var(--fonte);color:var(--secundario)}
+#app .shop-layout .ui-catalog :is(th,td):is(:nth-child(3),:nth-child(4),:last-child){text-align:right}
+#app .shop-layout .ui-catalog :is(td,th):nth-child(4){font-weight:500}
+#app .shop-layout .ui-catalog td{padding-block:6px}
+#app .ui-catalog small{display:block;color:var(--secundario);font-weight:400}
+#app .shop-layout .ui-catalog .ui-product{display:grid;width:100%;text-align:left;align-content:center;padding:0;color:var(--texto);border:0;background:none}
+#app .shop-layout .ui-catalog .ui-product:hover strong{text-decoration:underline;color:var(--acento)}
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table tbody tr:is(:hover,:focus-within) td{background:var(--fundo)}
+#app .ui-pagination{padding:12px 16px}
+#app .ui-pagination span{margin-right:auto;font-size:13px;color:var(--secundario)}
+#app .shop-layout .ui-empty{padding:28px 16px;color:var(--secundario);text-align:center}
+#app .stock-state,#app .pronto-admin-chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;line-height:1.45;border:0;border-radius:6px;padding:4px 0;background:none;color:var(--secundario);white-space:nowrap}
+#app .stock-state::before,#app .pronto-admin-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#app .stock-state[data-tone=danger]{color:var(--erro)}
+#app .stock-state[data-tone=warning]{color:var(--aviso)}
+#app .stock-state[data-tone=success]{color:var(--sucesso)}
+#app .ui-disclosure{padding:12px 16px}
+#app .ui-disclosure summary{padding:12px 0;border:0}
+#app .ui-detail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+#app .ui-detail>:is(.pronto-stock-profile,.ui-detail-history,[data-recipe-panel]){grid-column:1/-1}
+#app .ui-detail .pronto-stock-profile{padding:20px;display:grid;gap:12px;scroll-margin-top:140px}
+#app .ui-detail :is(h2,h4,p){margin:0}
+#app .pronto-stock-profile-heading{display:flex;gap:16px;justify-content:space-between;align-items:center}
+#app .ui-detail>form{display:grid;gap:12px;background:var(--superficie);padding:20px;margin:0;border:1px solid var(--borda);border-radius:var(--raio);min-width:0}
+#app .ui-detail>form h4,#app .ui-detail-history h4{font-size:16px}
+#app .ui-detail-history{display:grid;gap:16px}
+#app .shop-layout .ui-register{grid-template-columns:minmax(0,2fr) minmax(248px,1fr);align-items:start}
+#app .shop-layout .ui-register>section:has([data-shop-form=product_create]){grid-column:1;grid-row:1 / span 2}
+#app .shop-layout .ui-register>section{margin:0}
+#app .shop-layout .shop-form{gap:12px}
+#app .shop-layout .shop-form :is(input,select,textarea):not([type=checkbox],[type=radio]){width:100%}
+#app .shop-layout .ui-register .shop-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#app .ui-register .shop-form>:not(label),#app .ui-register .shop-form label:has([name=name]),#app .ui-register .shop-form label.fractional-control{grid-column:1/-1}
+#app .ui-register .shop-form fieldset,#app .shop-layout .shop-product-code-entry{display:grid;gap:12px;min-width:0;background:var(--fundo);border:1px solid var(--borda);border-radius:var(--raio);padding:16px;margin:0}
+#app .shop-layout .shop-form legend{font:500 14px var(--fonte);color:var(--texto)}
+#app .shop-layout .shop-form input[type=file]{font-size:13px;padding:6px;overflow:hidden}
+#app .shop-form input[type=file]::file-selector-button{font:500 13px var(--fonte);padding:6px;margin-right:8px;background:var(--suave);color:var(--texto);border:none;border-radius:6px}
+#app .shop-layout .shop-create-photo-choices label{background:none;box-shadow:none;border:0;color:var(--texto);padding:0}
+#app .shop-layout .ui-register .shop-help{margin:0}
+}
+@media screen and (hover:hover) and (pointer:fine) and (min-width:761px){
+ #app .ui-catalog tr:not(:hover,:focus-within) .ui-ghost{opacity:0}
+}
+
+/* Point of sale. Preserve the full-screen catalogue and its mobile cart stages. */
+@media screen{
+#app .shop-layout.shop-selling{--sale-type:16px;--sale-green:var(--acento);--sale-on-green:var(--sobre);--sale-ink:var(--texto);--sale-edge:var(--borda)}
+#app .shop-selling :is(.shop-header,.sale-basket,.sale-basket-body,.sale-totals,.sale-item,.sale-search,.sale-client,.sale-categories button,.sale-line,.shop-product,.sale-heading,.sale-options,.sale-extras,.sale-dialog){background:var(--superficie);color:var(--texto);border-color:var(--borda);box-shadow:none;font-family:var(--fonte)}
+#app .shop-selling .shop-header{border-radius:0;border:0;border-bottom:1px solid var(--borda)}
+#app .shop-selling :is(.sale-home,.sale-shift,.sale-heading button,.sale-store summary,.sale-heading h2,.sale-client select,.sale-search input,.sale-amount,.sale-line-price,.sale-line-menu summary,.shop-cart-qty button,.sale-cart-qty,.shop-cart-qty input,.sale-totals input){color:var(--texto);background:transparent}
+#app .shop-selling :is(.sale-catalog,.sale-products){background:var(--fundo);color:var(--texto)}
+#app .shop-selling .shop-product,#app .shop-selling .shop-product .sale-item{border-radius:var(--raio);box-shadow:none}
+#app .shop-selling .shop-product .sale-item{border:1px solid var(--borda);background:var(--superficie)}
+#app .shop-selling .shop-product .sale-item:not(:disabled):hover{border-color:var(--acento);box-shadow:none}
+#app .shop-selling .sale-item-info strong{font-size:16px}
+#app .shop-selling .sale-item-info b,#app .shop-selling .sale-line-price,#app .shop-selling .sale-home strong,#app .shop-selling .sale-heading h2{font-size:20px;font-weight:600;letter-spacing:-.4px}
+#app .shop-selling .sale-item-info b small{font-size:12px;color:var(--secundario)}
+#app .shop-selling .sale-add{color:var(--acento);background:var(--activo);box-shadow:none}
+#app .shop-selling .sale-empty,#app .shop-selling .sale-empty svg,#app .shop-selling .sale-picture:not(img){color:var(--secundario)}
+#app .shop-selling .sale-categories button[aria-pressed=true]{background:var(--acento);color:var(--sobre);border:1px solid var(--acento)}
+#app .shop-selling .sale-categories button,#app .shop-selling :is(.sale-client,.sale-search){border-radius:var(--raio);border-color:var(--campo);font-size:14px}
+#app .shop-selling .shop-header button.sale-home,#app .shop-selling .sale-search button.shop-scan-launch,#app .pronto-admin-shell .pronto-admin-top-actions button.ui-theme{min-width:var(--tap);min-height:var(--tap)}
+#app .shop-selling .sale-search input{font:400 16px var(--fonte)}
+#app .shop-selling .sale-search:focus-within{outline:2px solid var(--acento);outline-offset:1px}
+#app .shop-selling .sale-search input:focus-visible{outline:0!important}
+#app .shop-selling .sale-amount{border-color:var(--borda)}
+#app .shop-selling .sale-amount strong{font-size:28px;color:var(--texto)}
+#app .shop-selling .sale-basket :is(.sale-pay,.sale-cart-open){font-size:20px;font-weight:600}
+#app .shop-selling .shop-cart-qty{border-color:var(--borda);min-height:44px;color:var(--texto);background:var(--superficie)}
+#app .shop-selling .shop-cart-qty button{width:44px;min-width:44px;min-height:44px;border-color:var(--borda);color:var(--acento)}
+#app .shop-selling .sale-options :is(label,button,select),#app .shop-selling .sale-dialog :is(input,button:not(.shop-submit),select){background:var(--superficie);color:var(--texto);border-color:var(--campo);font:500 14px var(--fonte)}
+#app .shop-selling .sale-dialog input:not([type=checkbox]){font:400 16px var(--fonte)}
+#app .shop-selling .sale-dialog .shop-submit{font:600 14px var(--fonte)}
+#app .shop-layout .sale-dialog :is(.shop-methods,.service-methods) button,#app .workspace button[data-quick-payment]{
+ color:var(--texto);background:var(--superficie);border:1px solid var(--campo);box-shadow:none;border-radius:var(--raio);font-weight:500;min-height:48px
+}
+#app .shop-layout .sale-dialog :is(.shop-methods,.service-methods) button:hover,#app .workspace button[data-quick-payment]:hover{background:var(--suave);border-color:var(--acento)}
+#app .shop-layout .sale-dialog :is(.shop-methods,.service-methods) button[aria-pressed=true],#app .workspace button[data-quick-payment][aria-pressed=true]{
+ color:var(--acento);background:var(--activo);outline:2px solid var(--acento);outline-offset:-2px;border-color:var(--acento);box-shadow:none
+}
+#app .shop-layout .sale-dialog :is(.shop-methods,.service-methods) button[aria-pressed=true]:focus-visible{outline-offset:2px}
+#app .shop-layout :is(.service-bar strong,.sale-dialog h2){font:600 20px var(--fonte)}
+#app .shop-layout :is(.service-bar span,.sale-dialog p:not([role=alert]),.sale-dialog small){color:var(--secundario)}
+#app .shop-layout .service-management{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--raio);padding:16px}
+#app .shop-layout .restaurant-table-tile[data-state=occupied]{background:var(--fundo-aviso);color:var(--aviso)}
+#app .shop-layout .restaurant-table-tile[data-state=bill]{background:var(--fundo-erro);color:var(--erro)}
+#app .shop-layout .restaurant-table-tile[aria-pressed=true]{border-color:var(--acento)}
+#app .shop-layout :is(.shop-toolbar,.sale-client,.sale-dialog) select option{background:var(--superficie);color:var(--texto)}
+body .pronto-feedback{background:var(--superficie);border:1px solid var(--borda);border-radius:var(--raio);box-shadow:var(--sombra);color:var(--texto);font:400 14px var(--fonte);animation:none}
+body .pronto-feedback .pronto-feedback-icon,body .pronto-feedback .pronto-feedback-dismiss{background:var(--suave);color:var(--secundario)}
+body .pronto-feedback .pronto-feedback-dismiss{width:44px;height:44px}
+body .pronto-feedback-error .pronto-feedback-icon{background:var(--fundo-erro);color:var(--erro)}
+body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);color:var(--sucesso)}
+/* Platform administration */
+#app .pronto-admin-shell :is(.pronto-admin-brand,.pronto-admin-user,.pronto-admin-sidebar-bottom){background:var(--superficie);color:var(--texto);border-color:var(--borda);box-shadow:none}
+#app .pronto-admin-shell :is(.pronto-admin-user,.pronto-admin-brand,.pronto-admin-topbar) :is(span,small){color:var(--secundario)}
+#app .pronto-admin-shell :is(.pronto-admin-brand,.pronto-admin-topbar) strong{color:var(--texto)}
+#app .pronto-admin-shell .pronto-admin-user .pronto-admin-avatar{background:var(--activo);color:var(--acento)}
+#app .pronto-admin-shell .pronto-admin-topbar{padding:12px 20px;gap:12px;height:auto;min-height:64px;flex-wrap:wrap}
+#app .pronto-admin-shell .pronto-admin-topbar h1{font-size:20px}
+#app .pronto-admin-shell .pronto-admin-topbar>div:first-child>span{display:none}
+#app .pronto-admin-shell .pronto-admin-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+#app .pronto-admin-shell .pronto-admin-sidebar-bottom{padding-left:64px}
+#app .pronto-admin-shell :is(.admin360-panel,.pronto-admin-panel,.admin360-kpis article,.admin360-shop,.admin360-subpanel,.admin360-listrow,.admin360-attention){
+ background:var(--superficie);color:var(--texto);border-color:var(--borda);border-radius:var(--raio);box-shadow:none
+}
+#app .pronto-admin-shell :is(.admin360-headline,.admin360-headline>div,.admin360-headline h2,.admin360-listrow strong,.admin360-barline,.admin360-barline strong){color:var(--texto)}
+#app .pronto-admin-shell :is(.admin360-context,.admin360-muted,.admin360-kpis small,.pronto-admin-empty,.pronto-admin-secure){color:var(--secundario);font-size:13px}
+#app .pronto-admin-shell .admin360-kpis strong{font-size:20px;letter-spacing:-.4px;font-weight:600;color:var(--texto)}
+#app .pronto-admin-shell :is(.admin360-track,.admin360-badge),#app #pronto-admin-connection{background:var(--suave);color:var(--secundario);font-size:12px;font-weight:500;border-radius:6px}
+#app .pronto-admin-shell .admin360-fill{background:var(--acento)}
+#app .shop-layout .shop-main .ui-page-bar>button,.ui-page-bar h2{scroll-margin-block:76px}
+#app .shop-header-clock :is(span,strong){color:var(--secundario);font:500 13px var(--fonte)}
+#app .shop-header-clock{padding:0 8px}
+}
+
+@media screen{
+ #app .ui-auth-top{position:static;inset:auto;width:auto;padding:0;height:auto;min-height:44px;background:transparent;border:none;box-shadow:none}
+ #app .login-panel .pronto-login-heading h2{margin:0 0 8px}
+ #app .login-panel #pronto-auth-check-form{gap:8px}
+ #app .login-panel #pronto-auth-check-form :is(input,label,.pronto-field,.pronto-login-helpers,button),#app .login-panel #pronto-show-register,#app .login-panel .pronto-learn-more,#app .login-panel form input,#app .ui-stock-filters :is(select,input),#app .shop-form label :is(input,select){margin:0}
+ #app .login-panel #pronto-auth-check-form label[for=pronto-login-password]{margin-top:8px}
+ #app .login-panel #pronto-auth-check-form :is(.pronto-password-toggle,.pronto-recovery-link){border:0;background:none;font:500 13px var(--fonte);color:var(--acento);padding:0}
+ #app .login-panel #pronto-auth-check-form #pronto-login-password{padding-right:86px}
+ #app .login-panel .pronto-learn-more{font:500 13px var(--fonte)}
+ #app .login-shell .pronto-login-left{max-height:none;overflow:visible}
+ #app .login-shell .login-panel .pronto-register-form{background:none;box-shadow:none}
+ #app .login-shell .login-panel .pronto-register-form :is(label,legend){color:var(--texto);font:500 13px/1.4 var(--fonte)}
+ #app .ui-page-bar>div button{width:auto;margin:0}
+ #app .ui-page-bar .shop-submit{min-width:132px}
+ #app .shop-nav button .shop-nav-icon{border:none;box-shadow:none}
+ #app .shop-layout .shop-header .shop-header-clock :is(span,strong){color:var(--secundario);font:500 13px var(--fonte)}
+ #app .shop-layout .shop-form label:is(.fractional-control,.shop-generate-code,.shop-checkbox){background:var(--suave);border:1px solid var(--borda);color:var(--texto);border-radius:var(--raio);padding:8px 12px}
+ #app .shop-layout .ui-register .shop-form:not([data-shop-form=product_create]){grid-template-columns:minmax(0,1fr)}
+ #app .shop-layout .ui-register>section:has([data-shop-form=product_create]){grid-row:1 / span 3}
+ #app .shop-layout .ui-register :is(button,input,select){margin:0}
+ #app .shop-layout .ui-register .shop-help{margin:4px 0 12px}
+ #app .shop-layout .ui-register .shop-form .shop-help{margin:0}
+ #app .shop-layout .ui-stock-filters button{margin:0}
+ #app .shop-layout .pronto-stock-profile{margin:0}
+ #app .shop-layout .service-bar span{color:var(--secundario)}
+ #app .shop-layout .shop-main .shop-box :is(h3,.pronto-card-title){font:600 16px/1.3 var(--fonte);letter-spacing:-.2px}
+ #app .shop-layout.service-workspace .shop-main{padding-bottom:72px!important}
+ #app .pronto-admin-shell .pronto-admin-sidebar{background:var(--superficie);color:var(--texto);border-color:var(--borda)}
+ #app .pronto-admin-shell .pronto-admin-sidebar .pronto-admin-nav button{background:transparent;color:var(--texto);box-shadow:none;border:0}
+ #app .pronto-admin-shell .pronto-admin-sidebar .pronto-admin-nav button:hover{background:var(--suave)}
+ #app .pronto-admin-shell .pronto-admin-sidebar .pronto-admin-nav button[aria-current=page]{background:var(--activo);color:var(--acento)}
+ #app .pronto-admin-shell .pronto-admin-sidebar .pronto-admin-nav button span{color:inherit}
+ #app .pronto-admin-shell .pronto-admin-sidebar .pronto-admin-nav-title{color:var(--secundario)}
+ #app .pronto-admin-shell #pronto-admin-logout,#app .pronto-admin-shell #pronto-admin-refresh{background:var(--superficie);border-color:var(--borda);color:var(--texto);width:auto}
+ #app .pronto-admin-shell #pronto-admin-logout:hover,#app .pronto-admin-shell #pronto-admin-refresh:hover{background:var(--suave)}
+ #app :is(.ui-detail,.ui-register) label:has(input[type=file]){min-width:0}
+ #app .shop-layout .shop-profile-menu summary{align-items:center}
+ #app .shop-layout .shop-profile-menu :is(.shop-profile-chevron,.shop-profile-caption){color:var(--texto)}
+ #app .shop-layout .shop-profile-menu .shop-profile-popover summary{color:var(--texto)}
+ #app .shop-layout .shop-profile-menu .shop-profile-identity{background:var(--superficie);color:var(--texto)}
+ #app .shop-layout .shop-profile-menu .shop-profile-identity strong{color:var(--texto)}
+}
+@media screen and (max-width:1100px){
+ #app .shop-layout:not(.shop-selling) .shop-main{padding:20px 16px 100px!important}
+ #app .ui-period .operations-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .shop-layout .shop-header .shop-header-clock,#app .shop-header [data-shop-fullscreen],#app .shop-header .ui-search-launch :is(span,kbd),#app .pronto-admin-topbar .ui-search-launch :is(span,kbd){display:none!important}
+ #app .shop-layout .shop-header .ui-search-launch{display:inline-grid;width:44px;height:44px;place-items:center;padding:0}
+ #app .shop-layout .ui-register{grid-template-columns:minmax(0,1fr)}
+ #app .shop-layout .ui-register>section:has([data-shop-form=product_create]){grid-row:1}
+ #app .shop-layout :is(.executive-kpi,.stock-kpi,.pronto-kpi){padding:12px}
+ #app .shop-layout .shop-toolbar .shop-route-arrows{display:none}
+ #app .shop-layout:not(.shop-selling,.service-workspace) .shop-toolbar{padding:6px 16px!important;gap:8px!important}
+}
+@media screen and (max-width:940px){
+ #app .ui-stock-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .shop-layout .executive-kpis,#app .shop-layout :is(.stock-kpis,.pronto-stock-profile .pronto-kpis){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .shop-layout :is(.stock-kpi,.pronto-kpi,.executive-kpi):nth-child(2n){border-right:0}
+ #app .shop-layout :is(.stock-kpi,.pronto-kpi,.executive-kpi):nth-child(n+3){border-top:1px solid var(--borda)}
+ #app .shop-layout .shop-header .shop-profile-caption,#app .shop-layout .shop-header .shop-profile-chevron{display:none}
+ #app .ui-detail{grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width:830px){
+ #app .shop-layout:not(.shop-selling) .shop-main{padding:16px 12px calc(136px + env(safe-area-inset-bottom))!important}
+ #app .shop-layout:not(.shop-selling) .shop-header{padding-inline:12px!important;gap:4px}
+ #app .shop-layout .shop-header :is(.shop-brand,.shop-header-actions){gap:4px}
+ #app .shop-layout .shop-header .shop-brand strong{font-size:16px}
+ #app .shop-layout .shop-header .shop-brand img{width:28px;height:28px}
+ #app .shop-layout .shop-header .shop-cashier-toggle{display:none}
+ #app .shop-layout .shop-main .shop-box{padding:16px}
+ #app .shop-layout .shop-workspace>.shop-mobile-cashier-entry{margin:0;min-height:44px;padding:4px 16px;background:var(--superficie);border:0;border-bottom:1px solid var(--borda);border-radius:0;box-shadow:none}
+ #app .shop-layout .shop-mobile-cashier-copy small{display:none}
+ #app .shop-layout .shop-mobile-cashier-copy strong{font-weight:500;color:var(--texto)}
+ #app .ui-page-bar button{padding:8px 12px;font-size:13px}
+ body:has(.shop-layout:not(.shop-selling,.service-workspace)) .pronto-pin-controls,body:has(.shop-layout:not(.shop-selling,.service-workspace)) #pronto-support{bottom:calc(72px + env(safe-area-inset-bottom))!important}
+}
+@media screen and (max-width:760px){
+ #app .shop-layout .shop-header .shop-brand{flex:1;max-width:none}
+ #app .shop-layout .shop-header .shop-header-actions{flex:none}
+ #app .shop-layout:not(.shop-selling,.service-workspace) .shop-toolbar{gap:4px!important;display:flex!important;flex-wrap:nowrap!important;padding:4px 12px!important}
+ #app .shop-layout:not(.shop-selling) .shop-toolbar label{flex:1 1 50%;overflow:hidden}
+ #app .shop-layout:not(.shop-selling) .shop-toolbar label select{width:100%!important;max-width:100%!important;font-size:13px!important;padding:8px 4px!important}
+ #app .shop-layout:not(.shop-selling) .shop-toolbar .shop-cash-indicator{display:none}
+ #app .shop-layout:not(.shop-selling) .shop-toolbar [data-shop-refresh]{flex:none}
+ #app .ui-stock-filters{padding:12px;gap:8px}
+ #app .ui-stock-filters label:first-child{grid-column:1/-1}
+ #app .ui-stock-filters .ui-ghost{grid-column:1/-1;justify-self:start;padding-left:0!important}
+ #app .ui-table-wrap,#app .pronto-table-wrap,#app .pronto-admin-table-wrap{max-height:none}
+ #app table:is(.ui-catalog,.ui-responsive),#app table:is(.ui-catalog,.ui-responsive) tbody{display:block;min-width:0!important;width:100%!important}
+ #app table:is(.ui-catalog,.ui-responsive) thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #app table.ui-responsive tbody tr{display:grid;gap:8px;padding:12px;border-bottom:1px solid var(--borda);min-width:0}
+ #app :is(.shop-layout,.pronto-admin-shell,.workspace) table.ui-responsive tbody tr td{display:flex;justify-content:space-between;gap:8px;align-items:center;white-space:normal;overflow-wrap:anywhere;text-align:right;border:0;padding:0;min-width:0}
+ #app table.ui-responsive tbody td[data-label]:before{content:attr(data-label);color:var(--secundario);text-align:left;font-size:13px}
+ #app .shop-layout .ui-catalog tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:12px 16px;border-top:1px solid var(--borda)}
+ #app .shop-layout .ui-catalog tbody tr td{padding:0;border:none;min-width:0;background:none;overflow-wrap:anywhere}
+ #app .shop-layout .ui-catalog td:first-child{grid-area:1/1}
+ #app .shop-layout .ui-catalog td:nth-child(2){grid-area:2/1;color:var(--secundario);font-size:13px}
+ #app .shop-layout .ui-catalog td:nth-child(3){grid-area:2/2;font-size:13px}
+ #app .shop-layout .ui-catalog td:nth-child(4){grid-area:1/2;font-weight:600}
+ #app .shop-layout .ui-catalog td:nth-child(5){grid-area:3/1}
+ #app .shop-layout .ui-catalog td:last-child{grid-area:3/2}
+ #app .shop-layout .ui-catalog td:last-child button{min-width:44px;text-align:right;padding:0}
+ #app .ui-pagination{padding:8px;gap:4px}
+ #app .shop-layout .ui-pagination button{padding:8px;font-size:13px}
+ #app .shop-layout .ui-detail>form,#app .shop-layout .ui-detail .pronto-stock-profile{padding:16px}
+ #app .ui-detail .pronto-stock-profile-heading{align-items:start;flex-wrap:wrap}
+ #app .shop-layout .ui-register .shop-form,#app .shop-layout .shop-create-photo-choices,#app .shop-layout .shop-product-code-entry{grid-template-columns:minmax(0,1fr)}
+ #app .shop-layout .shop-main :is(input:not([type=checkbox],[type=radio]),textarea,select),#app .login-panel :is(input,select),#app .ui-stock-filters select{font-size:16px}
+ #app .shop-layout .executive-charts{grid-template-columns:minmax(0,1fr)}
+ #app .shop-layout .executive-period-presets button{padding:8px}
+ #app .shop-layout .operations-dashboard{gap:8px}
+ #app .shop-layout .operations-dashboard .operations-heading{flex-wrap:wrap}
+ #app .shop-layout .operations-dashboard .operations-heading h2{font-size:20px}
+ #app .shop-layout .operations-dashboard button.operations-link{padding:8px 0}
+ #app .ui-period summary{padding:12px 8px;font-size:13px}
+ #app .shop-layout .shop-main .ui-page-title,#app .ui-page-bar h2,#app .ui-detail h2{font-size:20px;letter-spacing:-.4px}
+ #app .shop-layout .ui-page-bar>div{width:100%;gap:8px}
+ #app .shop-layout .ui-page-bar>div button{min-width:0;flex:1;padding:8px 6px;font-size:13px;margin:0}
+ #app .shop-selling .shop-product .sale-item-info strong{font-size:14px}
+ #app .shop-selling .sale-item-info b,#app .shop-selling .sale-line-price,#app .shop-selling .sale-basket :is(.sale-pay,.sale-cart-open){font-size:16px}
+ #app .shop-selling .sale-amount strong{font-size:20px}
+ #app .shop-selling .sale-heading h2{font-size:20px}
+ #app .pronto-admin-shell{display:block}
+ #app .pronto-admin-shell .pronto-admin-sidebar{display:flex;position:static;flex-direction:column;height:auto;min-height:0;padding:12px;gap:8px;width:100%;border-bottom:1px solid var(--borda)}
+ #app .pronto-admin-shell .pronto-admin-brand{padding:0;gap:8px}
+ #app .pronto-admin-shell .pronto-admin-brand :is(img,svg){width:32px;height:32px}
+ #app .pronto-admin-shell .pronto-admin-brand small,#app .pronto-admin-shell .pronto-admin-user .pronto-admin-avatar,#app .pronto-admin-shell .pronto-admin-user strong,#app .pronto-admin-shell .pronto-admin-secure{display:none}
+ #app .pronto-admin-shell .pronto-admin-user{padding:0;border:0;margin:0}
+ #app .pronto-admin-shell .pronto-admin-nav{display:flex;flex:0 0 auto;gap:4px;overflow-x:auto;flex-wrap:nowrap;min-height:auto;height:auto;max-width:100%;align-items:center}
+ #app .pronto-admin-shell .pronto-admin-nav-group{display:flex;flex-wrap:nowrap;gap:4px;width:auto}
+ #app .pronto-admin-shell .pronto-admin-nav-title{display:none}
+ #app .pronto-admin-shell .pronto-admin-sidebar .pronto-admin-nav button{white-space:nowrap;width:auto;min-width:max-content}
+ #app .pronto-admin-shell .pronto-admin-sidebar-bottom{position:absolute;top:8px;right:12px;margin:0;padding:0;width:auto}
+ #app .pronto-admin-shell .pronto-admin-topbar{padding:12px;position:static;display:flex;flex-wrap:wrap;gap:8px;height:auto!important;min-height:0;max-height:none}
+ #app .pronto-admin-shell .pronto-admin-topbar>div:first-child{display:none}
+ #app .pronto-admin-shell .pronto-admin-top-actions{display:flex;position:static;flex-wrap:wrap;gap:4px;padding:0;margin:0;min-height:0;width:100%}
+ #app .pronto-admin-shell .pronto-admin-top-actions button{padding:8px}
+ #app .pronto-admin-shell .pronto-admin-main{padding:12px 12px 80px}
+ #app .pronto-admin-shell .admin360-headline{align-items:start;flex-wrap:wrap}
+ #app .pronto-admin-shell .admin360-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #app .pronto-admin-shell .admin360-kpis article{padding:12px}
+}
+@media screen and (max-width:500px){
+ #app .shop-layout .shop-header .shop-brand img{display:none}
+ #app .ui-period .operations-filter{grid-template-columns:minmax(0,1fr)}
+ #app .shop-layout .executive-period-presets{gap:4px}
+ #app .shop-layout .operations-dashboard{grid-template-columns:minmax(0,1fr)}
+ #app .ui-period summary{width:fit-content}
+ #app .shop-layout .operations-dashboard .executive-period-presets button{flex:1;font-size:13px}
+ #app .shop-layout .operations-dashboard .operations-heading{gap:4px}
+}
+@media screen and (prefers-reduced-motion:reduce){
+ #app *,#app *::before,#app *::after,body .ui-palette{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+
+@media screen{
+ #app .shop-layout button.pronto-button[data-variant=primary]{background:var(--shop-brand-primary,var(--acento));color:var(--shop-brand-on-primary,var(--sobre));border-color:transparent}
+ #app .workspace button[data-quick-payment][aria-pressed=true]:enabled:hover{background:var(--activo);color:var(--acento)}
+ #app .shop-layout .ui-dashboard-actions{display:flex;gap:8px;align-items:center}
+ #app .shop-layout .shop-main .operations-dashboard.shop-box{padding:0}
+ #app .shop-layout .sale-home .ui-sr,#app .shop-product .ui-sr{width:1px!important;height:1px!important;margin:-1px!important;clip-path:inset(50%);padding:0!important;overflow:hidden}
+ #app .shop-selling .sale-search input::placeholder,#app .shop-selling .sale-search>svg{color:var(--secundario);opacity:1}
+ #app .shop-selling .sale-low{background:var(--fundo-aviso);color:var(--aviso);font:500 12px var(--fonte)}
+ #app .shop-layout .pronto-crud-caption{color:var(--secundario)}
+ #app .shop-layout .shop-main .shop-toolbar button svg,#app .shop-header .shop-cashier-toggle svg{width:18px;height:18px}
+ #app .login-shell .login-panel .pronto-register-form>:is(label,fieldset,button){margin:0}
+ #app .login-shell.pronto-auth-test:has(.pronto-register-form){padding-top:24px}
+ #app .login-shell .login-panel .establishment-cards button{display:grid;padding:8px 12px;gap:4px;min-height:60px;font-size:14px;align-content:center;text-align:left}
+ #app .login-shell .login-panel .establishment-cards button[aria-pressed=true]{color:var(--acento);border-color:var(--acento);background:var(--activo)}
+ #app .login-shell .login-panel .establishment-cards small{color:var(--secundario)}
+ #app .shop-layout :is(.pronto-settings-section-heading,.document-brand-fields,.document-brand-side,.document-brand-upload,.document-brand-choice,.owner-settings-link,.owner-settings-fact,.owner-settings-tabs,.owner-settings-body,.shop-appearance-settings,.shop-appearance-toggle,.owner-settings-actions,.owner-settings-heading){background:var(--superficie);border-color:var(--borda);color:var(--texto);border-radius:var(--raio);box-shadow:none}
+ #app .shop-layout :is(.owner-settings-intro p,.owner-settings-eyebrow,.owner-settings-heading p,.document-brand-upload small,.owner-settings-link p,.owner-settings-tabs small,.document-brand-choice small,.shop-appearance-settings p,.owner-settings .shop-help){color:var(--secundario)}
+ #app .shop-layout .owner-settings :is(.document-brand-choice strong,.document-brand-fields legend,.document-brand-choice label,.shop-appearance-toggle strong){color:var(--texto)}
+ #app .shop-layout .document-brand-placeholder{background:var(--suave);color:var(--secundario)}
+ #app .shop-layout .shop-appearance-preview-selected{color:var(--acento)!important;background:var(--activo)!important}
+ #app .shop-layout .pronto-settings-section-heading{position:static;padding:12px 16px;margin:0 0 16px}
+ body dialog.pronto-dialog{animation:none;box-shadow:var(--sombra);border:1px solid var(--borda);border-radius:10px;background:var(--superficie);color:var(--texto);font:400 14px/1.5 var(--fonte)}
+ body dialog.pronto-dialog::backdrop{backdrop-filter:none;animation:none;background:rgb(17 30 26 / .48)}
+ body dialog.pronto-dialog .pronto-dialog-symbol{display:none}
+ body dialog.pronto-dialog .pronto-dialog-title{font:600 20px var(--fonte);color:var(--texto)}
+ body dialog.pronto-dialog :is(.pronto-dialog-description,.pronto-dialog-label,.pronto-dialog-count){color:var(--secundario)}
+ body dialog.pronto-dialog :is(.pronto-dialog-input,.pronto-dialog-button,.pronto-dialog-x){font:500 14px var(--fonte);background:var(--superficie);color:var(--texto);border-radius:var(--raio);border:1px solid var(--borda);min-height:44px;min-width:44px}
+ body dialog.pronto-dialog .pronto-dialog-button-primary{background:var(--acento);color:var(--sobre)}
+ body dialog.pronto-dialog .pronto-dialog-button-danger{background:var(--fundo-erro);color:var(--erro);border-color:var(--erro)}
+ body dialog.pronto-dialog button:hover{border-color:var(--campo)}
+ body dialog.pronto-dialog :focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+}
+@media screen and (max-width:760px){
+ #app .shop-layout .operations-dashboard .operations-heading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+ #app .shop-layout .operations-dashboard .ui-dashboard-actions button{font-size:13px}
+ #app .shop-layout .operations-dashboard .executive-period-presets{display:flex;flex-wrap:nowrap}
+ #app .login-shell .pronto-register-form .establishment-cards{grid-template-columns:minmax(0,1fr)}
+}
+@media screen{
+ #app .shop-layout .document-brand-templates,#app .shop-layout .shop-appearance-preview{background:var(--superficie);color:var(--texto);border:1px solid var(--borda);border-radius:var(--raio)}
+ #app .shop-layout .shop-main .shop-appearance-preview-action{color:var(--shop-brand-on-primary,var(--sobre))!important;background:var(--shop-brand-primary,var(--acento))}
+ #app .shop-layout .shop-appearance-preview .shop-appearance-preview-selected{color:var(--shop-brand-on-secondary,var(--acento))!important;background:var(--shop-brand-secondary,var(--activo))!important}
+ #app .shop-layout .shop-cashier-toggle svg,#app .shop-layout .shop-mobile-cashier-icon svg{display:block}
+ #app .shop-layout .shop-cashier-toggle{align-items:center;gap:8px}
+ #app .shop-layout .shop-mobile-cashier-icon{display:grid;place-items:center;width:28px;height:28px}
+}

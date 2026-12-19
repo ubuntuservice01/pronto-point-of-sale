@@ -52,15 +52,17 @@ test('Universal design tokens render consistently in desktop and mobile workspac
   let onSite=false;
   for(let i=0;i<70;i++){try{onSite=await run('location.origin==='+JSON.stringify(new URL(url).origin)+' && document.readyState==="complete"');if(onSite)break;}catch{}await sleep(100);}
   assert.equal(onSite,true);
-  await run(`(()=>{
+  await run(`(async()=>{
+   for(let i=0;i<100&&!document.querySelector('#app .workspace');i++)await new Promise(r=>setTimeout(r,20));
+   const container=document.createElement('div');container.id='app';
    const root=document.createElement('div');root.className='shop-layout';root.dataset.shopAppearance='true';root.style.setProperty('--shop-brand-primary','#301080');root.style.setProperty('--shop-brand-on-primary','#ffffff');
    root.innerHTML='<main class="shop-main"><section class="shop-box" id="card"><h3>Mesas e pedidos</h3><form><button type="submit">Adicionar mesa</button></form><button type="button" class="pronto-button" data-variant="primary">Guardar</button></section></main>';
-   document.body.replaceChildren(root);return true;
+   container.append(root);document.body.replaceChildren(container);return true;
   })()`);
-  for(const [width,padding,title] of [[1280,'20px','18px'],[390,'16px','16px']]){
+  for(const [width,padding,title] of [[1280,'20px','16px'],[390,'16px','16px']]){
    await client.send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<681});await sleep(100);
    const result=await run(`(()=>{const root=document.querySelector('.shop-layout'),card=document.querySelector('#card'),css=getComputedStyle(card),button=card.querySelector('form button'),brand=card.querySelector('.pronto-button');return {radius:css.borderRadius,padding:css.paddingTop,background:css.backgroundColor,shadow:css.boxShadow!=='none',title:getComputedStyle(card.querySelector('h3')).fontSize,control:button.getBoundingClientRect().height>=44,brand:getComputedStyle(brand).backgroundColor,page:getComputedStyle(root).backgroundColor,pattern:getComputedStyle(root).backgroundImage};})()`);
-   assert.deepEqual(result,{radius:'14px',padding,background:'rgb(255, 255, 255)',shadow:true,title,control:true,brand:'rgb(48, 16, 128)',page:'rgb(245, 246, 248)',pattern:'none'});
+   assert.deepEqual(result,{radius:'8px',padding,background:'rgb(250, 251, 250)',shadow:false,title,control:true,brand:'rgb(48, 16, 128)',page:'rgb(244, 245, 245)',pattern:'none'});
   }
  }finally{client?.close();proc?.kill('SIGKILL');if(ready)await new Promise(ok=>server.close(ok));await rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:150});}
 });

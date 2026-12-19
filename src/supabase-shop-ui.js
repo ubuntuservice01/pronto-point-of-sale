@@ -1,3 +1,4 @@
+import {appearanceButton,searchButton} from './ui/workspace.js';
 import {businessPreset,presetCategories} from './business-presets.js';
 import {cashDialog,saleMoney,saleHeader,saleProfileTools,saleCatalog,saleProduct,saleLine,salePanel} from './sale-workspace.js';
 import {renderTaxAuthority} from './tax-authority.js';
@@ -357,7 +358,7 @@ export function renderRestaurantPremiumStatus(value){
  const label=value?.eligible===true?labels[value.status]:'Consulta indisponível ou filial não elegível';
  return '<section class="shop-box"><h3>Restaurante Premium</h3><p class="shop-help">'+esc(label||'Estado indisponível')+'</p><p>O atendimento convencional continua disponível.</p></section>';
 }
-export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNotices=null,guestNotices=null,menuSnapshot=null,menuPhotos={},premiumStatus=null,loyaltySnapshot=null,hrEnabled=false,announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,restaurantSelection='',serviceMode='tables',rxRequested=false,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
+export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNotices=null,guestNotices=null,menuSnapshot=null,menuPhotos={},premiumStatus=null,loyaltySnapshot=null,hrEnabled=false,announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',inventoryFilters={},report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,restaurantSelection='',serviceMode='tables',rxRequested=false,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
  const restaurantEnabled=grant.businessType==='restaurant'&&showBusinessMenuItem('restaurant',enabledModules);
  if(['restaurant','kitchen','counter','pharmacy','trace'].includes(view)&&
   (!canOpenShopView(view,grant.role,grant.businessType)||!showBusinessMenuItem(view,enabledModules)))view=grant.role==='stock'?defaultShopView(grant.role):'history';
@@ -479,18 +480,16 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  }else if(view==='stock_check'){
   body=renderStockConferenceView(stockConference,{period:stockConferencePeriod,today,customFrom:stockConferenceFrom,customTo:stockConferenceTo,branchName:branch?.name||'Filial'});
  }else if(['inventory','alerts','shopping_list'].includes(view)){
-  body=renderInventoryView({view,inventory,role:grant.role,selectedProductId,alertDays,query:inventoryQuery,businessType:grant.businessType==='restaurant'&&!restaurantEnabled?'general':grant.businessType});
+  body=renderInventoryView({view,inventory,role:grant.role,selectedProductId,alertDays,query:inventoryQuery,filters:inventoryFilters,businessType:grant.businessType==='restaurant'&&!restaurantEnabled?'general':grant.businessType});
  }else if(view==='reports'){
   body=(grant.role==='owner'?'<section class="shop-box"><button type="button" data-shop-view="counter_summary">Resumo dos balcões e turnos</button></section>':'')+
    renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
    allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)})+
    (restaurantEnabled&&['owner','manager'].includes(grant.role)?renderRestaurantReportSlot({from:reportFrom,to:reportTo}):'');
  }else if(view==='operations'&&operations&&['owner','manager'].includes(grant.role)){
-  body='<section class="activity-heading"><div><small>'+esc(businessTypeLabel(grant.businessType))+'</small><h2>'+
-    (restaurantEnabled?'Atendimento e pedidos':grant.businessType==='pharmacy'?'Medicamentos e validades':'Produtos e stock')+'</h2></div>'+
-    (restaurantEnabled?'<button type="button" data-shop-view="restaurant">Ver atendimentos</button>':
-     '<button type="button" data-shop-view="alerts">'+(grant.businessType==='pharmacy'?'Ver validades':'Alertas de stock')+' · '+stockNotifications.total+'</button>')+'</section>'+
-   renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,
+  const shortcutHTML=restaurantEnabled?'<button type="button" data-shop-view="restaurant">Ver atendimentos</button>':
+    canViewAlerts?'<button type="button" data-shop-view="alerts">'+(grant.businessType==='pharmacy'?'Ver validades':'Alertas de stock')+' · '+stockNotifications.total+'</button>':'';
+  body=renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,shortcutHTML,
    restaurantEnabled});
  }else if(view==='counter_summary'&&grant.role==='owner'){
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
@@ -562,12 +561,12 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
    'Só o proprietário altera filiais. Não é possível desactivar a última filial, uma filial com caixa aberto, stock ou vendas em espera.');
  }else if(view==='products'){
   body=stockSummary('Catálogo e entradas',[
-   ['Artigos no catálogo carregado',products.length],
+   ['Produtos',products.length],
    ['Categorias',new Set(products.map(p=>p.category).filter(Boolean)).size],
    ['Artigos sem stock',products.filter(p=>p.stock<=0).length,'danger'],
    ['Artigos abaixo do mínimo',products.filter(p=>p.stock>0&&p.minStock>0&&p.stock<p.minStock).length,'warning']
-  ],'Resumo do catálogo disponível nesta filial.')+'<div class="shop-two stock-workspace">'+section('Gerir produtos existentes',
-   '<button type="button" class="shop-submit" data-shop-open-inventory>Gerir produtos cadastrados</button>',
+  ],'Resumo do catálogo disponível nesta filial.')+'<div class="shop-two stock-workspace ui-register">'+section('Gerir produtos existentes',
+   '<button type="button" class="shop-submit" data-shop-open-inventory>Abrir inventário</button>',
    'Editar, desactivar, reactivar ou eliminar produtos com segurança.')+
    section(grant.businessType==='pharmacy'?'Novo medicamento':'Novo produto','<form data-shop-form="product_create" class="shop-form">'+
    field('name',grant.businessType==='pharmacy'?'Nome comercial':'Nome do produto','',grant.businessType==='pharmacy'?'required maxlength="200" list="pronto-medicine-names" placeholder="Nome conforme a embalagem"':'required maxlength="200"')+
@@ -580,15 +579,15 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
    '<p class="shop-help">Active para vender por valor (MT) partes de kg, litro ou metro. Não se aplica a artigos por unidade.</p>'+
    field('price','Preço de venda (MT)','','required type="number" min="0.01" step="0.01"')+
    '<div class="shop-product-code-entry"><label>Código de barras ou referência<input name="code" maxlength="80" autocomplete="off" placeholder="Digitalize ou escreva o código"></label>'+
-    '<button type="button" data-shop-product-scan class="shop-product-scan-button">▣ Ler código com a câmara</button>'+
+    '<button type="button" data-shop-product-scan class="shop-product-scan-button">Ler código com a câmara</button>'+
     '<label class="shop-generate-code"><input type="checkbox" name="generate_code"> Produto sem código de fábrica — gerar código interno</label></div>'+
     '<fieldset class="shop-create-photo"><legend>Fotografia obrigatória do produto</legend>'+
-    '<div class="shop-create-photo-choices"><label>📷 Tirar foto<input name="product_camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>'+
-    '<label>🖼 Escolher da galeria<input name="product_photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div>'+
+    '<div class="shop-create-photo-choices"><label>Tirar foto<input name="product_camera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>'+
+    '<label>Escolher da galeria<input name="product_photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div>'+
     '<img data-shop-create-photo-preview alt="Pré-visualização da fotografia do produto" hidden>'+
     '<p class="shop-help" data-shop-create-photo-status>Escolha uma fotografia JPEG, PNG ou WebP (até 3 MB). A imagem é obrigatória antes de guardar.</p></fieldset>'+
    field('min_stock','Stock mínimo','0','type="number" min="0" step="0.001"')+
-   '<button type="submit" class="shop-submit">Cadastrar produto</button></form>','Código de barras obrigatório ou código interno gerado. A fotografia é obrigatória: o produto só fica à venda após o envio da imagem.')+
+   '<button type="submit" class="shop-submit">Registar produto</button></form>','Código de barras obrigatório ou código interno gerado. A fotografia é obrigatória: o produto só fica à venda após o envio da imagem.')+
    (grant.businessType==='pharmacy'?'':section('Importar produtos por CSV','<form data-shop-form="csv_import" class="shop-form">'+
    '<label>Ficheiro CSV (até 100 produtos)<input type="file" name="csv_file" accept=".csv,text/csv,text/plain" required></label>'+
    '<label><input type="checkbox" name="confirm_import" required> Confirmei os preços, códigos e quantidades do ficheiro</label>'+
@@ -635,23 +634,23 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  }
  const names=(String(account.displayName||'').trim()||account.email?.split('@')[0]||'Perfil').split(/\s+/);
  const initials=names[0][0]+(names.length>1?names.at(-1)[0]:'');
- const avatar=selling&&!account.personalProfile?.avatar?esc(initials.toUpperCase()):profileAvatar(account.personalProfile);
- const profileHTML='<details class="shop-profile-menu"><summary aria-label="Perfil do utilizador" title="Perfil do utilizador"><span class="shop-profile-avatar" aria-hidden="true">'+avatar+'</span><span class="shop-profile-caption">'+esc(selling?names[0]:account.email||'Perfil')+'</span><span class="shop-profile-chevron" aria-hidden="true">'+icon('chevron_down')+'</span></summary><div class="shop-profile-popover"><div class="shop-profile-identity"><strong>'+esc(account.email)+'</strong><small>'+esc(grant.name)+' · '+esc(grant.role)+'</small></div><button type="button" data-shop-profile>'+icon('user')+'<span>Meu perfil</span></button>'+((hrEnabled||grant.role==='owner')?'<button type="button" data-shop-hr>'+icon('team')+'<span>'+(grant.role==='owner'?'Recursos Humanos':'Minhas solicitações e salários')+'</span></button>':'')+(grant.role==='owner'?'<button type="button" data-shop-announcement>'+icon('alerts')+'<span>Comunicado da empresa</span></button>':'')+saleProfileTools()+'<button type="button" data-shop-logout>'+icon('logout')+'<span>Terminar sessão</span></button></div></details>';
- const actionsHTML='<span data-shop-fullscreen></span>'+shopClockMarkup()+
- (!restaurantEnabled&&grant.businessType!=='pharmacy'&&nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
+ const avatar=!account.personalProfile?.avatar?esc(initials.toUpperCase()):profileAvatar(account.personalProfile);
+ const profileHTML='<details class="shop-profile-menu"><summary title="Perfil do utilizador"><span class="ui-sr">Perfil do utilizador</span><span class="shop-profile-avatar" aria-hidden="true">'+avatar+'</span><span class="shop-profile-caption">'+esc(names[0])+'</span><span class="shop-profile-chevron" aria-hidden="true">'+icon('chevron_down')+'</span></summary><div class="shop-profile-popover"><div class="shop-profile-identity"><strong>'+esc(account.email)+'</strong><small>'+esc(grant.name)+' · '+esc(grant.role)+'</small></div><button type="button" data-shop-profile>'+icon('user')+'<span>Meu perfil</span></button>'+((hrEnabled||grant.role==='owner')?'<button type="button" data-shop-hr>'+icon('team')+'<span>'+(grant.role==='owner'?'Recursos Humanos':'Minhas solicitações e salários')+'</span></button>':'')+(grant.role==='owner'?'<button type="button" data-shop-announcement>'+icon('alerts')+'<span>Comunicado da empresa</span></button>':'')+appearanceButton(true)+saleProfileTools()+'<button type="button" data-shop-logout>'+icon('logout')+'<span>Terminar sessão</span></button></div></details>';
+ const actionsHTML=searchButton()+'<span data-shop-fullscreen></span>'+shopClockMarkup()+
+ (!restaurantEnabled&&grant.businessType!=='pharmacy'&&nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">'+icon('module')+'</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
  '<div class="shop-notification-area">'+
  '<button type="button" class="shop-notification-trigger" data-shop-notifications aria-controls="shop-notification-panel" aria-expanded="'+notificationsOpen+'" aria-label="Notificações: '+notificationCount+' alerta(s)" title="Notificações">'+icon('alerts')+badge(notificationCount,'data-shop-bell-count')+'</button>'+
  notificationPopover+'</div>';
- const toolbar='<div class="shop-toolbar"><label>Empresa<select id="shop-business-select">'+grants.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===grant.id?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>'+
- '<label>Filial<select id="shop-branch-select">'+branches.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===branchId?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>'+
- '<button type="button" data-shop-refresh aria-label="Sincronizar dados" title="Sincronizar dados">⟳</button>'+
+ const toolbar='<div class="shop-toolbar"><label><span>Empresa</span><select id="shop-business-select">'+grants.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===grant.id?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>'+
+ '<label><span>Filial</span><select id="shop-branch-select">'+branches.map(b=>'<option value="'+esc(b.id)+'" '+(b.id===branchId?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></label>'+
+ '<button type="button" data-shop-refresh aria-label="Sincronizar dados" title="Sincronizar dados">'+icon('refresh')+'</button>'+
  '<div class="shop-route-arrows" role="group" aria-label="Histórico de navegação">'+
  '<button type="button" data-shop-route="back" aria-label="Voltar" title="Voltar"'+(canGoBack?'':' disabled')+'><span aria-hidden="true">←</span></button>'+
  '<button type="button" data-shop-route="forward" aria-label="Avançar" title="Avançar"'+(canGoForward?'':' disabled')+'><span aria-hidden="true">→</span></button></div>';
  const mobileCashier=(!restaurantEnabled&&grant.businessType!=='pharmacy'&&nav.some(([key])=>key==='sell')?
   '<button type="button" class="shop-mobile-cashier-entry" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+
   '" aria-label="'+(cashierMode&&view==='sell'?'Voltar ao modo normal':'Activar Modo Caixa')+'">'+
-  '<span class="shop-mobile-cashier-icon" aria-hidden="true">▦</span>'+
+  '<span class="shop-mobile-cashier-icon" aria-hidden="true">'+icon('module')+'</span>'+
   '<span class="shop-mobile-cashier-copy"><strong>'+(cashierMode&&view==='sell'?'Modo Caixa activo':'Modo Caixa')+'</strong>'+
   '<small>'+(cashierMode&&view==='sell'?'Voltar ao modo normal':'Abrir venda rápida com leitor de códigos')+'</small></span>'+
   '<span class="shop-mobile-cashier-arrow" aria-hidden="true">›</span></button>':'');
@@ -663,9 +662,8 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
   actionsHTML,profileHTML,holdHTML,heldCount:heldSales.length,hasDraft:draftAvailable}):
   '<div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="'+(menuOpen?'Fechar menu':'Abrir menu')+'" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'">'+icon('menu')+'</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
  '<div data-shop-announcements>'+renderHeaderAnnouncements(announcements)+'</div>'+
- '<div class="shop-account"><strong>'+esc(grant.name)+'</strong><small>'+esc(businessTypeLabel(grant.businessType))+'</small></div>'+
   '<div class="shop-header-actions">'+actionsHTML+profileHTML+'</div>';
- const trial=(trialStatus?.is_trial===true?'<div class="pronto-trial-banner" role="status"><strong>🎁 Teste gratuito</strong><span>'+(
+ const trial=(trialStatus?.is_trial===true?'<div class="pronto-trial-banner" role="status"><strong>Teste gratuito</strong><span>'+(
   trialStatus.expired?'O seu teste terminou. Escolha um plano para continuar.':
   'Faltam '+Math.max(0,Math.ceil((Date.parse(trialStatus.expires_at)-Date.now())/86400000))+' dia(s) para terminar os 10 dias gratuitos.'
  )+'</span><span class="pronto-trial-contact">Contacte a Ubuntu Service para activar a assinatura.</span></div>':'');
@@ -681,7 +679,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  return '<div class="shop-shell shop-layout'+(selling?' shop-selling':'')+(view==='restaurant'?' service-workspace':'')+(grant.businessType==='pharmacy'?' pharmacy-workspace':'')+(menuOpen?' shop-menu-open':'')+(sidebarCollapsed?' shop-menu-collapsed':'')+(cashierMode&&view==='sell'?' shop-fast-cashier':'')+'"'+shopAppearanceStyle(branding)+'>'+
  '<button type="button" class="shop-sidebar-shade" data-shop-menu-toggle aria-label="Fechar menu" tabindex="-1"></button>'+
  '<aside id="shop-sidebar" class="shop-sidebar" aria-label="Menu principal">'+
- '<div class="shop-sidebar-top"><div class="shop-sidebar-title shop-nav-label">MENU DO NEGÓCIO</div>'+
+ '<div class="shop-sidebar-top"><div class="shop-sidebar-title shop-nav-label">Menu do negócio</div>'+
  '<button type="button" class="shop-sidebar-collapse" data-shop-sidebar-collapse aria-controls="shop-sidebar-nav" aria-expanded="'+(!sidebarCollapsed)+'" aria-label="'+(sidebarCollapsed?'Expandir menu':'Recolher menu')+'" title="'+(sidebarCollapsed?'Expandir menu':'Recolher menu')+'">'+(sidebarCollapsed?'→':'←')+'</button>'+
  '<button type="button" class="shop-sidebar-close" data-shop-menu-toggle aria-label="Fechar menu">×</button></div>'+
  '<nav id="shop-sidebar-nav" class="shop-nav" aria-label="Áreas da loja">'+menu+'</nav>'+
@@ -690,8 +688,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  (selling?'':toolbar+'<span class="shop-cash-indicator">'+(session?'Caixa aberto':cashState?.policy.openingRequired===false?'Abertura opcional':'Caixa fechado')+'</span></div>'+mobileCashier+desktopShortcuts+trial)+
  '<main class="shop-main'+(selling&&holdEnabled&&!cashierMode?' shop-main-hold-active':'')+'"><div id="shop-message" role="status" aria-live="polite">'+esc(feedback||'')+'</div>'+
  ((view==='sell'||view==='restaurant')&&!session&&cashState?.policy.openingRequired!==false?cashDialog({grant,branch,cashState,userId:account.userId}):'')+
- (selling?body+extras:profileReminder+'<h2>'+esc(branch?.name||'Loja')+'</h2>'+body+drafts+financePending+
- '<p class="shop-footer">Pronto POS — Menos complicações, mais negócio. © Ubuntu Service, Lda.</p>')+'</main></div>'+
+ (selling?body+extras:profileReminder+(['inventory','operations','restaurant','settings'].includes(view)?'':'<h2 class="ui-page-title">'+esc(nav.find(([key])=>key===view)?.[1]||branch?.name||'Loja')+'</h2>')+body+drafts+financePending)+'</main></div>'+
  '<nav class="shop-mobile-bottom'+(customKeys.length?(canSell?' shop-custom-sales-shortcuts':' shop-custom-shortcuts'):'')+'" aria-label="Navegação rápida">'+bottomNav+
- '<button type="button" data-shop-menu-toggle aria-label="Mais funcionalidades" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'"><span aria-hidden="true">☰</span><small>Mais</small></button></nav></div>';
+ '<button type="button" data-shop-menu-toggle aria-label="Mais funcionalidades" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'"><span aria-hidden="true">'+icon('menu')+'</span><small>Mais</small></button></nav></div>';
 }

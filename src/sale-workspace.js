@@ -19,7 +19,7 @@ const paths={
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1 .8-2 .8-2 2.8m0 3v.1'
 };
 const glyph=name=>paths[name]?'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[name]+'"/></svg>':icon(name);
-export const saleMoney=cents=>MONEY(cents).replace(/,00 MT$/,' MT');
+export const saleMoney=MONEY;
 const money=saleMoney;
 function categoryIcon(label){
  const key=String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -38,7 +38,7 @@ export function saleHeader({grant,branch,branches,nav,branding,brandHTML,session
  const logo=branding?.appBrandingEnabled?brandHTML:
   '<svg class="sale-mark" viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 2h20a11.5 11.5 0 0 1 0 23H13L3 35ZM13 10v7h9a3.5 3.5 0 1 0 0-7Z"/></svg><strong>Pronto POS</strong>';
  const title=branches.length>1||branch?.name&&branch.name!=='Principal'?branch?.name:grant.name;
- return '<button type="button" class="sale-home" '+backAttr+' title="Voltar ao menu" aria-label="Voltar ao menu">'+logo+'</button>'+
+ return '<button type="button" class="sale-home" '+backAttr+' title="Voltar ao menu" ><span class="ui-sr">Voltar ao menu </span>'+logo+'</button>'+
   '<details class="sale-store"><summary title="Opções da loja e da venda">'+glyph('store')+'<strong>'+esc(title||grant.name)+'</strong>'+icon('chevron_down')+'</summary>'+
    '<div class="sale-options"><button type="button" '+backAttr+'>'+glyph('back')+'Voltar ao menu</button>'+
    holdHTML+'<button type="button" data-shop-view="held">'+icon('held')+'Vendas em espera ('+heldCount+')</button>'+
@@ -84,7 +84,7 @@ export function saleProduct(p,quantity,favorite){
  const rx=p.requiresPrescription?'<span class="sale-rx">Sob receita</span>':'';
  const detail=esc(p.code+' · '+p.category+' · '+MONEY(p.priceCents)+' / '+p.unit+' · Disponível: '+(p.availableStock??p.stock)+(description?' · '+description:''));
  return '<article class="shop-product"><button type="button" class="sale-item" data-shop-add="'+esc(p.id)+'"'+
-  (stock<=0?' disabled':'')+' title="'+detail+'" aria-label="Adicionar '+esc(p.name)+' · '+detail+'">'+
+  (stock<=0?' disabled':'')+' title="'+detail+'" ><span class="ui-sr">Adicionar </span>'+
   picture(p)+rx+'<span class="sale-item-info"><strong>'+esc(p.name)+'</strong>'+label+lot+'<b>'+money(p.priceCents)+
   (p.unit&&p.unit!=='un'?'<small> / '+esc(p.unit)+'</small>':'')+'</b></span>'+
   '<span class="sale-add" aria-hidden="true">+</span>'+

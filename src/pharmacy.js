@@ -86,7 +86,7 @@ export function renderMedicineFields(medicine={}){
  const inputs=medicineFields.map(([name,label,max,min])=>
   renderSuggestedField(name,label,PHARMACY_SUGGESTIONS[name],
    medicine[name]??'',max,min)).join('');
- return '<fieldset class="pharmacy-details"><legend>💊 Identificação do medicamento</legend>'+
+ return '<fieldset class="pharmacy-details"><legend>Identificação do medicamento</legend>'+
   '<p class="shop-help">Escolha uma sugestão ou seleccione «Outro» para escrever. Confirme sempre o princípio activo, a dosagem e a apresentação na embalagem. As sugestões são apenas exemplos.</p>'+
   inputs+'<label class="pharmacy-rx"><input type="checkbox" name="requires_prescription"'+
   (medicine.requires_prescription?' checked':'')+'> Medicamento sujeito a receita médica</label></fieldset>';

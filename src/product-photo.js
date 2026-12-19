@@ -1,3 +1,4 @@
+import {icon} from './icons.js';
 // Product photographs are compact JPEG thumbnails so even the authenticated
 // JSON API (64 KiB per write) and the local offline database can store them.
 export const MAX_PHOTO_DATA_URL = 48000;
@@ -12,7 +13,7 @@ export function productPhotoHTML(product, escape = value => String(value)) {
  try {
   if (src && normaliseProductPhoto(src)) return `<img class="product-photo" src="${escape(src)}" alt="" loading="lazy" decoding="async">`;
  } catch { /* Old or invalid image: keep a safe fallback. */ }
- return `<span class="product-photo-fallback" aria-hidden="true">${escape(product?.emoji || '📦')}</span>`;
+ return `<span class="product-photo-fallback" aria-hidden="true">${icon('products')}</span>`;
 }
 export function photoFieldHTML(photo = '', en = false, required = false) {
  const current = (() => { try { return normaliseProductPhoto(photo); } catch { return ''; } })();
@@ -24,7 +25,7 @@ export function photoFieldHTML(photo = '', en = false, required = false) {
     <input type="file" name="productPhoto" accept="image/*" aria-label="${en ? 'Upload a product photo' : 'Carregar fotografia do produto'}" aria-describedby="product-photo-help">
    </label>
    <label class="product-photo-action photo-camera">
-    <span aria-hidden="true">📷</span><span>${en ? 'Take photograph' : 'Tirar fotografia'}</span>
+    <span>${en ? 'Take photograph' : 'Tirar fotografia'}</span>
     <input type="file" name="productCamera" accept="image/*" capture="environment" aria-label="${en ? 'Take a product photo with the camera' : 'Tirar fotografia com a câmara'}" aria-describedby="product-photo-help">
    </label>
   </div>

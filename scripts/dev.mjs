@@ -6,7 +6,7 @@ export function parseArguments(args,env=process.env){
  for(let i=0;i<args.length;i++){const arg=args[i];if(arg==='--port')port=Number(args[++i]);else if(arg.startsWith('--port='))port=Number(arg.slice(7));else if(arg==='--host'){host=args[i+1]&&!args[i+1].startsWith('-')?args[++i]:'0.0.0.0';}else if(arg.startsWith('--host='))host=arg.slice(7);else if(arg==='--strictPort'||arg==='--')continue;else if(arg.startsWith('-'))throw Error(`Unknown option: ${arg}`);else directory=arg;}
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid port');return {root:resolve(directory),port,host};
 }
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+const mime={'.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 export function createPreviewServer(root){return createServer(async(req,res)=>{try{
  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return;}

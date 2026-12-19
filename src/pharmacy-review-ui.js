@@ -6,7 +6,7 @@ export function renderPharmacyReviews(snapshot){
  if(!snapshot)return '<section class="shop-box"><h3>Validação de receitas</h3><p class="shop-help">A carregar os pedidos autorizados da filial…</p></section>';
  const approved=snapshot.can_approve===true;
  const pending=Array.isArray(snapshot.requests)?snapshot.requests:[];
- return '<section class="shop-box"><h3>💊 Validação de receitas</h3>'+
+ return '<section class="shop-box"><h3>Validação de receitas</h3>'+
   '<p class="shop-help">Cada pedido está associado a uma venda preparada por um vendedor e expira após 30 minutos. Consulte a receita física antes de validar. Não registe nome ou dados clínicos do paciente.</p>'+
   '<p class="'+(approved?'shop-help':'shop-error')+'">'+
    (approved?'Profissional verificado para este estabelecimento. Pode validar os pedidos apresentados.':

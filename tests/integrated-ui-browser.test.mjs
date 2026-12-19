@@ -59,22 +59,22 @@ test('Integrated UI: viewport layout, named controls and rendering budget',{skip
    const staffManagement={staff:[{id:'staff',name:'Operador',email:'teste@example.org',role:'cashier',active:true,allowedNow:true,branchIds:null,scheduleEnabled:false,startTime:'07:00',endTime:'19:00',weekdays:[1,2,3,4,5],manualMode:'auto'}]};
    const opts={account:{userId:'user',email:'dono@example.org'},grants:[grant],grant,branches:[{id:'branch',name:'Principal'}],branchId:'branch',data:{products,sessions:[],sales:[]},cashState:{policy:{openingRequired:false,blindClose:false},sessions:[]},cart:[],method:'cash',discount:'0',query:'',feedback:'',pending:null,inventory,selectedProductId:'p0',credit,selectedCustomerId:'c',finance,supplierId:'s',report,staffManagement};
    window.qaRender=view=>{
-    const t=performance.now();const root=document.createElement('div');
+    const t=performance.now();const root=document.createElement('div');root.id='app';
     if(view==='admin'){root.innerHTML=renderUbuntuAdminShell({email:'admin@example.org'});root.querySelector('#pronto-admin-content').innerHTML=renderAdmin360Overview({businesses:[],plans:[]});}
-    else root.innerHTML=renderShopScreen({...opts,view,settingsSection:'seguranca'});
+    else root.innerHTML=renderShopScreen({...opts,view:view==='detail'?'inventory':view,selectedProductId:view==='detail'?'p0':'',settingsSection:'seguranca'});
     document.body.replaceChildren(root);const height=document.body.offsetHeight;
     return {ms:performance.now()-t,height};
    };return true;
   })()`);
-  const views=['sell','customers','debts','inventory','suppliers','purchases','expenses','reports','team','settings','admin'];
+  const views=['sell','customers','debts','inventory','detail','suppliers','purchases','expenses','reports','team','settings','admin'];
   for(const width of [1440,1024,768,390,320]){
    await client.send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<681});
    for(const view of views){
-    const result=await run(`(()=>{const p=window.qaRender(${JSON.stringify(view)});const els=[...document.querySelectorAll('button,input,select,textarea')].filter(e=>e.getClientRects().length&&e.type!=='hidden');const main=document.querySelector('.shop-main,.pronto-admin-main');const target=document.querySelector('[data-inventory-select]');return {...p,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,main:!!main,controls:els.length,emptyButtons:els.filter(e=>e.tagName==='BUTTON'&&!e.textContent.trim()&&!e.getAttribute('aria-label')&&!e.title).length,rows:document.querySelectorAll('[data-inventory-select]').length,touch:target?.getBoundingClientRect().height||null};})()`);
+    const result=await run(`(()=>{const p=window.qaRender(${JSON.stringify(view)});const els=[...document.querySelectorAll('button,input,select,textarea')].filter(e=>e.getClientRects().length&&e.type!=='hidden');const main=document.querySelector('.shop-main,.pronto-admin-main');const target=document.querySelector('[data-inventory-select]');return {...p,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,main:!!main,controls:els.length,emptyButtons:els.filter(e=>e.tagName==='BUTTON'&&!e.textContent.trim()&&!e.getAttribute('aria-label')&&!e.title).length,rows:document.querySelectorAll('.ui-catalog tbody tr').length,touch:target?.getBoundingClientRect().height||null};})()`);
     console.log(JSON.stringify({width,view,...result}));
     assert.equal(result.main,true,view);assert.ok(result.controls>0,view);
     assert.ok(result.ms<1500,'Render budget exceeded: '+JSON.stringify({view,width,...result}));
-    if(view==='inventory'){assert.equal(result.rows,300);assert.ok(result.touch>=44,'Stock touch target');}
+    if(view==='inventory'){assert.equal(result.rows,12);assert.ok(result.touch>=44,'Stock touch target');}
     if(view==='settings'||view==='admin')assert.equal(result.emptyButtons,0,'Unnamed button: '+view);
     assert.ok(result.documentWidth<=result.viewport+2,'Horizontal overflow: '+JSON.stringify({view,width,...result}));
    }

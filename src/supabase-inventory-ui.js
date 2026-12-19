@@ -1,3 +1,4 @@
+import {displayDay} from './ui/workspace.js';
 import {renderRecipeSlot} from './restaurant-recipe-ui.js';
 import {prontoCard,prontoKPIGroup,prontoTable} from './ui/pronto-components.js';
 import {catalogControls} from './ui/pronto-catalog-controls.js';
@@ -81,7 +82,7 @@ function stockTag(state){return '<span class="stock-state" data-tone="'+state.to
 function renderProductOverview(inventory,product,businessType,alertDays){
  const batches=inventory.batches.filter(b=>b.productId===product.id);
  const states=batches.map(b=>({b,state:inventoryBatchState(b,inventory.today,{businessType,alertDays})}));
- return '<div class="pronto-stock-profile"><div class="pronto-stock-profile-heading"><div><h4>'+esc(product.name)+'</h4>'+
+ return '<div class="pronto-stock-profile" tabindex="-1"><div class="pronto-stock-profile-heading"><div><h2>'+esc(product.name)+'</h2>'+
   '<p class="shop-help">'+esc(product.code)+' · '+esc(product.category)+'</p></div>'+stockTag(productStockState(product))+'</div>'+
   prontoKPIGroup({items:[['Stock registado',qty(product.stock)+' '+product.unit],['Stock mínimo',qty(product.minStock)+' '+product.unit],
    ['Preço de venda',MONEY(product.priceCents)],['Lotes vencidos',states.filter(x=>x.state.tone==='danger').length,'danger']]})+
@@ -94,32 +95,48 @@ function renderProductLots(inventory,product,businessType,alertDays){
   .sort((a,b)=>rank[a.state.tone]-rank[b.state.tone]||String(a.b.expiry||'9999').localeCompare(String(b.b.expiry||'9999')));
  return '<h4>Lotes do produto</h4><div class="pronto-stock-lots">'+(rows.length?rows.map(({b,state})=>
   '<article class="stock-operation-card pronto-stock-lot"><div><strong>'+esc(b.lot||'Sem número')+'</strong>'+
-  '<small>Validade: '+esc(b.expiry||'Sem data')+'</small></div><div><strong>'+qty(b.qty)+' '+esc(product.unit)+'</strong>'+stockTag(state)+'</div></article>').join(''):
+  '<small>Validade: '+esc(displayDay(b.expiry)||'Sem data')+'</small></div><div><strong>'+qty(b.qty)+' '+esc(product.unit)+'</strong>'+stockTag(state)+'</div></article>').join(''):
   '<p class="shop-help">Sem lotes apresentados.</p>')+'</div>';
 }
 function renderProductMovements(inventory,product){
  const movements=inventory.movements.filter(m=>m.productId===product.id).slice(0,50);
  return '<h4>Movimentos deste produto</h4>'+prontoTable({columns:['Data','Tipo','Quantidade','Motivo'],
-  rows:movements.map(m=>[String(m.date||'').slice(0,10),m.kind,(m.delta>0?'+':'')+qty(m.delta)+' '+product.unit,m.reason]),
+  rows:movements.map(m=>[displayDay(m.date),m.kind,(m.delta>0?'+':'')+qty(m.delta)+' '+product.unit,m.reason]),
   label:'Movimentos do produto',emptyText:'Sem movimentos deste produto na consulta.'})+
   '<p class="shop-help">Histórico limitado aos movimentos carregados nesta consulta.</p>';
 }
-export function renderInventoryResults(inventory,query='',selectedProductId=''){
+export function renderInventoryResults(inventory,query='',selectedProductId='',{category='',state='',page=0}={}){
  const term=searchText(query);
- const matching=(inventory?.products||[]).filter(p=>searchText([p.name,p.code,p.category,p.medicine?.active_ingredient].join(' ')).includes(term));
- const rows=matching.slice(0,300).map(p=>{
-  const selected=p.id===selectedProductId;
-  const state=productStockState(p);
-  return '<button type="button" class="credit-list-item stock-product-row" data-inventory-select="'+esc(p.id)+'" aria-pressed="'+selected+'">'+
-   '<span class="stock-product-info"><strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+' · '+esc(p.category)+'</small></span>'+
-   '<span class="stock-product-qty"><strong>'+qty(p.stock)+' '+esc(p.unit)+'</strong><small>Mínimo: '+qty(p.minStock)+'</small></span>'+
-   stockTag(state)+'</button>';
- }).join('');
- return '<p class="stock-result-count" role="status">'+Math.min(300,matching.length)+' de '+matching.length+' produtos encontrados</p>'+
-  (rows?'<div class="credit-list stock-product-list">'+rows+'</div>':'<p class="shop-help stock-empty">Nenhum produto corresponde à pesquisa.</p>')+
-  (matching.length>300?'<p class="shop-help">Refine a pesquisa para localizar os restantes produtos.</p>':'');
+ const matches=(inventory?.products||[]).filter(p=>
+  (!category||category===p.category)&&(!state||state===productStockState(p).tone)&&
+  searchText([p.name,p.code,p.category,p.medicine?.active_ingredient].join(' ')).includes(term));
+ if(!matches.length)return '<p class="ui-empty" role="status">'+(term||state||category?
+  'Nenhum produto corresponde à pesquisa. Altere o nome ou limpe os filtros.':'Ainda não há produtos nesta filial. Registe um produto ou actualize o inventário.')+'</p>';
+ const size=12,pages=Math.ceil(matches.length/size),current=Math.min(Math.max(0,page),pages-1);
+ const rows=matches.slice(current*size,current*size+size).map(p=>
+  '<tr><td><button type="button" class="ui-product" data-inventory-select="'+esc(p.id)+'" aria-pressed="'+(p.id===selectedProductId)+'">'+
+   '<strong>'+esc(p.name)+'</strong><small>'+esc(p.code)+'</small></button></td>'+
+   '<td>'+esc(p.category)+'</td><td>'+qty(p.stock)+' '+esc(p.unit)+'<small>Mínimo '+qty(p.minStock)+'</small></td>'+
+   '<td>'+MONEY(p.priceCents)+'</td><td>'+stockTag(productStockState(p))+'</td>'+
+   '<td><button type="button" class="ui-ghost" data-inventory-select="'+esc(p.id)+'" aria-label="Abrir ficha de '+esc(p.name)+'">Abrir</button></td></tr>').join('');
+ const button=(offset,text)=>'<button type="button" data-inventory-page="'+(current+offset)+'"'+
+  (current+offset<0||current+offset>=pages?' disabled':'')+'>'+text+'</button>';
+ return '<div class="ui-table-wrap"><table class="ui-catalog" aria-label="Inventário da filial">'+
+  '<thead><tr><th>Produto</th><th>Categoria</th><th>Stock</th><th>Preço de venda</th><th>Estado</th><th>Ficha</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  '<div class="ui-pagination"><span tabindex="-1" role="status">'+(current*size+1)+'–'+Math.min((current+1)*size,matches.length)+' de '+matches.length+
+  (matches.length===1?' produto':' produtos')+'</span>'+(pages>1?button(-1,'Anterior')+button(1,'Seguinte'):'')+'</div>';
 }
-export function renderInventoryView({view,inventory,role,selectedProductId='',alertDays=30,query='',businessType='general'}) {
+
+function inventoryFilters(products,query,filters){
+ const field=(key,label,list)=>'<label>'+label+'<select data-inventory-filter="'+key+'"><option value="">Todos</option>'+
+  list.map(([value,name])=>'<option value="'+esc(value)+'"'+(filters[key]===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
+ const categories=[...new Set(products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
+ return '<div class="ui-stock-filters"><label>Pesquisar produto<input id="shop-inventory-search" type="search" value="'+esc(query)+'" placeholder="Nome ou código"></label>'+
+  field('category','Categoria',categories.map(c=>[c,c]))+field('state','Estado',[['success','Em stock'],['warning','Stock baixo'],['danger','Esgotado'],['neutral','Inactivo']])+
+  '<button type="button" class="ui-ghost" data-inventory-clear>Limpar filtros</button></div>';
+}
+
+export function renderInventoryView({view,inventory,role,selectedProductId='',alertDays=30,query='',filters={},businessType='general'}) {
  if(!inventory)return box('Inventário','<p class="shop-help" role="status">Inventário ainda não disponível. Actualize os dados desta filial.</p>');
  const active=inventory.products.filter(p=>p.active);
  const metrics=stockSummary('Visão do inventário',[
@@ -132,8 +149,8 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
  const alert=inventoryAlerts(inventory,alertDays);
  if(view==='alerts'||view==='shopping_list'){
   const pharmacy=businessType==='pharmacy'?pharmacyExpiryBuckets(inventory):null;
-  const group=(title,rows)=>'<h4>'+title+' ('+rows.length+')</h4>'+(rows.length?rows.map(x=>'<div class="credit-line"><strong>'+esc(inventory.products.find(p=>p.id===x.productId)?.name||'Produto')+'</strong> · Lote '+esc(x.lot||'Sem número')+' · '+esc(x.expiry||'Sem data')+' · '+qty(x.qty)+' unidade(s)</div>').join(''):'<p class="shop-help">Sem lotes nesta situação.</p>');
-  const pharmacyPanel=pharmacy?box('💊 Alertas de medicamentos por validade',
+  const group=(title,rows)=>'<h4>'+title+' ('+rows.length+')</h4>'+(rows.length?rows.map(x=>'<div class="credit-line"><strong>'+esc(inventory.products.find(p=>p.id===x.productId)?.name||'Produto')+'</strong> · Lote '+esc(x.lot||'Sem número')+' · '+esc(displayDay(x.expiry)||'Sem data')+' · '+qty(x.qty)+' unidade(s)</div>').join(''):'<p class="shop-help">Sem lotes nesta situação.</p>');
+  const pharmacyPanel=pharmacy?box('Alertas de medicamentos por validade',
    '<p class="shop-help">Controlo por data de Moçambique. Os lotes vencidos (incluindo os que vencem hoje) não podem ser vendidos.</p>'+
    group('Vencidos — retirar da área de venda',pharmacy.expired)+
    group('Vencem nos próximos 30 dias',pharmacy.days30)+
@@ -171,17 +188,19 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
     '<div class="document-export-actions"><button type="button" data-inventory-xlsx class="shop-submit">Exportar sugestões Excel</button><button type="button" data-inventory-export class="secondary">Exportar CSV</button></div>',
     'Reveja e confirme quantidades antes de comprar. O sistema não envia encomendas automaticamente.')+'</div>';
  }
- return metrics+'<div class="shop-two stock-workspace">'+box('Produtos e inventário',
-  '<button type="button" data-stock-conference-open class="shop-submit">📋 Conferência física · Excel / PDF</button>'+
-  '<label>Pesquisar produto<input id="shop-inventory-search" type="search" value="'+esc(query)+'" placeholder="Nome, código, categoria ou princípio activo"></label>'+
-  '<div id="shop-inventory-results">'+renderInventoryResults(inventory,query,selectedProductId)+'</div>'+
+ if(!chosen)return '<div class="ui-page-bar"><h2>Inventário</h2><div><button type="button" data-stock-conference-open>Conferência física</button>'+
+  (['owner','manager','stock'].includes(role)?'<button type="button" class="shop-submit" data-shop-view="products">'+(businessType==='pharmacy'?'Novo medicamento':'Novo produto')+'</button>':'')+
+  '</div></div>'+metrics+'<section class="ui-stock-list">'+inventoryFilters(inventory.products,query,filters)+
+  '<div id="shop-inventory-results">'+renderInventoryResults(inventory,query,selectedProductId,filters)+'</div></section>'+
+  '<details class="ui-disclosure"><summary>Movimentos de stock</summary>'+
   '<h4>Movimentos de stock · até 50 registos</h4><div class="stock-movement-list">'+(inventory.movements.slice(0,50).map(m=>
    '<article class="stock-movement"><div><strong>'+esc(inventory.products.find(p=>p.id===m.productId)?.name||'Produto')+'</strong>'+
-   '<small>'+esc(m.kind)+' · '+esc(m.reason)+' · '+esc(String(m.date||'').slice(0,10))+'</small></div>'+
+   '<small>'+esc(m.kind)+' · '+esc(m.reason)+' · '+esc(displayDay(m.date))+'</small></div>'+
    '<span class="stock-state" data-tone="'+(m.delta<0?'danger':'success')+'">'+(m.delta>0?'+':'')+qty(m.delta)+'</span></article>').join('')||
-   '<p class="shop-help">Sem movimentos apresentados.</p>')+'</div>',
-  'Inventário autorizado por filial. Todas as alterações ficam registadas.')+
-  box(chosen?'Gerir '+chosen.name:'Seleccionar produto',chosen?
+   '<p class="shop-help">Sem movimentos apresentados.</p>')+'</div>'+
+  '</details>';
+ return '<div class="ui-page-bar"><button type="button" data-inventory-back>Voltar ao inventário</button></div>'+
+  '<div class="ui-detail">'+
    renderProductOverview(inventory,chosen,businessType,alertDays)+
    (view==='inventory'&&businessType==='restaurant'&&['owner','manager'].includes(role)&&chosen.active?renderRecipeSlot(chosen):'')+
    '<form data-shop-form="photo_upload" class="shop-form">'+
@@ -199,7 +218,7 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
     renderMedicineFields(chosen.medicine||{})+
     '<button class="shop-submit" type="submit">Guardar ficha do medicamento</button></form>':'')+
    (['owner','manager'].includes(role)?
-    '<form data-shop-form="product_update" class="shop-form"><input type="hidden" name="product_id" value="'+esc(chosen.id)+'">'+
+    '<form data-shop-form="product_update" class="shop-form"><h4>Dados do produto</h4><input type="hidden" name="product_id" value="'+esc(chosen.id)+'">'+
     '<input type="hidden" name="revision" value="'+esc(chosen.revision)+'">'+
     field('name','Nome',chosen.name,'required maxlength="200"')+
     field('category','Categoria',chosen.category,'required maxlength="100"')+
@@ -215,7 +234,7 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
     '<label><input type="checkbox" name="active" '+(chosen.active?'checked':'')+'> Activo para venda</label>'+
     '<button class="shop-submit" type="submit">Guardar alterações</button></form>':'')+
    (['owner','manager'].includes(role)?catalogControls({kind:'product',id:chosen.id,active:chosen.active,revision:chosen.revision}):'')+
-   (businessType==='pharmacy'?'':'<h4>Conferência e ajuste físico</h4><form data-shop-form="inventory_count" class="shop-form">'+
+   (businessType==='pharmacy'?'':'<form data-shop-form="inventory_count" class="shop-form"><h4>Conferência e ajuste físico</h4>'+
     '<input type="hidden" name="product_id" value="'+esc(chosen.id)+'">'+
     '<input type="hidden" name="revision" value="'+esc(chosen.revision)+'">'+
     field('counted_qty','Quantidade contada',chosen.stock,'required type="number" min="0" step="0.001"')+
@@ -229,9 +248,7 @@ export function renderInventoryView({view,inventory,role,selectedProductId='',al
     field('reason','Justificação','','required minlength="3" maxlength="180"')+
     (businessType==='pharmacy'?'':'<label>Validade em caso de entrada<input type="date" name="expires_on"></label>')+
     '<button class="shop-submit" type="submit">Registar ajuste</button></form>'+
-   renderProductLots(inventory,chosen,businessType,alertDays)+renderProductMovements(inventory,chosen):
-   '<p class="shop-help">Escolha um produto à esquerda.</p>',
-  'As alterações de preços exigem proprietário ou gerente. Não altere a unidade de um artigo com stock ou histórico.')+'</div>';
+   '<section class="shop-box ui-detail-history">'+renderProductLots(inventory,chosen,businessType,alertDays)+renderProductMovements(inventory,chosen)+'</section></div>';
 }
 export function shoppingListCSV(inventory){
  const rows=[['Produto','Disponível','Vendido_30_dias','Quantidade_sugerida']];

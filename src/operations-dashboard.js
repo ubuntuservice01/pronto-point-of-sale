@@ -1,3 +1,4 @@
+import {displayDay,skeleton} from './ui/workspace.js';
 import {esc,MONEY} from './supabase-shop-core.js';
 import {showBusinessMenuItem} from './business-modules.js';
 import {icon} from './icons.js';
@@ -34,12 +35,12 @@ const pendingCards=[
  ['bills','Contas por cobrar','restaurant'],
  ['counter','Entregas ou cancelamentos por tratar','counter']
 ];
-const dateTime=new Intl.DateTimeFormat('pt-MZ',{dateStyle:'short',timeStyle:'medium',timeZone:'Africa/Maputo'});
+const dateTime=new Intl.DateTimeFormat('pt-MZ',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Africa/Maputo'});
 const attr=(name,value)=>' '+name+'="'+esc(value)+'"';
 
 
 const paymentNames={cash:'Numerário',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência',bank:'Banco',card:'Cartão'};
-const paymentColors=['#087f68','#466b9d','#a36c35','#765da6','#537f8a','#64748b'];
+const paymentColors=['#006c55','#657572','#97afa7','#324b46','#527e71','#aebeb9'];
 const validAmount=value=>typeof value==='number'&&Number.isFinite(value);
 const money=value=>validAmount(value)?MONEY(value):'Indisponível';
 const numeric=value=>Number.isFinite(value)?new Intl.NumberFormat('pt-MZ').format(value):'Indisponível';
@@ -79,7 +80,7 @@ function signedBars(items,key){
 }
 export function renderOperationsTrend(trend=[],trendError='',loading=false){
  if(!trend.length)return '<p class="shop-help" role="status">'+esc(trendError||(loading?'A preparar evolução…':'Seleccione um período e actualize o painel para consultar a evolução.'))+'</p>';
- const series=[{key:'net',label:'Vendas líquidas',color:'#087f68'},{key:'expenses',label:'Despesas',color:'#c66b35'}];
+ const series=[{key:'net',label:'Vendas líquidas',color:'#087f68'},{key:'expenses',label:'Despesas',color:'#899894'}];
  const points=trend.flatMap(r=>series.map(s=>r[s.key])).filter(validAmount);
  if(!points.length)return '<p class="shop-help">Evolução indisponível neste período.</p>';
  const min=Math.min(0,...points),max=Math.max(1,...points),width=640,height=220,left=58,right=22,top=16,bottom=36;
@@ -103,7 +104,8 @@ export function renderOperationsTrend(trend=[],trendError='',loading=false){
   '<details class="executive-chart-data"><summary>Ver valores por intervalo</summary><div class="executive-chart-table"><table class="shop-table"><thead><tr><th>Período</th><th>Vendas líquidas</th><th>Despesas</th></tr></thead><tbody>'+trend.map(r=>'<tr><td>'+esc(rangeLabel(r))+'</td><td>'+esc(money(r.net))+'</td><td>'+esc(money(r.expenses))+'</td></tr>').join('')+'</tbody></table></div></details>';
 }
 export function renderExecutiveDashboard({report,financialError='',loading=false,filters,trend=[],trendError='',trendFetchedAt=null}){
- const heading='<div class="executive-heading"><div><h3>Visão executiva</h3><p class="shop-help">Resumo financeiro do período e filial seleccionados. O filtro de tipo aplica-se apenas ao histórico.</p></div></div>';
+ const heading='<div class="executive-heading"><div><h3>Visão executiva</h3><p class="shop-help">O filtro por tipo aplica-se apenas ao histórico.</p></div></div>';
+ if(loading&&!report&&!financialError)return skeleton('A consultar indicadores financeiros…');
  if(!report)return '<section class="shop-box executive-dashboard">'+heading+
   '<p class="shop-help" role="status">'+esc(financialError||(loading?'A consultar indicadores financeiros…':'Indicadores financeiros ainda não disponíveis.'))+'</p></section>';
  const t=report.totals;
@@ -139,8 +141,8 @@ export function renderExecutiveDashboard({report,financialError='',loading=false
   '<li>'+(pieAllowed?'<span class="executive-swatch" aria-hidden="true" style="background:'+paymentColors[i]+'"></span>':'')+
   '<span>'+esc(methodName(p))+'</span><strong>'+esc(money(p.amount))+'</strong>'+
   (pieAllowed?'<small>'+numeric(Math.round(p.amount/total*1000)/10)+'%</small>':'')+'</li>').join('')+'</ul>':'<p class="shop-help">Sem recebimentos por meio neste período.</p>';
- const dateLabel=filters?esc(filters.from)+' a '+esc(filters.to):'';
- const spark=key=>trend.length>1&&trend.some(r=>validAmount(r[key]))?{type:'spark',labels:trend.map(rangeLabel),series:[{name:key,color:key==='expenses'?'#c66b35':'#087f68',data:trend.map(r=>r[key])}]}:null;
+ const dateLabel=filters?esc(displayDay(filters.from))+' a '+esc(displayDay(filters.to)):'';
+ const spark=key=>new Set(trend.map(r=>r[key]).filter(validAmount)).size>1?{type:'spark',labels:trend.map(rangeLabel),series:[{name:key,color:key==='expenses'?'#899894':'#087f68',data:trend.map(r=>r[key])}]}:null;
  const bestProduct=products.find(p=>p.revenue>0);
  const bestBranch=(report.branches||[]).filter(p=>validAmount(p.amount)&&p.amount>0).sort((a,b)=>b.amount-a.amount)[0];
  const bestPayment=methods.filter(p=>p.amount>0).sort((a,b)=>b.amount-a.amount)[0];
@@ -213,23 +215,23 @@ export function operationsBranchOptions(branches,selected){
   esc(b.name+(b.active===false?' (inactiva)':''))+'</option>').join('');
 }
 
-export function renderOperationsDashboard({state,branches,role,today,restaurantEnabled,modules,activeBranchId}){
+export function renderOperationsDashboard({state,branches,role,today,restaurantEnabled,modules,activeBranchId,shortcutHTML=''}){
  const {filters}=state;
  const options=operationsBranchOptions(state.branches||branches,filters.branchId);
  const categories=operationsCategories.filter(([key])=>key!=='restaurant'||restaurantEnabled)
   .map(([key,label])=>'<option'+attr('value',key)+(key===filters.category?' selected':'')+'>'+esc(label)+'</option>').join('');
- return '<section class="shop-box operations-dashboard executive-filter-panel"><div class="operations-heading"><div><h2>Painel de operações</h2><p class="shop-help">Acompanhe o desempenho e a actividade do seu negócio.</p></div>'+
-  (role==='owner'?'<button type="button" class="operations-link" data-shop-view="audit">Abrir auditoria</button>':'')+'</div>'+
+ return '<section class="shop-box operations-dashboard executive-filter-panel"><div class="operations-heading"><div><h2>Painel de operações</h2></div>'+
+  '<div class="ui-dashboard-actions">'+shortcutHTML+(role==='owner'?'<button type="button" class="operations-link" data-shop-view="audit">Abrir auditoria</button>':'')+'</div></div>'+
   '<div class="executive-period-presets" role="group" aria-label="Períodos rápidos">'+[['today','Hoje'],['week','Esta semana'],['month','Este mês']].map(([key,label])=>{
    const range=operationsPeriod(key,today);
    const selected=range&&filters.from===range.from&&filters.to===range.to;
    return '<button type="button" data-operations-period="'+key+'" aria-pressed="'+Boolean(selected)+'">'+label+'</button>';
   }).join('')+'</div>'+
-  '<form class="shop-form operations-filter" id="shop-operations-form">'+
+  '<details class="ui-period"><summary>Filtros</summary><form class="shop-form operations-filter" id="shop-operations-form">'+
   '<label>Filial<select name="branch_id">'+options+'</select></label>'+
   '<label>De<input type="date" name="from" required min="2000-01-01"'+attr('max',today)+attr('value',filters.from)+'></label>'+
   '<label>Até<input type="date" name="to" required min="2000-01-01"'+attr('max',today)+attr('value',filters.to)+'></label>'+
   '<label>Tipo<select name="category">'+categories+'</select></label>'+
-  '<button type="submit" class="shop-submit">Actualizar painel</button></form></section>'+
+  '<button type="submit" class="shop-submit">Actualizar painel</button></form></details></section>'+
   '<div id="shop-operations-results">'+renderOperationsResults({...state,restaurantEnabled,modules,activeBranchId})+'</div>';
 }

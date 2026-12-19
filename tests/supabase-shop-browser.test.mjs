@@ -93,6 +93,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'async saleReceipt(){return {sale:{id:u,created_at:new Date().toISOString(),seller_id:u,subtotal_cents:7000,discount_cents:0,total_cents:7000,method:"cash",status:"completed"},',
    'items:[{snapshot_name:"Arroz",qty:1,unit_price_cents:7000,line_total_cents:7000}],payments:[{method:"cash",amount_cents:7000}]};},',
    'async signOut(){}};',
+   'const {mountWorkspaceTools}=await import("/src/ui/workspace.js");mountWorkspaceTools(document);',
    'const mod=await import("/src/supabase-shop-dashboard.js");',
    'await mod.mountSupabaseMerchantPilot({root,client,account:{userId:u,email:"caixa@example.org",ubuntuAdmin:false,grants:[{id:u,name:"Loja",role:"cashier"}]},onLogout:()=>{}});',
    'return {search:!!document.querySelector("#shop-search"),buttons:document.querySelectorAll("[data-shop-method]").length};',
@@ -100,6 +101,16 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   ].join('');
   // Five payment methods plus a separate mixed-payment selector.
   const start=await js(init);assert.deepEqual(start,{search:true,buttons:6});
+  const quickSearch=await js(`(()=>{
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));
+   const input=document.querySelector('.ui-palette input');
+   input.value='arroz';input.dispatchEvent(new Event('input'));
+   const results=document.querySelector('#ui-hits').textContent;
+   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   return {found:results.includes('Arroz'),query:document.querySelector('#shop-search').value,
+    closed:!document.querySelector('.ui-palette[open]')};
+  })()`);
+  assert.deepEqual(quickSearch,{found:true,query:'PR-000001',closed:true});
   const textControls=await js([
    '(()=>{const dialog=document.createElement("dialog");document.body.append(dialog);',
    'dialog.innerHTML="<form><label>Nome do devedor<input name=devedor maxlength=40 required></label><label>Motivo da rejeição<textarea name=motivo maxlength=80 required></textarea></label></form>";',
@@ -137,7 +148,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'return {mpesaColor,emolaColor,emolaText};})()'
   ].join(''));
   assert.deepEqual(walletColors,{
-   mpesaColor:'rgb(230, 0, 0)',emolaColor:'rgb(245, 130, 32)',emolaText:'rgb(32, 43, 53)'
+   mpesaColor:'rgb(224, 239, 233)',emolaColor:'rgb(224, 239, 233)',emolaText:'rgb(0, 108, 85)'
   });
   const switched=await js([
    '(()=>{const search=document.querySelector("#shop-search");',
@@ -208,7 +219,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    result.returned=visible('.sale-catalog')&&visible('[data-sale-cart]')&&!visible('.shop-methods');
    return result;
   })()`);
-  assert.deepEqual(cartSteps,{qty:'2',price:'Pagar 140 MT',cart:true,products:false,discountDisabled:true,pay:true,returned:true});
+  assert.deepEqual(cartSteps,{qty:'2',price:'Pagar 140,00 MT',cart:true,products:false,discountDisabled:true,pay:true,returned:true});
   // On iPhone, BarcodeDetector may be missing. The camera must still open and
   // the locally bundled fallback must decode and release its video tracks.
   const fallback=await js([
@@ -353,7 +364,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   const unlocked=await js([
    '(async()=>{const form=document.querySelector("#pronto-pin-form");',
    'const screen=document.querySelector(".pronto-pin-backdrop");',
-   'const animations=[...screen.querySelectorAll(".pin-city-landscape,.pin-city-stars,.pin-city-float,.pin-city-ambient-line,.pin-city-metric-rule")].map(el=>getComputedStyle(el).animationName);',
+   'const animations=[...screen.querySelectorAll(".pronto-pin-panel,.pronto-pin-keypad,.pin-city-stats")].map(el=>getComputedStyle(el).animationName);',
    'if(!animations.length||animations.some(name=>name!=="none"))throw Error("Lock screen should be static");',
    'for(const digit of "48291")form.querySelector("[data-pin-key="+String.fromCharCode(34)+digit+String.fromCharCode(34)+"]").click();form.requestSubmit();',
    'for(let i=0;i<80&&document.querySelector(".pronto-pin-backdrop");i++)await new Promise(r=>setTimeout(r,20));',

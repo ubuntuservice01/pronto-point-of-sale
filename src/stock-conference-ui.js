@@ -71,7 +71,7 @@ export function stockConferencePrintData(snapshot,branchName='Filial'){
 }
 export function renderStockConferenceView(snapshot,{period='1',today,customFrom='',customTo='',branchName='Filial'}={}){
  const isCustom=period==='custom';
- const form='<section class="shop-box"><h3>📋 Conferência física de inventário</h3>'+
+ const form='<section class="shop-box"><h3>Conferência física de inventário</h3>'+
   '<p class="shop-help">Descarregue o movimento de todos os produtos da filial, incluindo os que não venderam. Depois conte o que existe nas prateleiras e compare com o saldo indicado.</p>'+
   '<form id="shop-stock-conference-form" class="shop-form">'+
   '<label>Período<select id="shop-stock-conference-period" name="period">'+
@@ -93,7 +93,7 @@ export function renderStockConferenceView(snapshot,{period='1',today,customFrom=
    ['Sem vendas no período',snapshot.rows.filter(r=>r.sold===0).length]]})+
   '<div class="document-export-actions">'+
   '<button class="shop-submit" type="button" data-stock-conference-xlsx>⬇ Descarregar Excel</button>'+
-  '<button class="secondary" type="button" data-stock-conference-pdf>🖨 PDF para conferência</button></div>'+
+  '<button class="secondary" type="button" data-stock-conference-pdf>PDF para conferência</button></div>'+
   '<div class="credit-list" style="overflow-x:auto"><table class="shop-table"><thead><tr>'+
   stockConferenceColumns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
   (rows||'<tr><td colspan="11">Sem produtos neste período.</td></tr>')+

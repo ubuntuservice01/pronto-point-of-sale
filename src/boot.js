@@ -5,6 +5,8 @@ import {mountNumberPad} from './ui/pronto-number-pad.js';
 import {mountSupportChat} from './ui/pronto-support-chat.js';
 import {startProntoLoading} from './ui/pronto-loading.js';
 import {selectProntoEntry} from './entry-mode.js';
+import {mountWorkspaceTools} from './ui/workspace.js';
+mountWorkspaceTools(document);
 mountSoftwareVersion();
 mountNumberPad();
 mountScreenView();

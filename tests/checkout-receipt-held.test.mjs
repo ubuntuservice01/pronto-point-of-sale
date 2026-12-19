@@ -55,7 +55,7 @@ test('Confirmed sales produce an escaped printable receipt with correct cash and
  assert.match(receipt.reference,/^2110[A-Z][0-9][A-Z0-9]{4}$/);
  assert.ok(html.includes('Ref.: '+receipt.reference));
  assert.ok(!html.includes(receipt.id));
- assert.match(html,/3000,00 MT/);
+ assert.match(html,/3\s000,00 MT/);
  assert.match(html,/2,00 MT/);
  assert.doesNotMatch(html,/não substitui documento fiscal/);
  assert.throws(()=>confirmedSaleReceipt({request:req,result:{},products:[item]}),/sale_not_confirmed/);
@@ -71,7 +71,7 @@ test('Reprinting uses recorded prices, date and payments without inventing recei
  });
  const html=receiptMarkup(receipt);
  assert.match(html,/Pizza Frango/);
- assert.match(html,/8000,00 MT/);
+ assert.match(html,/8\s000,00 MT/);
  assert.match(html,/Dinheiro/);
  assert.doesNotMatch(html,/Troco|Dinheiro recebido|undefined/);
  assert.match(receiptMarkup({...receipt,cashReceived:850000,change:50000}),/500,00 MT/);

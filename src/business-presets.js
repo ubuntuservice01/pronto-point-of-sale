@@ -15,7 +15,7 @@ export function businessPreset(type=''){const value=String(type??'');return pres
 export function presetCategories(type=''){return [...businessPreset(type).categories];}
 export function presetSummaryHTML(type='',lang='pt'){
  const preset=businessPreset(type),en=lang==='en';
- return `<div class="business-preset-note"><span class="business-preset-icon" aria-hidden="true">${preset.icon}</span><div><strong>${en?preset.en:preset.pt}</strong><small>${en?preset.hintEn:preset.hintPt}</small></div></div>`;
+ return `<div class="business-preset-note"><div><strong>${en?preset.en:preset.pt}</strong><small>${en?preset.hintEn:preset.hintPt}</small></div></div>`;
 }
 export function categorySuggestionsHTML(type='',lang='pt'){
  const choices=presetCategories(type);

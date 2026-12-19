@@ -1,3 +1,4 @@
+import {appearanceButton,searchButton} from './ui/workspace.js';
 import {merchantCounts,merchantState,merchantLabel,merchantStates} from './admin-merchant-lifecycle.js';
 import {renderAdmin360Overview,renderAdmin360Businesses,renderAdmin360Members,renderAdmin360Licenses,renderAdmin360Plans,renderAdmin360Finance,renderAdmin360Audit,renderAdmin360Security} from './supabase-admin-360.js';
 import {ADMIN_TABS,adminSummary,licenseState,matchAdminBusiness} from './supabase-admin-model.js';
@@ -41,7 +42,7 @@ export function renderUbuntuAdminShell(account){
   '<div class="pronto-admin-sidebar-bottom"><span class="pronto-admin-secure">Acesso protegido</span>'+
   '<button type="button" class="secondary" id="pronto-admin-logout">Terminar sessão</button></div></aside>'+
   '<div class="pronto-admin-workspace"><header class="pronto-admin-topbar"><div><span>UBUNTU SERVICE</span><h1>Administração Pronto POS</h1><p class="pronto-admin-scope">Gestão central da plataforma · Super Admin</p></div>'+
-  '<div class="pronto-admin-top-actions"><label class="pronto-admin-search" id="pronto-admin-search-wrap" hidden><span class="pronto-admin-sr-only">Pesquisar comerciantes</span><input id="pronto-admin-search" autocomplete="off" placeholder="Pesquisar comerciante ou contacto"></label><span class="pronto-admin-live" id="pronto-admin-connection" role="status" data-state="waiting">A consultar dados</span>'+
+  '<div class="pronto-admin-top-actions">'+searchButton()+appearanceButton()+'<label class="pronto-admin-search" id="pronto-admin-search-wrap" hidden><span class="pronto-admin-sr-only">Pesquisar comerciantes</span><input id="pronto-admin-search" autocomplete="off" placeholder="Pesquisar comerciante ou contacto"></label><span class="pronto-admin-live" id="pronto-admin-connection" role="status" data-state="waiting">A consultar dados</span>'+
   '<button type="button" class="secondary" id="pronto-admin-refresh">Actualizar dados</button></div></header>'+
   '<main class="pronto-admin-main"><div id="pronto-admin-message" role="status" aria-live="polite"></div>'+
   '<div id="pronto-admin-content"></div></main></div></div>';

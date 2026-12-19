@@ -49,7 +49,7 @@ export function renderPharmacyTrace(snapshot,{from='',to='',role='stock'}={}){
   '<td>'+esc(e.product_name)+'</td><td>'+esc(e.lot_number||'—')+'</td>'+
   '<td>'+esc(qty(e.quantity))+'</td><td>'+esc(e.requires_prescription?'Receita validada':'Sem marcação de receita')+'</td>'+
   '<td>'+esc(e.approved_by||'—')+'</td></tr>').join('');
- return '<div class="shop-two"><section class="shop-box"><h3>💊 Rastreabilidade farmacêutica</h3>'+
+ return '<div class="shop-two"><section class="shop-box"><h3>Rastreabilidade farmacêutica</h3>'+
    '<p class="shop-help">Movimentos e lotes da filial actual. O bloqueio preventivo impede novas vendas e transferências do lote identificado, sem eliminar o stock físico. Não substitui o procedimento de recolha oficial.</p>'+
    '<form data-shop-form="pharmacy_trace_filter" class="shop-form">'+
    '<label>Desde<input type="date" name="from" value="'+esc(from||snapshot.from)+'" required></label>'+

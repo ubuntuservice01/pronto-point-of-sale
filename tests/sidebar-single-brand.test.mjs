@@ -13,7 +13,7 @@ test('Merchant sidebar does not duplicate the Pronto POS brand',()=>{
  assert.doesNotMatch(markup.split('</aside>')[0],/<img|Pronto POS/);
  assert.doesNotMatch(markup,/shop-sidebar-brand/);
  assert.match(markup,/shop-sidebar-top/);
- assert.match(markup,/MENU DO NEGÓCIO/);
+ assert.match(markup,/Menu do negócio/);
  assert.match(markup,/data-shop-sidebar-collapse/);
  assert.match(markup,/<div class=\"shop-workspace\"><header class=\"shop-header\">/);
  assert.equal((html.match(/<img src=\"\/icon\.svg\"/g)||[]).length,1,'brand visible only in primary header');

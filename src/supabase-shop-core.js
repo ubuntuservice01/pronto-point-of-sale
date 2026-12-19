@@ -4,7 +4,8 @@ export {allowsFractionalSale,quantityFromValueCents,saleQuantityLabel};
 export const PAYMENT_METHODS=['cash','mpesa','emola','transfer','bank'];
 export const UNIT_OPTIONS=['un','m','m²','kg','g','l','ml','caixa','pacote','saco','rolo','par','conjunto'];
 export const INTEGER_UNITS=['un','caixa','pacote','saco','rolo','par','conjunto'];
-export const MONEY=(cents)=>new Intl.NumberFormat('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(cents/100)+' MT';
+const moneyFormat=new Intl.NumberFormat('pt-PT',{useGrouping:'always',minimumFractionDigits:2,maximumFractionDigits:2});
+export const MONEY=cents=>moneyFormat.format(cents/100)+' MT';
 export const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 export function toCents(raw){
  const s=String(raw??'').trim().replace(/\.(?=\d{3}(?:[.,]|$))/g,'').replace(',','.');

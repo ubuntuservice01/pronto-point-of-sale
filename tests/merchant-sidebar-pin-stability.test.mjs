@@ -76,7 +76,9 @@ test('Merchant header keeps a single brand, accessible profile and existing acco
  const html=shell();
  assert.match(html,/class="shop-header"/);
  assert.match(html,/class="shop-profile-avatar"/);
- assert.match(html,/class="shop-profile-caption">dono@exemplo.co.mz/);
+ assert.match(html,/class="shop-profile-caption">dono</);
+ assert.match(html,/class="shop-profile-identity"><strong>dono@exemplo.co.mz/);
+ assert.match(html,/Perfil do utilizador/);
  assert.match(html,/data-shop-logout/);
  assert.match(html,/data-shop-notifications/);
  assert.match(html,/data-shop-clock/);

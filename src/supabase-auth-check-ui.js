@@ -1,3 +1,4 @@
+import {appearanceButton} from './ui/workspace.js';
 import {establishmentFields,bindEstablishment,establishmentType} from './establishment.js';
 import {mountSoftwareManual} from './software-manual.js';
 import {mountSoftwareAbout} from './software-memory.js';
@@ -28,16 +29,10 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   root.innerHTML='<section class="login-shell pronto-auth-test">'+
    '<div class="pronto-login-layout">'+
     '<div class="pronto-login-left">'+
-     '<div class="login-brand">'+
-      '<div class="pronto-brand-row"><img src="/icon.svg" alt="" width="54" height="54">'+
-       '<div><h1>Pronto <span>POS</span></h1><p>Menos complicações, mais negócio.</p></div></div>'+
-     '</div>'+
+     '<header class="ui-auth-top"><div class="pronto-brand-row"><img src="/icon.svg" alt="" width="32" height="32"><h1>Pronto POS</h1></div>'+appearanceButton()+'</header>'+
      '<div class="panel login-panel">'+content+'</div>'+
      '<footer>Um sistema da Ubuntu Service, Lda.</footer>'+
     '</div>'+
-    '<aside class="pronto-login-right" aria-label="Antes e depois de usar o Pronto POS">'+
-     '<img src="/login-antes-depois.webp" alt="Antes: comerciante com caderno molhado pela chuva. Depois: comerciante feliz a confirmar uma venda no Pronto POS." loading="eager" decoding="async">'+
-    '</aside>'+
    '</div>'+
   '</section>';
  };
@@ -202,24 +197,21 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
  };
  const form=()=>{
   if(staffWaitTimer){clearInterval(staffWaitTimer);staffWaitTimer=null;}
-  shell('<div class="pronto-login-heading"><span class="pronto-login-eyebrow">Acesso à sua loja</span>'+
-   '<h2>Bem-vindo</h2>'+
-   '<p>Entre para gerir a sua loja com facilidade.</p></div>'+
+  shell('<div class="pronto-login-heading"><h2>Entrar na conta</h2></div>'+
   '<form id="pronto-auth-check-form">'+
    '<label for="pronto-login-email">E-mail ou número de telemóvel</label>'+
-   '<div class="pronto-field"><span class="pronto-field-icon" aria-hidden="true">✉</span>'+
+   '<div class="pronto-field">'+
     '<input id="pronto-login-email" type="text" name="email" placeholder="84 123 4567 ou email@exemplo.co.mz" autocomplete="username" maxlength="254" required></div>'+
    '<label for="pronto-login-password">Palavra-passe</label>'+
-   '<div class="pronto-field"><span class="pronto-field-icon" aria-hidden="true">♧</span>'+
+   '<div class="pronto-field">'+
     '<input id="pronto-login-password" type="password" name="password" placeholder="Introduza a sua palavra-passe" autocomplete="current-password" maxlength="200" required>'+
     '<button type="button" id="pronto-toggle-password" class="pronto-password-toggle" aria-label="Mostrar palavra-passe" aria-pressed="false">Mostrar</button></div>'+
    '<div class="pronto-login-helpers"><button type="button" class="pronto-recovery-link" id="recovery-request">Esqueceu-se da palavra-passe?</button></div>'+
    '<p id="pronto-auth-check-error" role="alert" aria-live="polite"></p>'+
-   '<button class="primary full pronto-login-submit" type="submit">Entrar <span aria-hidden="true">→</span></button>'+
+   '<button class="primary full pronto-login-submit" type="submit">Entrar</button>'+
   '</form>'+
   '<button type="button" class="secondary full" id="pronto-show-register">Registar o meu negócio · 10 dias grátis</button>'+
-  '<a class="pronto-learn-more" href="/apresentacao/index.html">Conheça as vantagens e os planos do Pronto POS →</a>'+
-  '<div class="pronto-login-security"><span aria-hidden="true">✓</span> Acesso seguro para proprietários e colaboradores.</div>');
+  '<a class="pronto-learn-more" href="/apresentacao/index.html">Consultar planos</a>');
   root.querySelector('#pronto-show-register').onclick=()=>registration(false);
   root.querySelector('#recovery-request').onclick=()=>beginRecovery(null);
   root.querySelector('#pronto-toggle-password').onclick=()=>{

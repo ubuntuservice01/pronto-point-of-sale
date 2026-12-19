@@ -12,17 +12,17 @@ const report=(start,gross,salesCount)=>({start,totals:{gross,salesCount}});
 const actual=()=>getPinKPIs({today:report(day,35000,3),month:report(day.slice(0,8)+'01',246000,17),
  userId:U,businessId:B,branchId:R,shopName:'Peixaria Isa',role:'owner'});
 
-test('PIN scene uses the brand, five digits, city landscape, Mozambique map and requested footer',()=>{
+test('PIN shows the brand and five digits without decorative scenery',()=>{
  const markup=pinScreen({mode:'unlock',email:'vendedor@exemplo.co.mz'});
- assert.match(markup,/pin-city-landscape/);
- assert.match(markup,/Moçambique/);
+ assert.doesNotMatch(markup,/pin-city-landscape/);
+ assert.match(markup,/pronto-pin-brand/);
  assert.match(file('src/pin-city.css'),/\.pronto-pin-backdrop\.pin-city-theme/);
  assert.match(markup,/Ecrã bloqueado/);
  assert.match(markup,/Desbloquear/);
- assert.match(markup,/Ubuntu Service Limitada/);
+
  assert.doesNotMatch(markup,/Ubuntu Servers/);
  assert.equal(PIN_FOOTER_TEXT,'Plataforma desenvolvida pela Ubuntu Service Limitada — Criando pontes entre o físico e o digital.');
- assert.match(markup,/Criando pontes entre o físico e o digital/);
+
  assert.equal((markup.match(/data-pin-key=/g)||[]).length,12);
  assert.equal((markup.match(/<span><\/span>/g)||[]).length,5);
  assert.equal(PIN_IDLE_MS,600000);
@@ -65,14 +65,12 @@ test('Daily and monthly figures are actual branch aggregates, not mocked display
  assert.equal(validatePinKPIs(k,U),k);
  const html=pinScreen({metrics:k});
  assert.match(html,/350,00 MT/);
- assert.match(html,/2460,00 MT/);
+ assert.match(html,/2\s460,00 MT/);
  assert.match(html,/Vendas de hoje/);
  assert.match(html,/Vendas deste mês/);
  assert.match(html,/Transacções hoje/);
  assert.match(html,/Transacções deste mês/);
- assert.match(html,/pin-city-mobile-kpis/);
- assert.match(html,/Vendas hoje/);
- assert.match(html,/Este mês/);
+ assert.equal((html.match(/data-pin-kpi/g)||[]).length,4);
  assert.match(html,/data-pin-kpi="month"/);
  assert.doesNotMatch(html,/▁ ▂ ▃|pin-city-steps/);
 });
@@ -90,8 +88,7 @@ test('No invented figures: missing permissions/data, other users, prior days or 
  clearPinKPIs(U);
  assert.equal(readPinKPIs(U),null);
  const html=pinScreen();
- assert.match(html,/data-pin-kpi="today">—<\/strong>/);
- assert.match(html,/data-pin-kpi="month">—<\/strong>/);
+ assert.doesNotMatch(html,/data-pin-kpi/);
  assert.doesNotMatch(html,/9999,00|100000,00/);
 });
 
@@ -112,21 +109,14 @@ test('Scoped KPIs refresh only while unlocked and are cleared on owner logout, r
  updatePinCityBackdrop(screen,actual());
 });
 
-test('Background image, isolated styles and PWA assets are wired',()=>{
+test('Scoped PIN styles avoid wallpaper on slow connections',()=>{
  const css=file('src/pin-city.css');
  const index=file('index.html');
  const sw=file('public/sw.js');
- assert.match(css,/url\('\/pin-city-bg\.webp'\)/);
- assert.match(css,/backdrop-filter:blur/);
- assert.match(css,/pin-city-landscape/);
- assert.match(css,/pin-city-footer/);
- assert.match(css,/flex-direction:column/);
- assert.match(css,/margin:30px auto 0/);
- assert.doesNotMatch(css,/\.pin-city-footer\{position:absolute/);
- assert.doesNotMatch(css,/@keyframes|animation:\s*pin-/);
- assert.match(css,/@media\(max-width:550px\)/);
- assert.match(css,/pin-city-mobile-kpis/);
+ assert.doesNotMatch(css,/pin-city-bg|backdrop-filter:blur|@keyframes/);
+ assert.match(css,/var\(--superficie\)/);
+ assert.match(css,/min-height:44px/);
  assert.match(index,/href="\/src\/pin-city\.css"/);
  assert.match(sw,/\/src\/pin-city-ui\.js/);
- assert.match(sw,/\/pin-city-bg\.webp/);
+ assert.doesNotMatch(sw,/\/pin-city-bg\.webp/);
 });

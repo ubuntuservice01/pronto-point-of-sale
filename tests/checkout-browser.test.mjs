@@ -101,21 +101,21 @@ test('Chrome UI: payment buttons keep product search and checkout mounted', { sk
    await cdp.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:rect.x,y:rect.y,button:'left',clickCount:1});
    return evalJS('(() => ({selected:document.querySelector(' + JSON.stringify(selector) + ')?.getAttribute("aria-pressed"),sameSearch:window.__posSearch===document.querySelector("#search"),sameCheckout:window.__posCheckout===document.querySelector("#sale-cart")}))()');
   }
-  // Payment brands must remain visible with selected styles (not generic green).
+  // The selected method uses the same accessible accent across payment providers.
   assert.equal((await clickMethod('mpesa')).selected,'true');
   // Browser scheduling can delay the last animation frame even beyond 210 ms.
   for(let i=0;i<20;i++){
-   if(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=mpesa]")).backgroundColor')==='rgb(230, 0, 0)')break;
+   if(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=mpesa]")).backgroundColor')==='rgb(224, 239, 233)')break;
    await wait(80);
   }
-  assert.equal(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=mpesa]")).backgroundColor'),'rgb(230, 0, 0)');
+  assert.equal(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=mpesa]")).backgroundColor'),'rgb(224, 239, 233)');
   assert.equal((await clickMethod('emola')).selected,'true');
   for(let i=0;i<20;i++){
-   if(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=emola]")).backgroundColor')==='rgb(245, 130, 32)')break;
+   if(await evalJS('(() => {const s=getComputedStyle(document.querySelector("[data-quick-payment=emola]"));return s.backgroundColor==="rgb(224, 239, 233)" && s.color==="rgb(0, 108, 85)";})()'))break;
    await wait(80);
   }
-  assert.equal(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=emola]")).backgroundColor'),'rgb(245, 130, 32)');
-  assert.equal(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=emola]")).color'),'rgb(32, 43, 53)');
+  assert.equal(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=emola]")).backgroundColor'),'rgb(224, 239, 233)');
+  assert.equal(await evalJS('getComputedStyle(document.querySelector("[data-quick-payment=emola]")).color'),'rgb(0, 108, 85)');
   for (const key of ['emola','mpesa','transfer','mixed','cash','credit','mixed','emola','cash']) {
    const result = await clickMethod(key);
    assert.equal(result.selected,'true',key);
