@@ -134,3 +134,41 @@ test('Ubuntu Super Administrator is proven only by the protected RPC, even witho
  await identity.signOut();
  await assert.rejects(()=>identity.account(),/supabase_unauthorized/);
 });
+
+test('Thermal layout is read and written per business and sales metadata is opt-in and branch scoped',async()=>{
+ const api=mock();
+ let saved=null,fields='';
+ const fetchImpl=async (url,options)=>{
+  const {pathname,searchParams}=new URL(url);
+  if(pathname==='/rest/v1/pronto_sale_receipt_preferences'){
+   if(options.method==='POST'){
+    assert.equal(searchParams.get('on_conflict'),'business_id');
+    saved=JSON.parse(options.body);
+    return json(200,[saved]);
+   }
+   assert.match(searchParams.get('select'),/thermal_layout/);
+   return json(200,searchParams.get('business_id')==='eq.'+saved?.business_id?[saved]:[]);
+  }
+  if(pathname==='/rest/v1/pronto_sales'){
+   assert.equal(searchParams.get('business_id'),'eq.'+B);
+   assert.equal(searchParams.get('branch_id'),'eq.'+C);
+   assert.equal(searchParams.get('id'),'eq.'+A);
+   fields=searchParams.get('select');
+   return json(200,[{id:A}]);
+  }
+  return api.fetchImpl(url,options);
+ };
+ const identity=createProntoIdentity({...prontoSupabaseConfig,fetchImpl});
+ await identity.signIn('cashier@example.com','correct-password');
+ assert.equal((await identity.saleReceiptPreferences(B)).layout,'standard');
+ const data={layout:'retail',paperFormat:'80',showLogo:false,footerNote:'Obrigado'};
+ assert.deepEqual(await identity.saveSaleReceiptPreferences(B,data),data);
+ assert.equal(saved.thermal_layout,'retail');
+ assert.deepEqual(await identity.saleReceiptPreferences(B),data);
+ assert.equal((await identity.saleReceiptPreferences(C)).layout,'standard');
+ await identity.saleReceiptInfo(B,C,A);
+ assert.doesNotMatch(fields,/customer|vat_amount_cents/);
+ await identity.saleReceiptInfo(B,C,A,{retail:true});
+ assert.match(fields,/customer_name_snapshot,net_subtotal_cents,vat_amount_cents/);
+ assert.doesNotMatch(fields,/phone|fiscal_snapshot/);
+});

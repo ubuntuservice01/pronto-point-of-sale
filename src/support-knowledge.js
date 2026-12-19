@@ -65,6 +65,8 @@ export const supportTopics=[
   'Abra «Pedidos do balcão» e consulte as entregas pendentes. O caixa marca o produto como entregue. Se um pedido já entregue for cancelado, o atendimento indica o motivo e um responsável pode rever a ocorrência. Para um pedido de cozinha ainda em preparação, um proprietário ou gerente pode cancelar com motivo.'],
  ['cotacao','Preparar uma cotação','cotação|cotações|orçamento|imprimir cotação|guardar cotação',
   'Em «Vender», adicione os artigos e escolha o cliente, se necessário. No telemóvel, toque em «Ver venda». Escolha «Cotação» e depois «Imprimir / Guardar PDF». O carrinho fica disponível e o stock mantém-se.',['vender','impressao']],
+ ['talao-supermercado','Modelo Supermercado','modelo de talão|modelo supermercado|talão supermercado|talão compacto|mudar talão',
+  'Como proprietário, abra «Definições → Talões e impressão». Em «Modelo do talão térmico», escolha «Supermercado». Seleccione o rolo de 58 ou 80 mm, confira a pré-visualização e toque em «Guardar talões». Para voltar, escolha «Padrão» e guarde. O papel A4 mantém o seu formato.',['impressao','alinhamento','marca']],
  ['impressao','Imprimir talão ou recibo','imprimir|impressora|impressão|recibo|talão|80 mm|58 mm|pos 80c|a4',
   'Como proprietário, abra «Definições → Talões e impressão». Na aplicação Windows, escolha a térmica e o formato do rolo e toque em «Guardar neste computador». Use «Imprimir teste» para abrir a janela normal. Depois de concluir a venda, «Imprimir recibo» usa a impressora guardada na aplicação Windows. No navegador, abre a janela de impressão.'],
  ['alinhamento','Talão cortado ou desalinhado','talão torto|recibo cortado|centralizar|posição talão|esquerda direita|margens|alinhamento',

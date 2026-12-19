@@ -14,7 +14,16 @@ const integer=x=>Number.isSafeInteger(Number(x))&&Number(x)>=0;
 const formatDate=stamp=>new Intl.DateTimeFormat('pt-PT',{
  timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'
 }).format(stamp);
-export function confirmedSaleReceipt({request,result,products,shop,branch,seller,at=new Date(),referenceDate=at}){
+// Only use customer and tax values from the confirmed sale. Never reconstruct an old tax rate.
+function receiptDetails(sale,total){
+ if(!sale||Number(sale.total_cents)!==total)return {};
+ const customer=String(sale.customer_name_snapshot||'').trim()||(sale.customer_id===null?'Cliente ocasional':'');
+ const netCents=Number(sale.net_subtotal_cents),vatCents=Number(sale.vat_amount_cents);
+ if(sale.net_subtotal_cents==null||!integer(netCents)||!integer(vatCents)||vatCents<=0||netCents+vatCents!==total)
+  return {customer};
+ return {customer,netCents,vatCents};
+}
+export function confirmedSaleReceipt({request,result,storedSale,products,shop,branch,seller,at=new Date(),referenceDate=at}){
  if(!result||typeof result.sale_id!=='string'||!result.sale_id||
   !request||!Array.isArray(request.items)||!request.items.length)throw Error('sale_not_confirmed');
  const catalog=new Map((products||[]).map(p=>[p.id,p]));
@@ -36,6 +45,7 @@ export function confirmedSaleReceipt({request,result,products,shop,branch,seller
   Math.max(0,Number(request.cash_received_cents||0)-(payments.find(x=>x.name==='Dinheiro')?.cents||0));
  return {id:result.sale_id,reference:saleReference(result.sale_id,referenceDate),date:formatDate(at),shop:String(shop||'Loja'),
   branch:String(branch||''),seller:String(seller||''),items,subtotal,discount,total,
+  ...receiptDetails(storedSale?.id===result.sale_id?storedSale:null,total),
   payments,cashReceived:Number(request.cash_received_cents||0),change,
   credit:Boolean(result.debt_id||request.due_on),duplicate:Boolean(result.duplicate)};
 }
@@ -53,12 +63,42 @@ export function savedSaleReceipt({sale,items,payments,shop,branch,seller='',sett
  const allocations=payments.map(row=>({name:methods[row.method]||String(row.method),cents:Number(row.amount_cents)}));
  if(allocations.some(row=>!integer(row.cents)))throw Error('receipt_amount_invalid');
  return {id:sale.id,reference:saleReference(sale.id,stamp),date:formatDate(stamp),shop,branch,seller,items:lines,subtotal,discount,total,
-  payments:allocations,cashReceived:settlement?.cashReceived??null,change:settlement?.change??null,
+  ...receiptDetails(sale,total),payments:allocations,cashReceived:settlement?.cashReceived??null,change:settlement?.change??null,
   duplicate:settlement?.duplicate===true,credit:sale.method==='credit',historical:!settlement,refunded:sale.status==='refunded'};
 }
+function retailMarkup(r,{b,logoUrl,preferences,example,scaled}){
+ const pair=(key,value,cls='')=>'<div class="slip-line '+cls+'"><span>'+esc(key)+'</span><b>'+esc(value)+'</b></div>';
+ const number=cents=>MONEY(cents).replace(/ MT$/,'');
+ const rows=r.items.map(p=>'<tr><td>'+esc(p.name)+'<small>'+number(p.unitCents)+' MT'+(p.unit?' / '+esc(p.unit):'')+'</small></td>'+
+  '<td>'+esc(quantity.format(p.qty))+(p.unit?' '+esc(p.unit):'')+'</td><td>'+number(p.lineCents)+'</td></tr>').join('');
+ const tax=r.vatCents>0&&r.netCents>=0&&r.netCents+r.vatCents===r.total;
+ const wide=Math.max(r.subtotal,r.cashReceived||0)>=1000000;
+ const cash=r.cashReceived!=null&&r.change!=null&&r.payments.some(p=>p.name==='Dinheiro');
+ return '<div class="pronto-receipt-content receipt-retail'+(wide?' slip-wide':'')+'">'+(scaled?'<div class="pronto-receipt-scale">':'')+
+  '<header><div class="slip-brand">'+(preferences.showLogo&&logoUrl?'<img class="pronto-receipt-brand-logo" src="'+esc(logoUrl)+'" alt="Logótipo do negócio">':'')+
+  '<strong>'+esc(b.displayName)+'</strong></div>'+
+  (b.address?'<p>'+esc(b.address)+'</p>':'')+
+  (b.nuit||b.phone?'<p>'+[b.nuit?'NUIT: '+esc(b.nuit):'',b.phone?'Tel. '+esc(b.phone):''].filter(Boolean).join(' · ')+'</p>':'')+
+  (b.email?'<p>'+esc(b.email)+'</p>':'')+'</header>'+
+  '<div class="slip-reference">'+pair(example?'Teste de impressão':'Talão de venda',r.reference||'')+
+  pair(r.branch||'Data',r.date)+(r.customer?pair('Cliente',r.customer,'slip-customer'):'')+'</div>'+
+  '<table><thead><tr><th scope="col">Produto</th><th scope="col">Qtd.</th><th scope="col">Total (MT)</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+  '<div class="slip-summary"><div class="slip-duo">'+pair('Subtotal',number(r.subtotal))+pair('Desconto',number(r.discount))+'</div>'+
+  (tax?'<div class="slip-duo">'+pair('Sem IVA',number(r.netCents))+pair('IVA incl.',number(r.vatCents))+'</div>':'')+
+  pair('TOTAL',MONEY(r.total),'slip-total')+
+  r.payments.map(p=>pair(p.name,MONEY(p.cents))).join('')+
+  (cash?'<div class="slip-duo">'+pair('Recebido',number(r.cashReceived))+pair('Troco',number(r.change))+'</div>':'')+
+  (r.credit?'<p>'+(r.historical?'Venda a crédito.':'Venda a crédito — pagamento pendente.')+'</p>':'')+
+  (r.refunded?'<p>Venda devolvida.</p>':'')+'</div>'+
+  (r.seller?pair('Operador',r.seller,'slip-operator'):'')+
+  '<footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span>'+
+  '<p>'+(example?'Exemplo · ':'')+'Sem valor fiscal.</p></footer>'+(scaled?'</div>':'')+'</div>';
+}
+
 export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=false,scaled=false,a4=false}={}){
  const b=normalizeDocumentBranding(branding,r.shop);
  const preferences=normalizeSaleReceiptPreferences(receiptPreferences);
+ if(!a4&&preferences.layout==='retail')return retailMarkup(r,{b,logoUrl,preferences,example,scaled});
  const rows=a4?r.items.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(quantity.format(p.qty))+(p.unit?' '+esc(p.unit):'')+'</td><td>'+MONEY(p.unitCents)+'</td><td>'+MONEY(p.lineCents)+'</td></tr>').join(''):r.items.map(p=>'<tr><td>'+esc(p.name)+'<small>'+esc(quantity.format(p.qty))+' × '+MONEY(p.unitCents)+(p.unit?' / '+esc(p.unit):'')+'</small></td>'+
   '<td>'+MONEY(p.lineCents)+'</td></tr>').join('');
  const pay=r.payments.map(p=>'<div><span>'+esc(p.name)+'</span><strong>'+MONEY(p.cents)+'</strong></div>').join('');

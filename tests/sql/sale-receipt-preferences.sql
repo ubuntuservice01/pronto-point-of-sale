@@ -24,7 +24,15 @@ begin
   insert into public.pronto_sale_receipt_preferences(business_id) values(v_business);
   if (select paper_format from public.pronto_sale_receipt_preferences where business_id=v_business)
     is distinct from '80' then raise exception 'missing thermal default'; end if;
-  insert into public.pronto_sale_receipt_preferences values(v_business,'a4',false,'Volte sempre')
+  if (select thermal_layout from public.pronto_sale_receipt_preferences where business_id=v_business)
+    is distinct from 'standard' then raise exception 'wrong default layout'; end if;
+  update public.pronto_sale_receipt_preferences set thermal_layout='retail' where business_id=v_business;
+  begin
+    update public.pronto_sale_receipt_preferences set thermal_layout='invalid' where business_id=v_business;
+    raise exception 'invalid thermal layout accepted';
+  exception when check_violation then null;
+  end;
+  insert into public.pronto_sale_receipt_preferences(business_id,paper_format,show_logo,footer_note) values(v_business,'a4',false,'Volte sempre')
     on conflict(business_id) do update set
       paper_format=excluded.paper_format,show_logo=excluded.show_logo,footer_note=excluded.footer_note;
   begin
@@ -35,9 +43,9 @@ begin
 
   perform set_config('request.jwt.claim.sub',v_cashier::text,true);
   if not exists(select 1 from public.pronto_sale_receipt_preferences
-    where business_id=v_business and paper_format='a4' and not show_logo and footer_note='Volte sempre')
+    where business_id=v_business and paper_format='a4' and thermal_layout='retail' and not show_logo and footer_note='Volte sempre')
     then raise exception 'cashier cannot load settings'; end if;
-  update public.pronto_sale_receipt_preferences set paper_format='58' where business_id=v_business;
+  update public.pronto_sale_receipt_preferences set paper_format='58',thermal_layout='standard' where business_id=v_business;
   if found then raise exception 'cashier changed preferences'; end if;
 
   perform set_config('request.jwt.claim.sub',v_other_owner::text,true);

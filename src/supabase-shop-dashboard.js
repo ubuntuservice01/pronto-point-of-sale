@@ -1079,11 +1079,15 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }catch{change.textContent='Indique um valor de dinheiro válido.';}
  };
  const receiptSettingsOpen=()=>grant.role==='owner'&&view==='settings'&&settingsSection==='taloes'&&Boolean(receiptPreferences);
- const makeReceiptPreview=form=>({
-  receipt:sampleSaleReceipt(grant.name,branches.find(branch=>branch.id===branchId)?.name||''),
-  branding,logoUrl:brandLogoUrl,receiptPreferences:receiptSettingsFromForm(form),
-  ...readWindowsReceiptLayout(root.querySelector('[data-windows-print-settings]'))
- });
+ const makeReceiptPreview=form=>{
+  const preferences=receiptSettingsFromForm(form);
+  const device=readWindowsReceiptLayout(root.querySelector('[data-windows-print-settings]'));
+  const layout=(device.paperFormat||preferences.paperFormat)==='a4'?'standard':preferences.layout;
+  return {
+   receipt:sampleSaleReceipt(grant.name,branches.find(branch=>branch.id===branchId)?.name||'',layout),
+   branding,logoUrl:brandLogoUrl,receiptPreferences:preferences,...device
+  };
+ };
  const updateReceiptPreview=()=>{
   const form=root.querySelector('#shop-receipt-settings-form');
   const preview=form?.querySelector('#shop-receipt-settings-preview');
@@ -1100,7 +1104,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   catch{showMessage('Não foi possível abrir a impressão. Podes tentar novamente em Vendas recentes.',true);}
  };
  const loadSavedReceipt=async(saleId,settlement=null)=>{
-  const stored=await client.saleReceipt(grant.id,branchId,saleId);
+  const stored=await client.saleReceipt(grant.id,branchId,saleId,{signal,retail:receiptPreferences?.layout==='retail'});
   return savedSaleReceipt({...stored,
    shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',
    seller:stored.sale.seller_id===account.userId?account.email:'',settlement});
@@ -1126,21 +1130,30 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    catch{/* Sale was committed; the held cart may require manual removal. */}
    resumedHoldId=null;
   }
-  try{await refresh();}catch{render();}
-  if(signal.aborted||accessBlocked||client.isScreenLocked?.())return;
+  // Fetch optional receipt details alongside the usual refresh, without retrying the sale.
+  const business=grant.id,branch=branchId;
+  const readDetails=async()=>{
+   if(wasRepeated||receiptPreferences?.layout!=='retail'||!client.saleReceiptInfo)return null;
+   try{
+    return await client.saleReceiptInfo(business,branch,result.sale_id,
+     {retail:true,signal:AbortSignal.timeout?.(4000)||signal});
+   }catch{return null;}
+  };
+  const [storedSale]=await Promise.all([readDetails(),refresh().catch(()=>render())]);
+  if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==business||branchId!==branch)return;
   let receipt;
   try{
    if(wasRepeated){
     receipt=await loadSavedReceipt(result.sale_id,{duplicate:true,cashReceived,change:cashChange});
     confirmCustomer({total:receipt.total,credit:receipt.credit,received:cashReceived,change:cashChange});
    }else{
-    let createdAt=data?.sales.find(sale=>sale.id===result.sale_id)?.date||null;
+    let createdAt=storedSale?.created_at||data?.sales.find(sale=>sale.id===result.sale_id)?.date||null;
     if(!Number.isFinite(Date.parse(createdAt))&&typeof client.saleCreatedAt==='function'){
      try{createdAt=await client.saleCreatedAt(grant.id,branchId,result.sale_id);}
      catch{/* The reference can be recovered from the recorded sale in the history. */}
     }
     const stamp=Number.isFinite(Date.parse(createdAt))?new Date(createdAt):null;
-    receipt=confirmedSaleReceipt({request,result,products:receiptProducts,
+    receipt=confirmedSaleReceipt({request,result,storedSale,products:receiptProducts,
      shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',seller:account.email,
      at:stamp||undefined,referenceDate:stamp});
    }
@@ -4171,7 +4184,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   onReceipt:async(result,initial,isCurrent,{signal:requestSignal})=>{
    const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences},shop=grant.name,
     branch=branches.find(b=>b.id===initial.branchId)?.name||'',seller=account.email;
-   const stored=await client.saleReceipt(initial.businessId,initial.branchId,result.sale_id,{signal:requestSignal});
+   const stored=await client.saleReceipt(initial.businessId,initial.branchId,result.sale_id,
+    {signal:requestSignal,retail:printOptions.receiptPreferences?.layout==='retail'});
    if(!isCurrent())return;
    const receipt=savedSaleReceipt({...stored,shop,branch,seller:stored.sale.seller_id===initial.userId?seller:'',
     settlement:{cashReceived:result.method==='cash'?result.total_cents+result.change_cents:null,change:result.change_cents,duplicate:result.duplicate}});

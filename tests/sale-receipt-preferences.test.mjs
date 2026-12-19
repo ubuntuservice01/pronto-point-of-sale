@@ -73,3 +73,51 @@ test('A4 uses full article grid without changing thermal receipt markup',()=>{
  assert.match(a4,/<th>Descrição<\/th><th>Qtd\.<\/th><th>P\. unitário<\/th><th>Total<\/th>/);
  assert.match(a4,/não substitui documento fiscal/);assert.match(a4,/Troco/);
 });
+
+test('Supermercado is opt-in per business, keeps A4 unchanged and previews the thermal sample',()=>{
+ const retail=normalizeSaleReceiptPreferences({thermal_layout:'retail',paper_format:'58',show_logo:false,footer_note:'Volte sempre'});
+ assert.deepEqual(retail,{layout:'retail',paperFormat:'58',showLogo:false,footerNote:'Volte sempre'});
+ for(const raw of [null,{}, {layout:'constructor'},{thermal_layout:'other'}])
+  assert.equal(normalizeSaleReceiptPreferences(raw).layout,'standard');
+ const settings=renderSaleReceiptSettings({businessName:'Loja',branchName:'Principal',receiptPreferences:retail});
+ for(const value of ['value="retail" selected>Supermercado','0,372 kg','0,218 kg','520,22 MT','71,75','Teste de impressão','Sem valor fiscal.'])
+  assert.ok(settings.includes(value),value);
+ const receipt=sampleSaleReceipt('Loja','Principal');
+ const plain=receiptMarkup(receipt,{a4:true,receiptPreferences:{...retail,layout:'standard'}});
+ assert.equal(receiptMarkup(receipt,{a4:true,receiptPreferences:retail}),plain);
+ assert.doesNotMatch(receiptMarkup(receipt),/receipt-retail|520,22/);
+});
+
+test('Retail receipts use the recorded customer and VAT only for matching sales and totals',async()=>{
+ const {confirmedSaleReceipt,savedSaleReceipt}=await import('../src/ui/pronto-sale-success.js');
+ const sale={id:'a',created_at:'2026-12-19T14:00:00Z',subtotal_cents:12600,discount_cents:1000,total_cents:11600,
+  customer_name_snapshot:'Ana & Filhos',net_subtotal_cents:10000,vat_amount_cents:1600,method:'cash'};
+ const options={request:{items:[{product_id:'p',quantity:0.5}],allocations:[{method:'cash',amount_cents:11600}],cash_received_cents:12000,discount_cents:1000},
+  result:{sale_id:'a',total_cents:11600},products:[{id:'p',name:'Arroz <kg>',unit:'kg',priceCents:25200}],shop:'Loja'};
+ const render=receipt=>receiptMarkup(receipt,{receiptPreferences:{layout:'retail',footerNote:'<script>Volte</script>'}});
+ const markup=render(confirmedSaleReceipt({...options,storedSale:sale}));
+ for(const value of ['Ana &amp; Filhos','Arroz &lt;kg&gt;','0,5 kg','IVA incl.','16,00','116,00 MT','4,00','Troco','&lt;script&gt;Volte'])
+  assert.ok(markup.includes(value),value);
+ assert.doesNotMatch(markup,/<script>|EXEMPLO|520,22/);
+ for(const raw of [undefined,{...sale,id:'b'},{...sale,total_cents:100}]){
+  assert.doesNotMatch(render(confirmedSaleReceipt({...options,storedSale:raw})),/Ana|IVA incl\./);
+ }
+ const reprint=updated=>render(savedSaleReceipt({sale:{...sale,...updated},items:[{snapshot_name:'Arroz',qty:0.5,unit_price_cents:25200,line_total_cents:12600}],
+  payments:[{method:'cash',amount_cents:11600}],shop:'Loja'}));
+ assert.match(reprint({}),/Ana &amp; Filhos/);
+ assert.match(reprint({}),/IVA incl\./);
+ assert.doesNotMatch(reprint({}),/Troco|Recebido/);
+ for(const incomplete of [{vat_amount_cents:1200},{net_subtotal_cents:null},{vat_amount_cents:null}])
+  assert.doesNotMatch(reprint(incomplete),/IVA incl\.|Sem IVA/);
+ assert.match(reprint({customer_name_snapshot:null,customer_id:null}),/Cliente ocasional/);
+});
+
+test('Supermercado retains split payments and the status of credit and returned sales',()=>{
+ const r=sampleSaleReceipt('Loja','Principal');
+ const html=receiptMarkup({...r,credit:true,refunded:true,payments:[{name:'M-Pesa',cents:10000},{name:'e-Mola',cents:5000}]},
+  {receiptPreferences:{layout:'retail',showLogo:false},logoUrl:'/logo.png'});
+ assert.match(html,/M-Pesa.*100,00 MT.*e-Mola.*50,00 MT/);
+ assert.match(html,/pagamento pendente/);
+ assert.match(html,/Venda devolvida/);
+ assert.doesNotMatch(html,/Troco|Recebido|logo\.png/);
+});

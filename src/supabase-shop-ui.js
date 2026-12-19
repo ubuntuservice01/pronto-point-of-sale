@@ -138,7 +138,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
 export const OWNER_SETTINGS_TABS=Object.freeze([
  ['personalizacao','Personalização','Identidade e marca'],
  ['documentos','Documentos','PDF e Excel'],
- ['taloes','Talões e impressão','Papel, logótipo e rodapé'],
+ ['taloes','Talões e impressão','Modelo, papel, logótipo e rodapé'],
  ['ecra-cliente','Ecrã do cliente','Segundo monitor do caixa'],
  ['modulos','Módulos do negócio','Menu da equipa'],
  ['navegacao','Ecrã inicial e atalhos','Preferências por perfil'],

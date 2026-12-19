@@ -207,16 +207,17 @@ body .pronto-pin-controls button:hover{background:var(--suave)}
 #app .ui-stock-filters :is(input,select){width:100%}
 #app .ui-stock-filters button{font-size:13px}
 #app :is(.pronto-table-wrap,.pronto-admin-table-wrap,.ui-table-wrap,.executive-chart-table){overflow:auto;max-height:min(64dvh,760px);scroll-padding-top:48px;background:var(--superficie);border-radius:0;border-color:var(--borda)}
-#app :is(.shop-layout,.pronto-admin-shell,.workspace) table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;color:var(--texto);font-variant-numeric:tabular-nums}
-#app :is(.shop-layout,.pronto-admin-shell,.workspace) table :is(th,td){padding:10px 16px;text-align:left;border:0;border-bottom:1px solid var(--borda);vertical-align:middle;line-height:1.4;background:var(--superficie);color:var(--texto);font-weight:400}
-#app :is(.shop-layout,.pronto-admin-shell,.workspace) table th{background:var(--suave);position:sticky;top:0;z-index:1;font:500 13px/1.4 var(--fonte);color:var(--secundario)}
+/* A receipt preview must use the print stylesheet, including its cell padding and alignment. */
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table:where(:not(.pronto-receipt-content table)){border-collapse:separate;border-spacing:0;width:100%;font-size:14px;color:var(--texto);font-variant-numeric:tabular-nums}
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table:where(:not(.pronto-receipt-content table)) :is(th,td){padding:10px 16px;text-align:left;border:0;border-bottom:1px solid var(--borda);vertical-align:middle;line-height:1.4;background:var(--superficie);color:var(--texto);font-weight:400}
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table:where(:not(.pronto-receipt-content table)) th{background:var(--suave);position:sticky;top:0;z-index:1;font:500 13px/1.4 var(--fonte);color:var(--secundario)}
 #app .shop-layout .ui-catalog :is(th,td):is(:nth-child(3),:nth-child(4),:last-child){text-align:right}
 #app .shop-layout .ui-catalog :is(td,th):nth-child(4){font-weight:500}
 #app .shop-layout .ui-catalog td{padding-block:6px}
 #app .ui-catalog small{display:block;color:var(--secundario);font-weight:400}
 #app .shop-layout .ui-catalog .ui-product{display:grid;width:100%;text-align:left;align-content:center;padding:0;color:var(--texto);border:0;background:none}
 #app .shop-layout .ui-catalog .ui-product:hover strong{text-decoration:underline;color:var(--acento)}
-#app :is(.shop-layout,.pronto-admin-shell,.workspace) table tbody tr:is(:hover,:focus-within) td{background:var(--fundo)}
+#app :is(.shop-layout,.pronto-admin-shell,.workspace) table:where(:not(.pronto-receipt-content table)) tbody tr:is(:hover,:focus-within) td{background:var(--fundo)}
 #app .ui-pagination{padding:12px 16px}
 #app .ui-pagination span{margin-right:auto;font-size:13px;color:var(--secundario)}
 #app .shop-layout .ui-empty{padding:28px 16px;color:var(--secundario);text-align:center}

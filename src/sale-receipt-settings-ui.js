@@ -4,9 +4,19 @@ import {thermalReceiptGeometry,thermalGeometryStyle,thermalPrintableArea} from '
 import {windowsReceiptPrinter} from './ui/pronto-windows-print.js';
 import {esc} from './supabase-shop-core.js';
 import {receiptMarkup} from './ui/pronto-sale-success.js';
-import {normalizeSaleReceiptPreferences,RECEIPT_PAPER_LABELS} from './sale-receipt-preferences.js';
+import {normalizeSaleReceiptPreferences,RECEIPT_PAPER_LABELS,RECEIPT_THERMAL_LAYOUTS} from './sale-receipt-preferences.js';
 
-export function sampleSaleReceipt(shop,branch){
+export function sampleSaleReceipt(shop,branch,layout='standard'){
+ if(layout==='retail')return {
+  id:'EXEMPLO',reference:'EXEMPLO',date:'19/12/2026, 17:28',shop,branch,seller:'Caixa 02',customer:'Cliente ocasional',
+  items:[
+   {name:'Queijo mozzarella',qty:0.372,unit:'kg',unitCents:95000,lineCents:35340},
+   {name:'Snack de cebola',qty:1,unit:'un',unitCents:6000,lineCents:6000},
+   {name:'Carne moída',qty:0.218,unit:'kg',unitCents:49000,lineCents:10682}
+  ],
+  subtotal:52022,discount:0,netCents:44847,vatCents:7175,total:52022,
+  payments:[{name:'Dinheiro',cents:52022}],cashReceived:52022,change:0
+ };
  return {id:'EXEMPLO',reference:saleReference('EXEMPLO','2026-01-01T08:00:00Z'),date:'01/01/2026, 10:00',shop,branch,seller:'',
   items:[{name:'Produto de exemplo',qty:2,unit:'un',unitCents:7500,lineCents:15000}],
   subtotal:15000,discount:0,total:15000,payments:[{name:'Dinheiro',cents:15000}],
@@ -16,7 +26,8 @@ export function sampleSaleReceipt(shop,branch){
 export function receiptSettingsFromForm(form){
  const fields=new FormData(form);
  return normalizeSaleReceiptPreferences({
-  paperFormat:fields.get('paper_format'),showLogo:fields.has('show_logo'),footerNote:fields.get('footer_note')
+  paperFormat:fields.get('paper_format'),layout:fields.get('thermal_layout'),
+  showLogo:fields.has('show_logo'),footerNote:fields.get('footer_note')
  });
 }
 
@@ -47,7 +58,12 @@ export function renderSaleReceiptSettings({receiptPreferences,branding,logoUrl,b
  if(!receiptPreferences){
   return heading+'<p role="status">Não foi possível carregar a configuração. Sincronize os dados e tente novamente.</p></section>';
  }
- return heading+'<form id="shop-receipt-settings-form" class="shop-form">'+
+ const {layout}=normalizeSaleReceiptPreferences(receiptPreferences);
+ return heading+'<form id="shop-receipt-settings-form" class="shop-form"><div class="shop-receipt-controls">'+
+  '<label>Modelo do talão térmico<select name="thermal_layout" aria-describedby="shop-receipt-model-help">'+
+  Object.entries(RECEIPT_THERMAL_LAYOUTS).map(([value,label])=>'<option value="'+value+'"'+
+   (layout===value?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
+  '<p id="shop-receipt-model-help" class="shop-help">O modelo Supermercado separa produto, quantidade e total em três colunas. Aplica-se aos rolos de 58 e 80 mm. O A4 mantém o formato habitual.</p>'+
   '<label>Formato de papel padrão<select name="paper_format">'+
   Object.entries(RECEIPT_PAPER_LABELS).map(([value,label])=>'<option value="'+value+'"'+
    (receiptPreferences.paperFormat===value?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
@@ -56,8 +72,8 @@ export function renderSaleReceiptSettings({receiptPreferences,branding,logoUrl,b
    esc(receiptPreferences.footerNote)+'</textarea></label>'+
   '<div class="shop-receipt-settings-actions"><button type="button" data-shop-receipt-test>Imprimir teste</button>'+
   (desktop?'<button type="button" data-shop-receipt-test="calibration" hidden>Imprimir régua de calibração</button>':'')+
-  '<button type="submit" class="shop-submit">Guardar talões</button></div>'+
+  '<button type="submit" class="shop-submit">Guardar talões</button></div></div>'+
   '<div id="shop-receipt-settings-preview" aria-label="Pré-visualização do talão">'+
-  renderReceiptSettingsPreview({receipt:sampleSaleReceipt(businessName,branchName),branding,logoUrl,receiptPreferences})+'</div>'+
+  renderReceiptSettingsPreview({receipt:sampleSaleReceipt(businessName,branchName,receiptPreferences.paperFormat==='a4'?'standard':layout),branding,logoUrl,receiptPreferences})+'</div>'+
   '</form></section>';
 }
