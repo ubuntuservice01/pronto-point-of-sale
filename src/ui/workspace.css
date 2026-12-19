@@ -557,3 +557,51 @@ body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);col
  #app .fiscal-document .fiscal-blank{display:none}
  #app .fiscal-pairs th[scope=row]{background:var(--suave);font-weight:500}
 }
+
+/* Área da AT — a navegação é local e mantém o requerimento em edição. */
+@media screen{
+ #app .shop-main .tax-workspace{max-width:1080px;container-type:inline-size;overflow-wrap:anywhere}
+ #app .tax-workspace [role=tabpanel][hidden],#app .tax-workspace [role=status]:empty{display:none}
+ #app .tax-workspace [role=tablist]{display:flex;gap:20px;border-bottom:1px solid var(--borda);margin-bottom:20px}
+ #app .shop-layout .tax-workspace button[role=tab]{background:transparent;color:var(--secundario);padding:8px 4px;border:0;border-bottom:2px solid transparent;border-radius:0}
+ #app .shop-layout .tax-workspace button[role=tab]:enabled:hover{color:var(--texto);border-bottom-color:var(--campo)}
+ #app .shop-layout .tax-workspace button[role=tab][aria-selected=true]{color:var(--acento);border-bottom-color:var(--acento);font-weight:600}
+ #app .tax-workspace .tax-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+ #app .tax-workspace .tax-heading h3{margin:0}
+ #app .tax-workspace .shop-submit{width:auto;margin:0}
+ #app .tax-workspace .tax-heading button{flex:none;display:inline-flex;gap:8px;align-items:center;justify-content:center}
+ #app .tax-workspace .tax-heading svg{width:16px;height:16px}
+ #app .tax-workspace .tax-heading p,#app .tax-workspace .shop-box>p:not(.tax-notice,[role]){margin:4px 0 0;color:var(--secundario);line-height:1.5;max-width:82ch}
+ #app .tax-workspace .tax-process{border-bottom:1px solid var(--borda);padding-bottom:20px;margin-bottom:16px}
+ #app .tax-workspace .tax-guide ol{list-style:none;counter-reset:steps;display:grid;gap:16px;margin:16px 0 20px;padding:0}
+ #app .tax-workspace .tax-guide li{display:grid;grid-template-columns:28px 1fr;gap:2px 12px;color:var(--secundario);counter-increment:steps}
+ #app .tax-workspace .tax-guide li::before{content:counter(steps);grid-row:span 2;display:grid;place-items:center;align-self:start;height:28px;border-radius:50%;background:var(--suave);color:var(--texto);font-size:13px;font-weight:600}
+ #app .tax-workspace .tax-guide strong{color:var(--texto)}
+ #app .tax-workspace .tax-notice{margin:0;border-top:1px solid var(--borda);padding-top:16px;display:flex;gap:8px;font:400 13px/1.5 var(--fonte);color:var(--secundario)}
+ #app .tax-workspace .tax-notice svg{flex:none;width:18px;height:18px}
+ #app .tax-workspace .tax-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+ #app .tax-workspace .tax-actions a{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 8px;color:var(--acento)}
+ #app .tax-workspace form[data-tax-request]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px;align-items:end}
+ #app .tax-workspace form[data-tax-request] .tax-actions{grid-column:1/-1;margin:0}
+ #app .tax-workspace [data-tax-preview]{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid var(--borda);padding:24px 0;margin:20px auto 0;max-width:75ch;font:16px/1.55 'Times New Roman',serif}
+ #app .tax-workspace .tax-files{list-style:none;margin:16px 0 -8px;padding:0}
+ #app .tax-workspace .tax-files li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--borda);padding:8px 0}
+ #app .tax-workspace .tax-files .tax-actions{margin:0}
+ #app .tax-workspace .tax-files button{font-size:13px}
+ #app .tax-workspace [data-license-draft] summary{line-height:var(--tap);margin:8px 0}
+ #app .tax-workspace [role=status]:not(:empty){background:var(--suave);color:var(--texto);padding:12px;border-radius:var(--raio);margin:12px 0}
+ @container (max-width:840px){
+  #app .tax-workspace form[data-tax-request]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ }
+ @container (max-width:600px){
+  #app .tax-workspace [role=tablist]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:12px;border:0}
+  #app .shop-layout .tax-workspace button[role=tab]{font-size:13px;border:1px solid var(--borda);border-radius:6px}
+  #app .shop-layout .tax-workspace button[role=tab][aria-selected=true]{background:var(--activo);border-color:var(--acento)}
+  #app .tax-workspace form[data-tax-request]{grid-template-columns:minmax(0,1fr)}
+  #app .tax-workspace .tax-heading,#app .tax-workspace .tax-files li{align-items:stretch;flex-direction:column}
+  #app .tax-workspace .tax-actions>*{flex:1 1 auto;justify-content:center}
+  #app .tax-workspace .tax-files .tax-actions button{padding-inline:6px}
+  #app .tax-workspace .tax-files li{padding-block:12px}
+  #app .tax-workspace .tax-guide li{column-gap:8px}
+ }
+}

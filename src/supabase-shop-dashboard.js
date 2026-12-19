@@ -39,7 +39,7 @@ import {normalizeCashControl,ownOpenSession,cashSessionsCSV} from './supabase-ca
 import {showConfirmModal,showSuccessModal,showInfoModal} from './ui/pronto-modal.js';
 import {catalogFeedback} from './ui/pronto-catalog-controls.js';
 import {showProntoFeedback,clearProntoFeedback,clearProntoLoadingFeedback,prontoFeedbackKind} from './ui/pronto-feedback.js';
-import {startProntoLoading} from './ui/pronto-loading.js';
+import {startProntoLoading,updateProntoLoading} from './ui/pronto-loading.js';
 import {customerMessage} from './customer-copy.js';
 import {confirmedSaleReceipt,savedSaleReceipt,showSaleCompleteModal,printSaleReceipt,queueWindowsSaleReceipt} from './ui/pronto-sale-success.js';
 import {saveOfflineCash,restoreOfflineCash,clearOfflineCash,offlineCashKeys} from './supabase-cash-offline.js';
@@ -454,9 +454,33 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
  };
  const announcementTimer=setInterval(()=>void refreshHeaderAnnouncements(),60000);
  signal.addEventListener('abort',()=>clearInterval(announcementTimer),{once:true});
+ const readOwnerTrial=async()=>{
+  try{return grant.role==='owner'?await client.myTrialStatus(grant.id):null;}
+  catch{return null;}
+ };
+ const loadFiscal=async()=>{
+  if(typeof client.fiscalSnapshot!=='function')return null;
+  const business=grant.id;
+  const ownerDetails=async()=>{
+   if(grant.role!=='owner'||typeof client.fiscalSeriesSnapshot!=='function')return {};
+   try{
+    const [series,workbench]=await Promise.all([
+     client.fiscalSeriesSnapshot(business),client.fiscalWorkbench?.(business).catch(()=>null)
+    ]);
+    return {series,workbench:workbench??null};
+   }catch{return {seriesError:true};}
+  };
+  const [snapshot,details]=await Promise.all([client.fiscalSnapshot(business),ownerDetails()]);
+  return snapshot?{...snapshot,...details}:snapshot;
+ };
+ const loadProfile=async()=>{
+  try{if(typeof client.personalProfile==='function')account.personalProfile=await client.personalProfile();}
+  catch{/* A missing profile does not prevent sales. */}
+ };
  const refresh=async(selectFirst=false)=>{
   if(selectFirst){announcementSequence++;announcements=[];announcementBusiness=null;}
   void refreshHeaderAnnouncements();
+  const profile=selectFirst&&account.personalProfile===undefined?loadProfile():null;
   const hrScope=grant.id;
   if(selectFirst){hrEnabled=false;hrBusinessId=null;}
   const preferences=Promise.all([loadShopPreference('businessModules'),loadShopPreference('shopNavigationPreferences'),
@@ -478,8 +502,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    counterSummaryFilters={from:maputoDate(),to:maputoDate(),branchId:null};
    notificationsOpen=false;prontoAIHistory=[];prontoAIBusy=false;prontoAIError='';prontoAIScopeKey='';
    trialStatus=null;trialStatusBusinessId=grant.id;
-   try{trialStatus=grant.role==='owner'?await client.myTrialStatus(grant.id):null;}catch{trialStatus=null;}
-   branches=await client.merchantBranches(grant.id,grant.businessType);
+   updateProntoLoading('A abrir a filial');
+   const [availableBranches,trial]=await Promise.all([
+    client.merchantBranches(grant.id,grant.businessType),readOwnerTrial()
+   ]);
+   branches=availableBranches;trialStatus=trial??null;
    if(!branches.length)throw Error('shop_no_branch');
    branchId=branches[0].id;serviceMode=branches[0].service||'tables';
    review=null;cashierMode=false;valueModeProducts.clear();cart=[];pending=null;method='cash';discount='0';query='';credit=null;selectedCustomerId='';customerQuery='';debtFilter='open';creditDue='';finance=null;supplierId='';purchaseLines=1;heldSales=[];resumedHoldId=null;holdIdToSave=null;returns=null;selectedReturnSaleId='';inventory=null;selectedProductId='';inventoryQuery='';inventoryFilters={};report=null;pharmacyTrace=null;stockConference=null;reportScope='branch';audit=null;auditPage=0;auditSearch='';
@@ -488,6 +515,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(!selectFirst)applyPreferences(await preferences);
   if(!authorizedView(view))view=shopStartView(grant,navigationPreferences,enabledModules);
+  if(selectFirst)updateProntoLoading('A preparar os produtos e a caixa');
   const nextCatalog=loadSaleCatalog();
   data=await client.merchantSnapshot(grant.id,branchId,grant.businessType);
   if(view==='shift_handover')shiftHandover=await client.shiftHandoverSnapshot(grant.id,branchId);
@@ -552,11 +580,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     typeof client.inventorySnapshot==='function'&&['owner','manager','stock','finance'].includes(grant.role)?client.inventorySnapshot(grant.id,branchId,grant.businessType):null,
     grant.businessType==='pharmacy'&&view==='pharmacy'&&typeof client.pharmacySnapshot==='function'?client.pharmacySnapshot(grant.id,branchId):null,
     grant.businessType==='pharmacy'&&view==='trace'&&authorizedView('trace')&&typeof client.pharmacyTraceSnapshot==='function'?client.pharmacyTraceSnapshot(grant.id,branchId,traceFrom,traceTo):null,
-     typeof client.fiscalSnapshot==='function'?client.fiscalSnapshot(grant.id).then(async snapshot=>{
-      if(grant.role!=='owner'||typeof client.fiscalSeriesSnapshot!=='function')return snapshot;
-      try{return {...snapshot,series:await client.fiscalSeriesSnapshot(grant.id),workbench:await client.fiscalWorkbench(grant.id).catch(()=>null)};}
-      catch{return {...snapshot,seriesError:true};}
-     }):null
+    loadFiscal(),profile
    ]);
   applyPreferences(nextPreferences);
   if(nextCatalogPreferences!==undefined)catalogPreferences=nextCatalogPreferences;
@@ -568,7 +592,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   branchManagement=nextBranches;staffManagement=nextStaff;staffCash=nextStaffCash;
   audit=nextAudit;transfers=nextTransfers;credit=nextCredit;finance=nextFinance;
   heldSales=nextHolds;returns=nextReturns;inventory=nextInventory;pharmacy=nextPharmacy;pharmacyTrace=nextPharmacyTrace;fiscal=nextFiscal;
-  if(inventory?.products&&data?.products)inventory.products=inventory.products.map(p=>({...p,...(data.products.find(x=>x.id===p.id)||{}),medicine:p.medicine}));
+  if(inventory?.products&&data?.products){
+   const productsById=new Map(data.products.map(product=>[product.id,product]));
+   inventory.products=inventory.products.map(p=>({...p,...productsById.get(p.id),medicine:p.medicine}));
+  }
   if(credit&&selectedCustomerId&&!credit.customers.some(c=>c.id===selectedCustomerId&&c.active))selectedCustomerId='';
   render();
   for(const target of Object.keys(noticeViews)){
@@ -583,7 +610,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    data=null;cashState=null;review=null;restaurant=null;pendingRestaurant=null;cashierMode=false;
    root.innerHTML='<main class="shop-loading" aria-busy="true">A abrir o estabelecimento…</main>';
   }
-  const loading=fullScreen?startProntoLoading():null;
+  const loading=fullScreen||changingScope?startProntoLoading({title:changingScope?'A abrir o estabelecimento':'A actualizar a loja'}):null;
   let succeeded=false;
   try{
    await refresh(first);showMessage('');
@@ -593,7 +620,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(e.message==='supabase_unauthorized'||e.message==='shop_access_required'){
     loading?.cancel();await leave();return;
    }
-   if((changingScope||!data)&&!signal.aborted&&!accessBlocked){
+   if((first||changingScope||!data)&&!signal.aborted&&!accessBlocked){
     data=null;
     root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
      '<p role="alert" id="shop-message"></p><button type="button" data-reload-shop="'+(first?'business':'branch')+'">Tentar novamente</button>'+
@@ -4194,9 +4221,6 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
  });
  root.innerHTML='<main class="shop-loading" aria-hidden="true"></main>';
- if(await checkStaffAccess()){
-  try{if(typeof client.personalProfile==='function')account.personalProfile=await client.personalProfile();}catch{/* Profile is optional for normal business operations. */}
-  await safeLoad(true);
- }
+ if(await checkStaffAccess())await safeLoad(true);
  return ()=>aborter.abort();
 }

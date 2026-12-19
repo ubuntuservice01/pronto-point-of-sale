@@ -20,6 +20,7 @@ const entry=selectProntoEntry({
 });
 if(entry==='supabase')mountProntoOfflineNotice();
 const startupLoader=startProntoLoading();
+startupLoader.setTitle('A abrir a aplicação');
 const loading=entry==='supabase'?
  import('./supabase-auth-check-ui.js').then(mod=>mod.startSupabaseIdentityCheck()):
  import('./app.js').then(()=>startupLoader.finish());

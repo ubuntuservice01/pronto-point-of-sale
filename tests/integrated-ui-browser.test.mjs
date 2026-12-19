@@ -66,7 +66,7 @@ test('Integrated UI: viewport layout, named controls and rendering budget',{skip
     return {ms:performance.now()-t,height};
    };return true;
   })()`);
-  const views=['sell','customers','debts','inventory','detail','suppliers','purchases','expenses','reports','team','settings','admin'];
+  const views=['sell','customers','debts','inventory','detail','suppliers','purchases','expenses','reports','team','settings','tax_authority','admin'];
   for(const width of [1440,1024,768,390,320]){
    await client.send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<681});
    for(const view of views){
@@ -75,6 +75,25 @@ test('Integrated UI: viewport layout, named controls and rendering budget',{skip
     assert.equal(result.main,true,view);assert.ok(result.controls>0,view);
     assert.ok(result.ms<1500,'Render budget exceeded: '+JSON.stringify({view,width,...result}));
     if(view==='inventory'){assert.equal(result.rows,12);assert.ok(result.touch>=44,'Stock touch target');}
+    if(view==='tax_authority'){
+     const check=await run(`(async()=>{
+      const {mountTaxAuthority}=await import('/src/tax-authority.js');
+      mountTaxAuthority(document.querySelector('#app'),{client:{},business:'shop',isCurrent:()=>true});
+      const box=document.querySelector('[data-tax-authority]');
+      const heading=box.querySelector('[data-tax-process] h3');
+      const headings=[...document.querySelectorAll('.shop-main h2')].map(h=>h.textContent.trim());
+      const fits=heading.clientHeight<60&&box.scrollWidth<=box.clientWidth+1;
+      box.querySelector('[data-tax-open]').click();
+      const office=box.querySelector('[name=office]');office.value='Lichinga';
+      const step=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+      step('ArrowRight');
+      const docs=box.querySelector('#tax-panel-documents').offsetHeight>0;
+      step('ArrowLeft');
+      return {headings,fits,docs,form:office.offsetHeight>0&&box.querySelector('[name=office]').value==='Lichinga',
+       visible:box.querySelectorAll('[role=tabpanel]:not([hidden])').length};
+     })()`);
+     assert.deepEqual(check,{headings:['Autoridade Tributária'],fits:true,docs:true,form:true,visible:1});
+    }
     if(view==='settings'||view==='admin')assert.equal(result.emptyButtons,0,'Unnamed button: '+view);
     assert.ok(result.documentWidth<=result.viewport+2,'Horizontal overflow: '+JSON.stringify({view,width,...result}));
    }

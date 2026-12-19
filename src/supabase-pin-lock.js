@@ -4,7 +4,7 @@ import {setSupportChatIdentity} from './ui/pronto-support-chat.js';
 import {clearPinContinuity,rememberPinContinuity,canResumePinContinuity} from './pronto-pin-continuity.js';
 // Not a replacement for Supabase Auth / MFA and not a cold-start login credential.
 const valid=value=>typeof value==='string'&&/^[0-9]{5}$/.test(value);
-export const PIN_FOOTER_TEXT='Plataforma desenvolvida pela Ubuntu Service Limitada — Criando pontes entre o físico e o digital.';
+export const PIN_FOOTER_TEXT='Desenvolvido pela Ubuntu Service Limitada.';
 // Number-row and Numpad presses both expose their character through event.key.
 // Ignore shortcuts and composition so the keyboard handler stays PIN-only.
 export function pinKeyboardKey(event){
@@ -77,8 +77,8 @@ export function pinScreen({mode='unlock',email='',message=''}={}){
  '<div class="pin-city-actions">'+
  (mode==='unlock'||mode==='change'?'<button class="pronto-pin-exit" type="button" id="pronto-pin-forgot">Esqueci o PIN</button>':'')+
  '<button class="pronto-pin-exit" type="button" id="pronto-pin-signout">Terminar sessão</button></div>'+
- '<small>O PIN protege o acesso à sua conta.</small>'+
- '</section>';
+ '</section><footer class="pin-city-credit"><span>'+PIN_FOOTER_TEXT+'</span>'+
+ '<span>© '+new Date().getFullYear()+' · Todos os direitos reservados.</span></footer>';
 }
 export async function mountProntoPinGate({
  root,client,account,open,onLogout,
@@ -165,6 +165,7 @@ export async function mountProntoPinGate({
    },{signal});
    overlay.querySelectorAll('[data-pin-key]').forEach(button=>{
     button.addEventListener('click',()=>{
+     if(processing)return;
      const key=button.dataset.pinKey;
      entry.value=editUnlockPin(entry.value,key==='Limpar'?'Delete':key==='⌫'?'Backspace':key);
      entry.dispatchEvent(new Event('input',{bubbles:true}));
@@ -219,6 +220,8 @@ export async function mountProntoPinGate({
     alert.textContent='Os PINs não coincidem.';return;
    }
    processing=true;submit.disabled=true;alert.textContent='';
+   const label=submit.textContent;
+   submit.textContent=mode==='unlock'?'A confirmar o PIN…':'A guardar o PIN…';
    try{
     const result=mode==='recover'?await client.recoverPinWithPassword({
      password:String(values.get('password')||''),pin
@@ -242,7 +245,7 @@ export async function mountProntoPinGate({
     }else{
      alert.textContent='Não foi possível desbloquear. Verifique a ligação e tente novamente.';
     }
-   }finally{processing=false;if(submit.isConnected)submit.disabled=false;}
+   }finally{processing=false;if(submit.isConnected){submit.disabled=false;submit.textContent=label;}}
   },{signal});
   win.setTimeout(()=>{
    if(destroyed||!form.isConnected)return;

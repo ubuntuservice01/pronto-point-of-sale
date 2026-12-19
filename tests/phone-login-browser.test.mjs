@@ -176,8 +176,14 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   await fresh({email:'ana@loja.test',hasShop:true});
   assert.match(await js('document.querySelector("label[for=pronto-login-email]").textContent'),/E-mail ou número de telemóvel/);
   assert.equal(await js('document.querySelector("#pronto-login-email").type'),'text');
+  const loadedWorkspaces=`performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname)
+   .filter(path=>['/src/supabase-shop-dashboard.js','/src/supabase-admin-dashboard.js','/src/kitchen-dashboard.js','/src/comanda-dashboard.js'].includes(path))`;
+  assert.deepEqual(await js(loadedWorkspaces),[],'sign-in does not request any dashboard');
   await fill('#pronto-auth-check-form',{email:'84 123 4567',password:'senha-correcta-123'});
   await until(pinScreen,'PIN screen after phone login');
+  await until(loadedWorkspaces+'.includes("/src/supabase-shop-dashboard.js")','preload owner workspace');
+  assert.deepEqual(await js(loadedWorkspaces),['/src/supabase-shop-dashboard.js']);
+  assert.equal(await js('!!document.querySelector(".shop-layout")'),false,'PIN still gates access to the workspace');
   const phoneCall=state.calls.find(c=>c.path==='/functions/v1/pronto-phone-login'&&c.method==='POST');
   assert.deepEqual(phoneCall.payload,{phone:'+258841234567',password:'senha-correcta-123'});
   assert.ok(!state.calls.some(c=>c.path.startsWith('/auth/v1/token')),'phone login must not call the password grant from the browser');

@@ -12,7 +12,9 @@ test('PIN shows the brand and five digits without decorative scenery',()=>{
  assert.match(markup,/Desbloquear/);
 
  assert.doesNotMatch(markup,/Ubuntu Servers/);
- assert.equal(PIN_FOOTER_TEXT,'Plataforma desenvolvida pela Ubuntu Service Limitada — Criando pontes entre o físico e o digital.');
+ assert.equal(PIN_FOOTER_TEXT,'Desenvolvido pela Ubuntu Service Limitada.');
+ assert.ok(markup.includes('<footer class="pin-city-credit"><span>'+PIN_FOOTER_TEXT+'</span>'));
+ assert.ok(markup.includes('© '+new Date().getFullYear()+' · Todos os direitos reservados.'));
 
  assert.equal((markup.match(/data-pin-key=/g)||[]).length,12);
  assert.equal((markup.match(/<span><\/span>/g)||[]).length,5);

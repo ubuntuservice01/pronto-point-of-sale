@@ -52,10 +52,14 @@ test('Loader identifies the operation without simulated steps or an invented per
  try{
   const loader=startProntoLoading();
   assert.match(lastNode.innerHTML,/ui-loading/);
+  assert.match(lastNode.innerHTML,/<progress aria-hidden="true"><\/progress>/);
+  assert.doesNotMatch(lastNode.innerHTML,/<i>|value="/);
   assert.match(lastNode.innerHTML,/role="status"/);
   assert.doesNotMatch(lastNode.innerHTML,/https?:|[0-9]+%|data-state="done"/);
   assert.equal(lastNode.querySelector('.ui-loading span').textContent,'A preparar a sua loja');
   assert.equal(startProntoLoading(),loader,'reuse same loader across boot/auth');
+  assert.equal(startProntoLoading({title:'A iniciar sessão'}),loader);
+  assert.equal(lastNode.querySelector('.ui-loading span').textContent,'A iniciar sessão');
   loader.setTitle('A obter produtos');
   assert.equal(lastNode.querySelector('.ui-loading span').textContent,'A obter produtos');
   await loader.finish();

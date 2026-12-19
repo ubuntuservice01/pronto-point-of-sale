@@ -48,7 +48,13 @@ export async function verifyTaxProcessDownload(data){
 }
 const date=x=>new Date(x).toLocaleString('pt-PT',{timeZone:'Africa/Maputo'});
 export function renderTaxProcessShell(business,admin=false){
- return '<section class="shop-box" data-tax-process="'+esc(business)+'"><h3>'+(admin?'Comprovativos do processo fiscal':'Meu Processo Fiscal')+'</h3><p>Consulta e acompanhamento administrativo. Não autoriza emissão fiscal nem confirma a autenticidade de documentos da AT.</p><button type="button" data-tax-process-load>Consultar / actualizar processo</button><p role="status" aria-live="polite" data-tax-process-status></p><div data-tax-process-content></div></section>';
+ const heading=admin?'Comprovativos do processo fiscal':'Meu Processo Fiscal';
+ const note=admin?'Consulta e acompanhamento administrativo. Não autoriza emissão fiscal nem confirma a autenticidade de documentos da AT.':
+  'Consulte o estado do pedido, os comprovativos e o histórico de revisões.';
+ return `<section class="${admin?'shop-box':'tax-process'}" data-tax-process="${esc(business)}">
+  <div class="tax-heading"><div><h3>${heading}</h3><p>${note}</p></div>
+  <button type="button" class="shop-submit" data-tax-process-load>Consultar processo</button></div>
+  <p role="status" aria-live="polite" data-tax-process-status></p><div data-tax-process-content></div></section>`;
 }
 export function renderTaxProcess(r,admin=false,readOnly=false){
  const archiveEnabled=r.archive_enabled===true;

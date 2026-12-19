@@ -2,7 +2,15 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=s=>s?new Date(s).toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'}):'—';
 export function renderInspectionOwner(){
- return '<section class="shop-box" data-inspection-owner><h3>Fiscalização da Autoridade Tributária</h3><p>Autorização temporária e individual, apenas de consulta. Solicite à Ubuntu Service a verificação da identidade e a criação de uma conta exclusiva de fiscal. Não partilhe credenciais de proprietário.</p><p><a href="/fiscalizacao/" target="_blank" rel="noopener noreferrer">Abrir portal de fiscalização</a></p><button type="button" data-inspection-list>Consultar autorizações e actividade</button><div data-inspection-status role="status" aria-live="polite"></div><div data-inspection-content></div></section>';
+ return `<section class="shop-box" data-inspection-owner>
+  <h3>Acesso dos fiscais</h3>
+  <p>O acesso é individual, temporário e apenas para consulta. Peça à Ubuntu Service que confirme a identidade do fiscal e crie uma conta exclusiva. Não partilhe as suas credenciais de proprietário.</p>
+  <div class="tax-actions">
+   <button type="button" class="shop-submit" data-inspection-list>Consultar autorizações e actividade</button>
+   <a href="/fiscalizacao/" target="_blank" rel="noopener noreferrer">Abrir portal de fiscalização</a>
+  </div>
+  <div data-inspection-status role="status" aria-live="polite"></div><div data-inspection-content></div>
+ </section>`;
 }
 export function renderInspectionOwnerData(r){
  const grants=r.grants.map(g=>{const active=!g.revoked_at&&Date.parse(g.expires_at)>Date.now();return '<tr><td>'+esc(g.inspector_id)+'</td><td>'+esc(g.reference)+'</td><td>'+esc(date(g.expires_at))+'</td><td>'+esc(g.revoked_at?'Revogada':active?'Activa':'Expirada')+'</td><td>'+(!g.revoked_at?'<button type="button" data-inspection-revoke="'+esc(g.inspector_id)+'">Revogar</button>':'—')+'</td></tr>';}).join('');

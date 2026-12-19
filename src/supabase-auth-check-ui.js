@@ -2,16 +2,18 @@ import {supportButton,appearanceButton} from './ui/workspace.js';
 import {establishmentFields,bindEstablishment,establishmentType} from './establishment.js';
 import {mountSoftwareManual} from './software-manual.js';
 import {mountSoftwareAbout} from './software-memory.js';
-import {mountComandaDashboard} from './comanda-dashboard.js';
 import {prontoSupabaseConfig} from './pronto-supabase-config.js';
-import {startProntoLoading} from './ui/pronto-loading.js';
+import {startProntoLoading,updateProntoLoading} from './ui/pronto-loading.js';
 import {createProntoIdentity,normalizeMozambiquePhone} from './supabase-identity.js';
-import {mountUbuntuAdminDashboard} from './supabase-admin-dashboard.js';
-import {mountKitchenDashboard} from './kitchen-dashboard.js';
-import {mountSupabaseMerchantPilot} from './supabase-shop-dashboard.js';
 import {mountProntoPinGate} from './supabase-pin-lock.js';
 import {extractRecoveryFromHash,mountPasswordRecovery} from './supabase-recovery-ui.js';
 import {confirmSelfServiceActivation} from './self-service-activation.js';
+
+const merchantWorkspace=()=>import('./supabase-shop-dashboard.js').then(module=>module.mountSupabaseMerchantPilot);
+const adminWorkspace=()=>import('./supabase-admin-dashboard.js').then(module=>module.mountUbuntuAdminDashboard);
+const kitchenWorkspace=()=>import('./kitchen-dashboard.js').then(module=>module.mountKitchenDashboard);
+const comandaWorkspace=()=>import('./comanda-dashboard.js').then(module=>module.mountComandaDashboard);
+const workspaceFor=grant=>grant.role==='kitchen'?kitchenWorkspace:grant.role==='comanda'?comandaWorkspace:merchantWorkspace;
 
 // Authenticated public entrypoint. All merchant writes use checked Supabase RPCs.
 export function startSupabaseIdentityCheck(root=document.querySelector('#app')) {
@@ -227,10 +229,11 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   const node=root.querySelector('#pronto-auth-check-form');
   node.addEventListener('submit',async event=>{
    event.preventDefault();
-   const button=node.querySelector('button'),error=node.querySelector('#pronto-auth-check-error');
+   const button=node.querySelector('button[type="submit"]'),error=node.querySelector('#pronto-auth-check-error');
+   if(button.disabled)return;
    button.disabled=true;error.textContent='';
    const data=new FormData(node);
-   const loading=startProntoLoading();
+   const loading=startProntoLoading({title:'A iniciar sessão'});
    try{
     const account=await client.signIn(String(data.get('email')||'').trim(),String(data.get('password')||''));
     node.reset();await ready(account,false);
@@ -250,10 +253,11 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   });
  };
  const openCommercial=async(account,onLogout)=>{
-  const workspaces={kitchen:mountKitchenDashboard,comanda:mountComandaDashboard};
-  const mountFor=grant=>workspaces[grant.role]||mountSupabaseMerchantPilot;
-  const mounts=new Set(account.grants.map(mountFor));
-  if(mounts.size===1)return mountFor(account.grants[0])({root,client,account,onLogout});
+  const mounts=new Set(account.grants.map(workspaceFor));
+  if(mounts.size===1){
+   const mount=await workspaceFor(account.grants[0])();
+   return mount({root,client,account,onLogout});
+  }
   // One identity can have a kitchen role in one company and a different
   // role in another. Mount only the workspace for the selected membership.
   root.innerHTML='<div class="shop-box"><label>Empresa<select data-commercial-company>'+
@@ -271,7 +275,8 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    const leave=()=>{cleanup?.();onLogout();};
    const parameters={root:workspace,client,account:{...account,grants:[grant]},onLogout:leave};
    try{
-    cleanup=await mountFor(grant)(parameters);
+    const mount=await workspaceFor(grant)();
+    cleanup=await mount(parameters);
    }finally{select.disabled=false;}
   };
   select.onchange=()=>void switchWorkspace();
@@ -283,13 +288,26 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   if(admin||account.grants.length){
    // A five-digit PIN protects an *already authenticated* Supabase session.
    // Every operator chooses their own PIN; it is never supplied by the merchant.
+   // Fetch only the selected workspace code while the PIN is requested.
+   // The gate still controls all mounting and business data access.
+   const workspace=admin?adminWorkspace:workspaceFor(account.grants[0]);
+   void workspace().catch(()=>{}); // Handle import errors when the gate opens.
+   updateProntoLoading('A preparar o acesso por PIN');
    let gate;
    const leave=()=>{gate?.cleanup();form();};
    gate=await mountProntoPinGate({
     root,client,account,onLogout:form,allowReloadResume:restored,
-    open:()=>admin?
-     mountUbuntuAdminDashboard({root,client,account,onLogout:leave}):
-     openCommercial(account,leave)
+    open:async()=>{
+     const loading=startProntoLoading({target:document.querySelector('.pronto-pin-backdrop'),
+      mode:admin?'admin':'shop',title:workspace===merchantWorkspace?'A preparar a sua loja':'A abrir o painel'});
+     try{
+      if(admin){
+       const mount=await adminWorkspace();
+       await mount({root,client,account,onLogout:leave});
+      }else await openCommercial(account,leave);
+      await loading.finish();
+     }catch(error){loading.cancel();throw error;}
+    }
    });
    return;
   }
@@ -330,16 +348,16 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   };
  };
  const bootstrap=async()=>{
-  const loading=startProntoLoading();
+  const loading=startProntoLoading({title:'A recuperar a sessão'});
   if(recovery.token){loading.cancel();beginRecovery(recovery.token,recovery.kind);return;}
   try{
    const account=await client.restoreSession();
    if(account)await ready(account,true);
    else if(new URLSearchParams(location.search).get('register')==='1')registration(false);
    else form();
-   await loading.finish(); // Display 100% only after login/PIN or screen is ready.
+   await loading.finish();
   }catch(error){
-   loading.cancel(); // Never claim 100% on network or login errors.
+   loading.cancel();
    if(['supabase_unavailable','supabase_rate_limit'].includes(error.message)){
     // Keep the saved session; allow the user to retry without re-entering a password.
     root.innerHTML='<section class="login-shell pronto-auth-test">'+

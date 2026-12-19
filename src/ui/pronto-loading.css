@@ -1,6 +1,16 @@
-.pronto-load-overlay{position:fixed;inset:0;display:grid;place-items:center;z-index:10000;background:var(--fundo);color:var(--texto);font:400 14px/1.45 var(--fonte)}
-.pronto-load-panel{width:min(360px,85vw)}
-.pronto-load-panel strong{font-weight:600;font-size:20px}
+@media screen{
+ html:has(.pronto-load-overlay),body:has(.pronto-load-overlay){overflow:hidden;overscroll-behavior:none}
+ body:has(>.pronto-load-overlay) #app,.pronto-pin-backdrop:has(>.pronto-load-overlay)>:not(.pronto-load-overlay){visibility:hidden}
+}
+.pronto-load-overlay{position:fixed;inset:0;display:grid;place-items:safe center;overflow:auto;z-index:10000;background:var(--fundo);color:var(--texto);font:400 14px/1.5 var(--fonte)}
+.pronto-load-panel{width:min(320px,86vw);text-align:center;padding:24px 0}
+.pronto-load-panel strong{display:flex;align-items:center;justify-content:center;gap:12px;font:600 20px/1.2 var(--fonte);letter-spacing:-.5px}
+.pronto-load-panel img{border-radius:var(--raio)}
+.pronto-load-panel .ui-loading{justify-items:center;margin:16px 0 0}
+.pronto-load-panel progress{all:revert;display:block;width:192px;max-width:100%;accent-color:var(--acento)}
+.pronto-load-panel small{font-size:13px;color:var(--secundario);max-width:32ch}
+.pronto-load-panel small:empty{display:none}
+@media (prefers-reduced-motion:reduce){.pronto-load-panel progress{display:none}}
 .ui-loading{display:grid;gap:12px;margin:16px 0;color:var(--secundario)}
 .ui-loading i{display:block;height:16px;background:var(--borda);border-radius:6px}
 .ui-loading i:nth-of-type(2){width:85%}

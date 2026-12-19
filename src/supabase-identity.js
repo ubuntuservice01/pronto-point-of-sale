@@ -237,10 +237,11 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(!uuid(user?.id) || user.id!==session.user.id)throw Error('supabase_identity_mismatch');
   // Read-only RPC: verifies the *current token's* UUID against a private admin registry.
   // Never trust user_metadata, a caller-supplied role, or an email string for elevation.
-  const ubuntuAdmin=await call('/rest/v1/rpc/pronto_admin_status',{method:'POST',payload:{}});
-  if(typeof ubuntuAdmin!=='boolean')throw Error('supabase_response');
-  const memberships=await call('/rest/v1/pronto_memberships?select=business_id,role,active&user_id=eq.'+encodeURIComponent(user.id)+'&active=eq.true');
-  if(!Array.isArray(memberships))throw Error('supabase_response');
+  const [ubuntuAdmin,memberships]=await Promise.all([
+   call('/rest/v1/rpc/pronto_admin_status',{method:'POST',payload:{}}),
+   call('/rest/v1/pronto_memberships?select=business_id,role,active&user_id=eq.'+encodeURIComponent(user.id)+'&active=eq.true')
+  ]);
+  if(typeof ubuntuAdmin!=='boolean'||!Array.isArray(memberships))throw Error('supabase_response');
   const safe=memberships.filter(m=>uuid(m.business_id)&&['owner','manager','cashier','stock','finance','kitchen','comanda'].includes(m.role)&&m.active===true);
   const ids=[...new Set(safe.filter(m=>!['kitchen','comanda'].includes(m.role)).map(m=>m.business_id))];
   let businesses=[];

@@ -31,3 +31,19 @@ test('A4 reports use symmetric margins and a fully closed grid',()=>{
  const html=brandedDocumentHTML({title:'Extracto',sections:[{columns:['Descrição','Total'],rows:[['A','10 MT']]}],summary:[['Total','10 MT']]});
  assert.match(html,/@page\{size:A4;margin:25\.4mm\}/);assert.match(html,/th,td\{border:1px solid/);assert.match(html,/<table class="document-summary">/);
 });
+
+test('tax workspace uses the shop title once and limits inspection to the owner',()=>{
+ for(const role of ['owner','manager','finance']){
+  const html=renderTaxAuthority({grant:{id:'22222222-2222-4222-8222-222222222222',role,name:'Loja'}});
+  assert.doesNotMatch(html,/<h2\b/,'the shop shell already names the page');
+  const keys=['summary','request','documents',...(role==='owner'?['inspection']:[])];
+  assert.deepEqual(Array.from(html.matchAll(/data-tax-tab="(\w+)"/g),m=>m[1]),keys);
+  for(const key of keys){
+   assert.ok(html.includes('aria-controls="tax-panel-'+key+'" aria-selected="'+(key==='summary')+'"'));
+   assert.ok(html.includes('id="tax-panel-'+key+'" aria-labelledby="tax-tab-'+key+'"'+(key==='summary'?'':' hidden')+'>'));
+  }
+  assert.equal(html.includes('data-inspection-owner'),role==='owner');
+  assert.equal((html.match(/data-tax-request/g)||[]).length,1);
+  assert.equal((html.match(/data-tax-process-load/g)||[]).length,1);
+ }
+});

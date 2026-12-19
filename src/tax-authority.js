@@ -1,4 +1,5 @@
 // Preparation only; never grants fiscal authorization or sends information to the AT.
+import {icon} from './icons.js';
 import {textDocumentPDF,downloadDocumentPDF} from './pronto-formal-pdf.js';
 import {taxManualDocument,buildTaxDossier,downloadTaxDossier} from './tax-dossier.js';
 import {normalizeSoftwareMemory} from './software-memory.js';
@@ -30,20 +31,101 @@ export function taxRequestDocument(input,blank=false){
  'O responsável pela administração do sistema informático é '+v.responsible+'.',
  'Pede deferimento.',v.place+', '+(blank?v.date:v.date.split('-').reverse().join('/'))+'.',{text:v.representative,bold:true}],signature:true};
 }
+function requestPanel(values){
+ const fields=TAX_FIELDS.map(([key,label,max])=>{
+  const attrs=key==='date'?' type="date"':key==='nuit'?' inputmode="numeric" pattern="[0-9]{9}"':'';
+  return `<label>${esc(label)}<input name="${key}" required maxlength="${max}" value="${esc(values[key]||'')}"${attrs}></label>`;
+ }).join('');
+ return `<section class="shop-box">
+  <div class="tax-heading"><div><h3>Pedido de autorização</h3>
+   <p>Preencha todos os campos. Os dados não são guardados nem enviados automaticamente à AT.</p></div>
+   <button type="button" data-tax-action="blank">Modelo em branco (PDF)</button></div>
+  <form class="shop-form" data-tax-request autocomplete="off">
+   ${fields}
+   <div class="tax-actions">
+    <button type="submit" class="shop-submit">Descarregar requerimento (PDF)</button>
+    <button type="button" data-tax-action="preview" aria-controls="tax-preview">Pré-visualizar</button>
+   </div>
+  </form>
+  <article id="tax-preview" tabindex="-1" aria-label="Pré-visualização do requerimento" data-tax-preview hidden></article>
+ </section>
+ <section class="shop-box" data-tax-dossier>
+  <h3>Dossier completo</h3>
+  <p>O ficheiro ZIP reúne 10 PDFs com o requerimento, a memória descritiva, dois manuais e seis exemplares comerciais. Inclui o índice e as revisões.</p>
+  <div class="tax-actions">
+   <button type="button" data-tax-action="dossier">Descarregar dossier preenchido (ZIP)</button>
+   <button type="button" data-tax-action="dossier-blank">Com requerimento em branco (ZIP)</button>
+  </div>
+  <p role="status" aria-live="polite" data-tax-dossier-status></p>
+ </section>`;
+}
+
+function documentsPanel(){
+ const manuals=[['memory','Memória descritiva'],['general','Manual técnico e funcional'],['fiscal','Manual de procedimentos fiscais']];
+ return `<section class="shop-box"><h3>Documentação do software</h3>
+  <p>Versões publicadas pela Ubuntu Service. A publicação não equivale a certificação.</p>
+  <ul class="tax-files">${manuals.map(([id,title])=>`<li><span>${title}</span>
+    <button type="button" data-tax-action="${id}" aria-label="Descarregar PDF de ${title}">Descarregar PDF</button></li>`).join('')}
+  </ul></section>
+ <section class="shop-box"><h3>Exemplares comerciais</h3>
+  <p>Modelos A4 com dados fictícios, sem validade fiscal.</p>
+  <ul class="tax-files">${SAMPLE_TYPES.map(([id,title])=>`<li><span>${esc(title)}</span><div class="tax-actions">
+   <button type="button" class="ui-ghost" data-tax-action="sample-preview" data-tax-sample="${esc(id)}" aria-label="Pré-visualizar ${esc(title)}">Pré-visualizar</button>
+   <button type="button" data-tax-action="sample-pdf" data-tax-sample="${esc(id)}" aria-label="Descarregar PDF de ${esc(title)}">Descarregar PDF</button>
+  </div></li>`).join('')}</ul>
+ </section>${renderLicenseTerms()}`;
+}
+
 export function renderTaxAuthority({grant,branding,today}){
  if(!TAX_ROLES.includes(grant?.role))return '';
  const values={company:grant.name||'',nuit:branding?.nuit||'',address:branding?.address||'',date:today||''};
- return '<section class="shop-box" data-tax-authority><h2>Autoridade Tributária</h2><p class="shop-help">Prepare o pedido de autorização de utilização do Pronto POS. Os documentos não comprovam aprovação do software ou do contribuinte. A emissão oficial permanece sujeita aos controlos fiscais existentes.</p>'+
- (grant.id?renderTaxProcessShell(grant.id):'')+
- (grant.id&&grant.role==='owner'?renderInspectionOwner():'')+
- '<div class="shop-box"><h3>Requerimento de autorização</h3><p>Confirme os dados legais e fiscais, descarregue o PDF, imprima, assine e carimbe.</p>'+
- '<form class="shop-form" data-tax-request autocomplete="off">'+TAX_FIELDS.map(([key,label,max])=>'<label>'+esc(label)+'<input name="'+key+'" required maxlength="'+max+'" value="'+esc(values[key]||'')+'"'+(key==='date'?' type="date"':key==='nuit'?' inputmode="numeric" pattern="[0-9]{9}"':'')+'></label>').join('')+
- '<p class="shop-help">Os dados não são enviados à AT nem guardados automaticamente. Confirme a repartição competente antes da entrega.</p><button type="button" class="secondary" data-tax-action="preview">Pré-visualizar requerimento</button><button type="submit" class="shop-submit">Descarregar requerimento preenchido (PDF)</button><button type="button" data-tax-action="blank">Descarregar modelo em branco (PDF)</button></form><article data-tax-preview hidden style="white-space:pre-wrap;border:1px solid #65736b;padding:24px;font:12pt Times New Roman,serif;line-height:1.5"></article></div>'+
- '<section class="shop-box" data-tax-dossier><h3>Dossier completo da Autoridade Tributária</h3><p class="shop-help">Um ficheiro ZIP com 10 PDFs: requerimento, memória publicada, dois manuais e seis exemplares demonstrativos. Inclui índice e revisões dos documentos. Confirme os dados do formulário acima para o dossier preenchido.</p><button type="button" class="shop-submit" data-tax-action="dossier">Descarregar dossier completo (.ZIP)</button><button type="button" class="secondary" data-tax-action="dossier-blank">Descarregar dossier com requerimento em branco (.ZIP)</button><p role="status" aria-live="polite" data-tax-dossier-status></p></section>'+
- '<div class="shop-box"><h3>Documentação do software</h3><p>Consulte as revisões publicadas pela Ubuntu Service. Não equivalem a certificação.</p><button type="button" data-tax-action="memory">Descarregar memória descritiva (PDF)</button><button type="button" data-tax-action="general">Manual técnico e funcional (PDF)</button><button type="button" data-tax-action="fiscal">Manual de procedimentos fiscais (PDF)</button></div>'+
- '<div class="shop-box"><h3>Exemplares de documentos comerciais</h3><p class="shop-help">Modelos ilustrativos com dados fictícios, sem validade fiscal. A pré-visualização abre o modelo de impressão do sistema; o PDF é descarregado directamente com o padrão A4.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">'+SAMPLE_TYPES.map(([id,title])=>'<section class="shop-box" style="margin:0"><h4>'+esc(title)+'</h4><p>SEM VALIDADE FISCAL</p><button type="button" data-tax-action="sample-preview" data-tax-sample="'+esc(id)+'">Pré-visualizar</button><button type="button" data-tax-action="sample-pdf" data-tax-sample="'+esc(id)+'">Descarregar PDF</button></section>').join('')+'</div></div>'+
- renderLicenseTerms()+
- '<div class="shop-box"><h3>Como apresentar o pedido</h3><ol><li>Confirme os dados fiscais e a situação de aprovação do software.</li><li>Descarregue e assine o requerimento; junte a memória descritiva publicada.</li><li>Apresente o dossier junto da repartição competente.</li><li>Conserve o comprovativo e aguarde a decisão formal.</li></ol><p>O Pronto POS não submete o pedido automaticamente.</p></div><p role="status" aria-live="polite" data-tax-status></p></section>';
+ const summary=`<div class="shop-box tax-summary">
+  ${grant.id?renderTaxProcessShell(grant.id):''}
+  <section class="tax-guide">
+   <div class="tax-heading"><h3>Como apresentar o pedido</h3>
+    <button type="button" data-tax-open="request">Preparar requerimento ${icon('forward')}</button></div>
+   <ol>
+    <li><strong>Confirme os dados fiscais</strong><span>Verifique o NUIT, a sede fiscal e a situação de aprovação do software.</span></li>
+    <li><strong>Prepare o dossier</strong><span>Imprima, assine e carimbe o requerimento. Junte a memória descritiva publicada.</span></li>
+    <li><strong>Entregue na repartição competente</strong><span>Guarde o comprovativo e aguarde a decisão formal da AT.</span></li>
+   </ol>
+  </section>
+  <p class="tax-notice">${icon('info')}<span>O Pronto POS não envia o pedido à AT. A consulta não comprova a aprovação, não valida documentos nem autoriza a emissão fiscal.</span></p>
+ </div>`;
+ const tabs=[['summary','Resumo',summary],['request','Requerimento',requestPanel(values)],['documents','Documentos',documentsPanel()]];
+ if(grant.id&&grant.role==='owner')tabs.push(['inspection','Fiscalização',renderInspectionOwner()]);
+ return `<section class="tax-workspace" data-tax-authority>
+  <div role="tablist" aria-label="Processo fiscal">${tabs.map(([key,title],i)=>
+   `<button type="button" role="tab" id="tax-tab-${key}" data-tax-tab="${key}" aria-controls="tax-panel-${key}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${title}</button>`).join('')}</div>
+  <p role="status" aria-live="polite" data-tax-status></p>
+  ${tabs.map(([key,,content],i)=>`<div role="tabpanel" id="tax-panel-${key}" aria-labelledby="tax-tab-${key}"${i?' hidden':''}>${content}</div>`).join('')}
+ </section>`;
+}
+
+function mountTaxTabs(panel,current){
+ const tabs=[...panel.querySelectorAll('[data-tax-tab]')];
+ const activate=tab=>{
+  if(!tab||!current())return;
+  for(const item of tabs){
+   const active=item===tab;
+   item.setAttribute('aria-selected',String(active));
+   item.tabIndex=active?0:-1;
+   panel.querySelector('#'+item.getAttribute('aria-controls')).hidden=!active;
+  }
+  panel.querySelector('[data-tax-status]').textContent='';
+  tab.focus();
+ };
+ for(const [index,tab] of tabs.entries()){
+  tab.addEventListener('click',()=>activate(tab));
+  tab.addEventListener('keydown',event=>{
+   const next={Home:0,End:tabs.length-1,ArrowRight:(index+1)%tabs.length,ArrowLeft:(index+tabs.length-1)%tabs.length}[event.key];
+   if(next===undefined)return;
+   event.preventDefault();activate(tabs[next]);
+  });
+ }
+ for(const button of panel.querySelectorAll('[data-tax-open]')){
+  button.addEventListener('click',()=>activate(tabs.find(tab=>tab.dataset.taxTab===button.dataset.taxOpen)));
+ }
 }
 export function mountTaxAuthority(root,{client,isCurrent,business}){
  const panel=root.querySelector('[data-tax-authority]');if(!panel)return;
@@ -52,6 +134,7 @@ export function mountTaxAuthority(root,{client,isCurrent,business}){
  mountLicenseTerms(panel,{isCurrent:()=>isCurrent()&&!client.isScreenLocked?.()});
  const form=panel.querySelector('[data-tax-request]'),status=panel.querySelector('[data-tax-status]'),preview=panel.querySelector('[data-tax-preview]');
  const current=()=>panel.isConnected&&isCurrent()&&!client.isScreenLocked?.();
+ mountTaxTabs(panel,current);
  const read=()=>Object.fromEntries(new FormData(form));
  let dossierBusy=false,formRevision=0;
  const dossierStatus=panel.querySelector('[data-tax-dossier-status]');
@@ -65,7 +148,7 @@ export function mountTaxAuthority(root,{client,isCurrent,business}){
   const button=e.target.closest('[data-tax-action]');if(!button||!current()||button.disabled)return;
   e.stopPropagation();const action=button.dataset.taxAction;
   try{
-   if(action==='preview'){if(!form.reportValidity())return;const d=taxRequestDocument(read());preview.textContent=[d.title,...d.paragraphs.map(p=>typeof p==='string'?p:p.text),'________________________________','Assinatura e carimbo'].join('\n\n');preview.hidden=false;return;}
+   if(action==='preview'){if(!form.reportValidity())return;const d=taxRequestDocument(read());preview.textContent=[d.title,...d.paragraphs.map(p=>typeof p==='string'?p:p.text),'________________________________','Assinatura e carimbo'].join('\n\n');preview.hidden=false;preview.focus();return;}
    if(action==='dossier'||action==='dossier-blank'){
     if(dossierBusy)return;
     const blank=action==='dossier-blank';

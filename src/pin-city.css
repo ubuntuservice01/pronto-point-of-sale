@@ -9,4 +9,12 @@ body .pin-city-theme .pronto-pin-panel .pronto-pin-keypad button{font-size:16px}
 body .pin-city-theme .pronto-pin-panel button:hover{background:var(--suave)}
 body .pin-city-theme .pronto-pin-panel .pronto-pin-primary{background:var(--acento);color:var(--sobre)}
 .pin-city-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+html:has(.pronto-pin-backdrop),body:has(.pronto-pin-backdrop){overflow:hidden;overscroll-behavior:none}
+body .pin-city-theme .pronto-pin-panel .pronto-pin-message:empty{display:none}
+body .pin-city-theme .pronto-pin-panel .pronto-pin-primary:disabled{background:var(--pressionado);color:var(--sobre);cursor:wait}
+body .pin-city-theme .pin-city-credit{order:2;display:grid;gap:2px;flex:none;padding:0;margin:0;text-align:center;color:var(--secundario);font:400 12px/1.5 var(--fonte)}
+@media (max-width:480px),(max-height:740px){
+ body .pronto-pin-backdrop.pin-city-theme{gap:12px;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+ body .pronto-pin-backdrop.pin-city-theme .pronto-pin-panel{padding:16px;gap:8px}
+}
 }
