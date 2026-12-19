@@ -52,7 +52,7 @@ test('cashier dashboard receives scoped access notices, requires presence and gu
    return true;
   })()`);
   await waitFor(client,'document.querySelector("[data-shop-bell-count]")?.textContent==="2"');
-  assert.equal(await evaluate(client,'!!document.querySelector("#shop-sale-form")'),true,'notifications work from the conventional sale screen');
+  assert.equal(await evaluate(client,'!!document.querySelector(".service-workspace")&&!document.querySelector("#shop-sale-form")'),true,'notifications work in the restaurant workspace');
   await evaluate(client,'document.querySelector("[data-shop-notifications]").click()');
   assert.equal(await evaluate(client,'document.querySelectorAll("[data-guest-notice]").length'),2);
   await evaluate(client,'document.querySelector("[data-guest-notice]").click()');

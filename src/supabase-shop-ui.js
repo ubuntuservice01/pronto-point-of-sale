@@ -1,4 +1,5 @@
-import {saleHeader,saleProfileTools,saleCatalog,saleProduct,saleLine,salePanel} from './sale-workspace.js';
+import {businessPreset,presetCategories} from './business-presets.js';
+import {cashDialog,saleMoney,saleHeader,saleProfileTools,saleCatalog,saleProduct,saleLine,salePanel} from './sale-workspace.js';
 import {renderTaxAuthority} from './tax-authority.js';
 import {renderRestaurantReportSlot} from './restaurant-reports-ui.js';
 import {renderRestaurantEtaAdmin} from './restaurant-eta-admin.js';
@@ -16,7 +17,7 @@ import {renderSaleReceiptSettings} from './sale-receipt-settings-ui.js';
 import {renderShopBrand,shopAppearanceStyle} from './shop-appearance.js';
 import {EMPTY_SALE_CATALOG,saleCatalogProducts} from './sale-catalog-preferences.js';
 import {renderSaleCatalogFilters,renderSaleCatalogSettings} from './sale-catalog-ui.js';
-import {SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices,groupShopNavigation} from './shop-navigation.js';
+import {canOpenShopView,defaultShopView,SHOP_NAVIGATION_ROLES,shopNavigation,shopNavigationChoices,groupShopNavigation} from './shop-navigation.js';
 import {BUSINESS_MODULES,BUSINESS_MODULE_PRESETS,showBusinessMenuItem} from './business-modules.js';
 import {renderRestaurantTabs,renderCounterQueue} from './restaurant-tabs-ui.js';
 import {restaurantReadyOrders,restaurantOrderNoticeCount,restaurantServiceNoticeCount,restaurantServiceActiveRequests,restaurantServiceKindLabels} from './restaurant-service-notices.js';
@@ -71,7 +72,9 @@ const cartRow=(item,products,valueModeProducts,compact)=>{
   '<div class="shop-cart-qty">'+controls+
   '<button type="button" class="shop-clear-row" data-remove="'+esc(p.id)+'" aria-label="Remover produto">×</button></div></div>';
 };
-export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType,fiscal=null,compact=false}){
+export function shopPaymentPanel({method,cart,products,discount='0',session,role='owner',credit=null,selectedCustomerId='',creditDue='',allowNoSession=false,valueModeProducts=[],pending=null,businessType,fiscal=null,compact=false,rxRequested=false,creditEnabled=true}){
+ const needsRx=businessType==='pharmacy'&&cart.some(i=>products.some(p=>p.id===i.productId&&p.requiresPrescription));
+ const rxLabel=needsRx?(rxRequested?'Verificar validação':'Pedir validação'):'';
  let subtotal=0,total=0,err='';
  try{({subtotal,total}=cartTotal(cart,products,toCents(discount)))}catch(e){err=e.message;}
  const fiscalTotals=(()=>{try{if(!fiscal?.settings)return null;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(fiscal.settings.effectiveFrom&&today<fiscal.settings.effectiveFrom)return null;return calculateFiscalSale({settings:fiscal.settings,categoryRules:fiscal.rules||[],discountCents:toCents(discount),lines:cart.map(row=>({product:products.find(p=>p.id===row.productId),grossCents:Math.round(products.find(p=>p.id===row.productId).priceCents*row.quantity)}))});}catch{return null;}})();
@@ -82,6 +85,7 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
  const creditWarning=method==='credit'&&creditCustomer&&total>available?
   '<p class="shop-error" role="alert" data-credit-limit-warning>Não é possível registar esta dívida: crédito disponível de '+MONEY(available)+
   ' para uma venda de '+MONEY(total)+'. Peça ao proprietário ou gerente para actualizar o limite na opção Clientes.</p>':'';
+ if(!err&&cart.some(row=>products.some(p=>p.id===row.productId&&p.availableStock<row.quantity)))err='stock_unavailable';
  const buttons=paymentMethodButtons(method);
  const amounts=method==='credit'?'<p class="shop-help">Venda a crédito: não recebe dinheiro neste momento; cria uma dívida e baixa o stock após confirmação.</p>':method==='mixed'?'<div class="shop-payment-grid">'+PAYMENT_METHODS.map(m=>
   field('pay_'+m,methodLabels[m]+' (MT)','0.00','type="number" min="0" step="0.01" inputmode="decimal"')).join('')+'</div>':
@@ -98,24 +102,25 @@ export function shopPaymentPanel({method,cart,products,discount='0',session,role
  const lines=cart.map(x=>cartRow(x,products,valueModeProducts,compact)).join('');
  const taxesHTML=(fiscalTotals&&fiscal?.settings?.taxRegime==='vat_registered'?'<div class="shop-totals"><span>Valor sem IVA</span><strong>'+MONEY(fiscalTotals.netCents)+'</strong></div><div class="shop-totals"><span>IVA</span><strong>'+MONEY(fiscalTotals.vatCents)+'</strong></div>':'');
  const paymentHTML='<h4>Forma de pagamento</h4>'+buttons+
-  '<form id="shop-sale-form" data-shop-total-cents="'+total+'">'+(compact?'<div class="shop-compact-payment-fields">':'')+(compact?customerBlock:'')+amounts+cash+
+  '<form id="shop-sale-form" data-shop-total-cents="'+total+'">'+(compact?'<div class="shop-compact-payment-fields">':'')+(compact?customerBlock:method==='credit'?customerFields.replace('id="shop-sale-customer"','id="shop-credit-customer"'):'')+amounts+cash+
   ((method==='cash'||method==='mixed')?'<div class="shop-change-preview" data-shop-change-preview data-state="waiting" role="status" aria-live="polite" aria-atomic="true">'+
    '<span class="shop-change-caption">Troco a entregar</span>'+
    '<strong data-shop-change-amount>—</strong>'+
    '<small data-shop-change-note>Introduza o valor recebido para calcular o troco.</small></div>':'')+
   (method==='credit'?'<label>Prazo de pagamento<input type="date" id="shop-credit-due" name="credit_due" min="'+esc(credit?.today||'')+'" value="'+esc(creditDue)+'" required></label>':'')+
   (method!=='credit'?'<label class="shop-confirm"><input type="checkbox" name="confirmed" value="yes"> Confirmei os pagamentos digitais na conta da loja, quando aplicável</label>':'')+
-  '<p class="shop-help">Os pagamentos M-Pesa, e-Mola, transferência e Banco devem ser confirmados manualmente.</p>'+
-  (['owner','manager','cashier'].includes(role)?'<button type="button" class="shop-credit-toggle" data-shop-credit aria-pressed="'+(method==='credit')+'">'+(method==='credit'?'Voltar a pagamento imediato':'Vender a crédito')+'</button>':'')+
-  (cart.some(i=>products.some(p=>p.id===i.productId&&p.requiresPrescription))?'<p class="shop-help">💊 Medicamentos sujeitos a receita: ao confirmar, será preparado um pedido de validação profissional. O pagamento só deve ser recebido após autorização.</p>':'')+
+  (method==='credit'?'':'<p class="shop-help">Os pagamentos M-Pesa, e-Mola, transferência e Banco devem ser confirmados manualmente.</p>')+
+  (creditEnabled&&!needsRx&&['owner','manager','cashier'].includes(role)?'<button type="button" class="shop-credit-toggle" data-shop-credit aria-pressed="'+(method==='credit')+'">'+(method==='credit'?'Voltar a pagamento imediato':'Vender a crédito')+'</button>':'')+
+  (needsRx?'<p class="shop-help">Receita médica obrigatória. Confirme a validação profissional antes de receber o pagamento.</p>':'')+
   creditWarning+'<p id="shop-checkout-feedback" class="shop-error" role="alert" hidden></p>'+(compact?'</div>':'')+
-  '<button class="shop-submit" type="submit" '+(pending||(!session&&!allowNoSession)||!cart.length||err||(method==='credit'&&!credit)?'disabled':'')+'>'+(method==='credit'?'Registar dívida':'Concluir venda')+' · '+MONEY(total)+'</button></form>';
+  (compact?'':'<div class="sale-dialog-actions"><button type="button" data-sale-cancel>Voltar</button>')+
+  '<button class="shop-submit" type="submit" '+(pending||(!session&&!allowNoSession)||!cart.length||err||(method==='credit'&&!credit)?'disabled':'')+'>'+(method==='credit'?'Registar dívida':'Concluir venda')+' · '+(compact?MONEY(total):saleMoney(total))+'</button>'+(compact?'':'</div>')+'</form>';
  const cashier=role==='cashier';
  if(!compact){
   const discountHTML='<label class="sale-discount"><span>Desconto</span><span><input type="number" name="discount" min="0" step="0.01" inputmode="decimal" aria-label="Desconto em meticais" value="'+esc(discount)+'"'+
    (cashier||pending||!cart.length?' disabled':'')+(cashier?' title="Desconto (requer gerente)"':'')+'> MT</span></label>';
   return salePanel({cart,cartHTML:lines,customerHTML:customerFields,discountHTML,taxesHTML,subtotal,total,
-   blocked:!session&&!allowNoSession,hasError:!!err,pendingHTML:pendingControls,paymentHTML});
+   blocked:!session&&!allowNoSession,hasError:!!err,pendingHTML:pendingControls,paymentHTML,rxLabel});
  }
  return '<div id="shop-checkout-panel" class="shop-checkout-compact">'+
   section('A sua venda · '+cart.length+' artigo(s)','<div class="shop-cart-list">'+(lines||'<p class="shop-help shop-cart-empty">Pesquise ou leia o código de um produto para iniciar a venda.</p>')+'</div>'+
@@ -184,10 +189,10 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
  }else if(active==='ecra-cliente'){
   body=renderCustomerDisplaySettings({businessName,logoUrl});
  }else if(active==='modulos'){
-  const modules=BUSINESS_MODULES.filter(module=>businessType!=='pharmacy'||module.id!=='restaurant');
-  const presets=BUSINESS_MODULE_PRESETS.filter(preset=>businessType!=='pharmacy'||preset.id!=='restaurant');
+  const modules=BUSINESS_MODULES.filter(module=>businessType==='restaurant'||module.id!=='restaurant');
+  const presets=BUSINESS_MODULE_PRESETS.filter(preset=>businessType==='restaurant'||preset.id!=='restaurant');
   body='<section class="shop-box"><h3>Personalizar o menu da equipa</h3>'+
-   '<p class="shop-help">Estas opções aplicam-se a todas as filiais deste negócio. Cada colaborador vê as opções que o seu perfil permite. Os registos, as permissões e os acessos de Atendimento de mesas e Cozinha são preservados.</p>'+
+   '<p class="shop-help">Estas opções aplicam-se a todas as filiais deste negócio. Cada colaborador vê as opções que o seu perfil permite. Os módulos disponíveis dependem da actividade registada.</p>'+
    (enabledModules===undefined?'<p role="status">Não foi possível carregar a configuração. Volte a abrir as definições quando tiver ligação.</p>':
     '<form id="shop-business-modules-form" class="shop-form">'+
     '<label class="owner-settings-days">Configuração inicial<select id="shop-business-module-preset">'+
@@ -352,7 +357,10 @@ export function renderRestaurantPremiumStatus(value){
  const label=value?.eligible===true?labels[value.status]:'Consulta indisponível ou filial não elegível';
  return '<section class="shop-box"><h3>Restaurante Premium</h3><p class="shop-help">'+esc(label||'Estado indisponível')+'</p><p>O atendimento convencional continua disponível.</p></section>';
 }
-export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNotices=null,guestNotices=null,menuSnapshot=null,menuPhotos={},premiumStatus=null,loyaltySnapshot=null,hrEnabled=false,announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,restaurantSelection='',transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
+export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNotices=null,guestNotices=null,menuSnapshot=null,menuPhotos={},premiumStatus=null,loyaltySnapshot=null,hrEnabled=false,announcements=[],trialStatus=null,account,grants,grant,branches,branchId,data,cart,valueModeProducts=[],view,method,discount,query,feedback,pending,draftAvailable=false,credit=null,customerQuery='',debtFilter='open',selectedCustomerId='',creditDue='',finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],returns=null,selectedReturnSaleId='',inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',report=null,reportFrom='',reportTo='',reportScope='branch',branchManagement=null,transfers=null,transferNotices=null,transferNoticePage=null,selectedTransfer=null,restock=null,restockNotices=null,restockNoticePage=null,selectedRestock=null,stockUsage=null,stockUsageShift='',restaurant=null,restaurantSelection='',serviceMode='tables',rxRequested=false,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditSearch='',staffCash=null,pharmacy=null,pharmacyTrace=null,traceFrom='',traceTo='',stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',counterSummary=null,counterSummaryFilters=null,operations=null,today='',cashState=null,shiftHandover=null,cashNoticeState=null,shiftNoticeState=null,pendingOffline=0,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,branding=null,logoUrl='',settingsSection='personalizacao',enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch='',saleFilter='',receiptPreferences,fiscal=null,canGoBack=false,canGoForward=false,aiHistory=[],aiBusy=false,aiError=''}){
+ const restaurantEnabled=grant.businessType==='restaurant'&&showBusinessMenuItem('restaurant',enabledModules);
+ if(['restaurant','kitchen','counter','pharmacy','trace'].includes(view)&&
+  (!canOpenShopView(view,grant.role,grant.businessType)||!showBusinessMenuItem(view,enabledModules)))view=grant.role==='stock'?defaultShopView(grant.role):'history';
  const products=data?.products||[];
  const session=cashState?ownOpenSession(cashState,account.userId):data?.sessions.find(s=>s.operatorId===account.userId)||null;
  const branch=branches.find(b=>b.id===branchId);
@@ -442,9 +450,9 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
    '<section class="shop-box"><h3>Produtos</h3><div class="shop-search"><label for="shop-search">Pesquisar por nome ou código</label>'+
    '<div class="shop-search-control"><input id="shop-search" type="search" value="'+esc(query)+'" autocomplete="off" placeholder="Nome, código ou referência"></div></div>'+
    renderSaleCatalogFilters(products,catalogPreferences,saleFilter)+'<div id="shop-product-results" class="shop-products">'+prodCards+'</div></section>':
-   saleCatalog({products,query,filter:saleFilter,preferences:catalogPreferences,cards:prodCards,canCreate:nav.some(([key])=>key==='products')});
+   saleCatalog({products,query,pharmacy:grant.businessType==='pharmacy',filter:saleFilter,preferences:catalogPreferences,cards:prodCards,canCreate:nav.some(([key])=>key==='products')});
   body=shortcuts+'<div class="shop-sales-grid">'+catalog+
-   shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,pending,businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal,compact:cashierMode})+'</div>';
+   shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,pending,rxRequested,creditEnabled:showBusinessMenuItem('customers',enabledModules),businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal,compact:cashierMode})+'</div>';
 
  }else if(view==='tax_authority'){
    body=renderTaxAuthority({grant,branding,today});
@@ -471,15 +479,19 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  }else if(view==='stock_check'){
   body=renderStockConferenceView(stockConference,{period:stockConferencePeriod,today,customFrom:stockConferenceFrom,customTo:stockConferenceTo,branchName:branch?.name||'Filial'});
  }else if(['inventory','alerts','shopping_list'].includes(view)){
-  body=renderInventoryView({view,inventory,role:grant.role,selectedProductId,alertDays,query:inventoryQuery,businessType:grant.businessType});
+  body=renderInventoryView({view,inventory,role:grant.role,selectedProductId,alertDays,query:inventoryQuery,businessType:grant.businessType==='restaurant'&&!restaurantEnabled?'general':grant.businessType});
  }else if(view==='reports'){
   body=(grant.role==='owner'?'<section class="shop-box"><button type="button" data-shop-view="counter_summary">Resumo dos balcões e turnos</button></section>':'')+
    renderReportsView({report,from:reportFrom,to:reportTo,scope:reportScope,
    allAllowed:!data.branchScopeLimited&&['owner','manager','finance'].includes(grant.role)})+
-   (grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role)?renderRestaurantReportSlot({from:reportFrom,to:reportTo}):'');
+   (restaurantEnabled&&['owner','manager'].includes(grant.role)?renderRestaurantReportSlot({from:reportFrom,to:reportTo}):'');
  }else if(view==='operations'&&operations&&['owner','manager'].includes(grant.role)){
-  body=renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,
-   restaurantEnabled:grant.businessType!=='pharmacy'&&showBusinessMenuItem('restaurant',enabledModules)});
+  body='<section class="activity-heading"><div><small>'+esc(businessTypeLabel(grant.businessType))+'</small><h2>'+
+    (restaurantEnabled?'Atendimento e pedidos':grant.businessType==='pharmacy'?'Medicamentos e validades':'Produtos e stock')+'</h2></div>'+
+    (restaurantEnabled?'<button type="button" data-shop-view="restaurant">Ver atendimentos</button>':
+     '<button type="button" data-shop-view="alerts">'+(grant.businessType==='pharmacy'?'Ver validades':'Alertas de stock')+' · '+stockNotifications.total+'</button>')+'</section>'+
+   renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,
+   restaurantEnabled});
  }else if(view==='counter_summary'&&grant.role==='owner'){
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});
  }else if(view==='settings'&&grant.role==='owner'){
@@ -492,10 +504,18 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
   if(grant.businessType==='restaurant'&&['owner','manager','cashier'].includes(grant.role))body='<div data-restaurant-service-admin></div><div data-restaurant-guest-admin></div>'+body;
  }else if(['restaurant','kitchen'].includes(view)){
   body=renderRestaurantTabs({snapshot:restaurant,products,role:grant.role,session,
-   openingRequired:cashState?.policy.openingRequired!==false,view,tableMap:view==='restaurant',selection:restaurantSelection,guestQueue});
-  if(view==='restaurant'&&grant.businessType==='restaurant'&&['owner','manager','cashier'].includes(grant.role))body='<div data-restaurant-service-admin></div><div data-restaurant-guest-admin></div>'+body;
-  if(view==='restaurant'&&grant.businessType==='restaurant'&&grant.role==='cashier'&&premiumStatus?.status==='active')body=renderRestaurantLoyaltyAdmin(loyaltySnapshot,{role:grant.role,guestQueue})+body;
-  if(view==='restaurant'&&grant.businessType==='restaurant'&&['owner','manager'].includes(grant.role))body=renderRestaurantPremiumStatus(premiumStatus)+(premiumStatus?.status==='active'?renderMenuEditor(menuSnapshot,products,menuPhotos)+renderRestaurantEtaAdmin(restaurantEta,{role:grant.role,products})+renderRestaurantLoyaltyAdmin(loyaltySnapshot,{role:grant.role,guestQueue}):'')+body;
+   openingRequired:cashState?.policy.openingRequired!==false,view,tableMap:view==='restaurant',selection:restaurantSelection,guestQueue,serviceMode,defaultService:branch?.service});
+  if(view==='restaurant'&&restaurantEnabled){
+   const manager=['owner','manager'].includes(grant.role);
+   const premium=premiumStatus?.status==='active';
+   body='<div class="service-bar"><button type="button" data-shop-view="'+(manager?'operations':'cash')+'">← Menu</button>'+
+    '<strong>Atendimento</strong><span>'+esc(branch?.name)+'</span></div>'+body+
+    '<div data-restaurant-service-admin></div><div data-restaurant-guest-admin></div>'+
+    (manager||premium?'<details class="service-management"><summary>'+(manager?'Ementa e gestão do serviço':'Fidelização')+'</summary>'+
+     (manager?renderRestaurantPremiumStatus(premiumStatus):'')+
+     (premium&&manager?renderMenuEditor(menuSnapshot,products,menuPhotos)+renderRestaurantEtaAdmin(restaurantEta,{role:grant.role,products}):'')+
+     (premium?renderRestaurantLoyaltyAdmin(loyaltySnapshot,{role:grant.role,guestQueue}):'')+'</details>':'');
+  }
  }else if(view==='stock_usage'){
   body=renderStockUsage({snapshot:stockUsage,products,session,shiftId:stockUsageShift,businessType:grant.businessType});
  }else if(view==='restock'){
@@ -552,9 +572,10 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
    section(grant.businessType==='pharmacy'?'Novo medicamento':'Novo produto','<form data-shop-form="product_create" class="shop-form">'+
    field('name',grant.businessType==='pharmacy'?'Nome comercial':'Nome do produto','',grant.businessType==='pharmacy'?'required maxlength="200" list="pronto-medicine-names" placeholder="Nome conforme a embalagem"':'required maxlength="200"')+
    (grant.businessType==='pharmacy'?'<datalist id="pronto-medicine-names">'+[...new Set(products.map(p=>p.name))].slice(0,40).map(name=>'<option value="'+esc(name)+'"></option>').join('')+'</datalist>'+renderPharmacyCategory():
-    field('category','Categoria','Geral','maxlength="100"'))+
-   (grant.businessType==='pharmacy'?renderMedicineFields():'')+
-   '<label>Unidade<select name="unit">'+UNIT_OPTIONS.map(u=>'<option value="'+esc(u)+'">'+esc(u)+'</option>').join('')+'</select></label>'+
+    field('category','Categoria','','maxlength="100" list="shop-preset-categories" placeholder="Escolher ou escrever"')+
+    '<datalist id="shop-preset-categories">'+presetCategories(grant.businessType).map(cat=>'<option value="'+esc(cat)+'"></option>').join('')+'</datalist>')+
+   (grant.businessType==='pharmacy'?'<label>Tipo de artigo<select name="pharmacy_kind"><option value="medicine">Medicamento</option><option value="hygiene">Artigo de higiene sem finalidade medicinal</option></select></label>'+renderMedicineFields():'')+
+   '<label>Unidade<select name="unit">'+[...new Set([...businessPreset(grant.businessType).units,...UNIT_OPTIONS])].filter(u=>UNIT_OPTIONS.includes(u)).map(u=>'<option value="'+esc(u)+'">'+esc(u)+'</option>').join('')+'</select></label>'+
    '<label class="fractional-control"><input type="checkbox" name="allow_fractional" disabled> Permite venda fraccionada</label>'+
    '<p class="shop-help">Active para vender por valor (MT) partes de kg, litro ou metro. Não se aplica a artigos por unidade.</p>'+
    field('price','Preço de venda (MT)','','required type="number" min="0.01" step="0.01"')+
@@ -598,12 +619,12 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
    '<label>Função<select name="role" required>'+
    '<option value="cashier">Caixa / Vendedor</option><option value="manager">Gerente</option>'+
    '<option value="stock">Stock</option><option value="finance">Financeiro</option>'+
-   (grant.businessType==='pharmacy'?'':'<option value="kitchen">Cozinha</option><option value="comanda">Atendimento de mesas</option>')+'</select></label>'+
+   (!restaurantEnabled?'':'<option value="kitchen">Cozinha</option><option value="comanda">Atendimento de mesas</option>')+'</select></label>'+
    renderStaffBranchChoices(branches,[])+
    '<button type="submit" class="shop-submit">Criar conta e mostrar senha</button></form>'+
    '<p class="shop-help">Após criar a conta, copie o email e a palavra-passe inicial e envie-os por mensagem privada. No primeiro acesso, o colaborador altera a palavra-passe provisória e depois cria o seu PIN de cinco dígitos. Não é enviado email.</p>',
    'Apenas o proprietário pode criar acessos de funcionários; só o administrador geral pode registar novos proprietários.')+
-   '<div class="shop-box"><h3>Recursos Humanos</h3><p class="shop-help">Módulo opcional: '+(hrEnabled?'Activo':'Desactivado')+' · Activação pelo Super Admin.</p><button type="button" data-shop-hr>Consultar Recursos Humanos</button></div>'+renderStaffManagement(staffManagement,branches,grant.businessType!=='pharmacy')+renderSuspendedCash(staffCash);
+   '<div class="shop-box"><h3>Recursos Humanos</h3><p class="shop-help">Módulo opcional: '+(hrEnabled?'Activo':'Desactivado')+' · Activação pelo Super Admin.</p><button type="button" data-shop-hr>Consultar Recursos Humanos</button></div>'+renderStaffManagement(staffManagement,branches,restaurantEnabled)+renderSuspendedCash(staffCash);
  }else{
   body=section('Vendas registadas nesta filial',
    '<div class="shop-history">'+(data?.sales.length?data.sales.map(s=>
@@ -615,9 +636,9 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  const names=(String(account.displayName||'').trim()||account.email?.split('@')[0]||'Perfil').split(/\s+/);
  const initials=names[0][0]+(names.length>1?names.at(-1)[0]:'');
  const avatar=selling&&!account.personalProfile?.avatar?esc(initials.toUpperCase()):profileAvatar(account.personalProfile);
- const profileHTML='<details class="shop-profile-menu"><summary aria-label="Perfil do utilizador" title="Perfil do utilizador"><span class="shop-profile-avatar" aria-hidden="true">'+avatar+'</span><span class="shop-profile-caption">'+esc(selling?names[0]:account.email||'Perfil')+'</span><span class="shop-profile-chevron" aria-hidden="true">'+icon('chevron_down')+'</span></summary><div class="shop-profile-popover"><div class="shop-profile-identity"><strong>'+esc(account.email)+'</strong><small>'+esc(grant.name)+' · '+esc(grant.role)+'</small></div><button type="button" data-shop-profile>'+icon('user')+'<span>Meu perfil</span></button>'+((hrEnabled||grant.role==='owner')?'<button type="button" data-shop-hr>'+icon('team')+'<span>'+(grant.role==='owner'?'Recursos Humanos':'Minhas solicitações e salários')+'</span></button>':'')+(grant.role==='owner'?'<button type="button" data-shop-announcement>'+icon('alerts')+'<span>Comunicado da empresa</span></button>':'')+(selling?saleProfileTools():'')+'<button type="button" data-shop-logout>'+icon('logout')+'<span>Terminar sessão</span></button></div></details>';
+ const profileHTML='<details class="shop-profile-menu"><summary aria-label="Perfil do utilizador" title="Perfil do utilizador"><span class="shop-profile-avatar" aria-hidden="true">'+avatar+'</span><span class="shop-profile-caption">'+esc(selling?names[0]:account.email||'Perfil')+'</span><span class="shop-profile-chevron" aria-hidden="true">'+icon('chevron_down')+'</span></summary><div class="shop-profile-popover"><div class="shop-profile-identity"><strong>'+esc(account.email)+'</strong><small>'+esc(grant.name)+' · '+esc(grant.role)+'</small></div><button type="button" data-shop-profile>'+icon('user')+'<span>Meu perfil</span></button>'+((hrEnabled||grant.role==='owner')?'<button type="button" data-shop-hr>'+icon('team')+'<span>'+(grant.role==='owner'?'Recursos Humanos':'Minhas solicitações e salários')+'</span></button>':'')+(grant.role==='owner'?'<button type="button" data-shop-announcement>'+icon('alerts')+'<span>Comunicado da empresa</span></button>':'')+saleProfileTools()+'<button type="button" data-shop-logout>'+icon('logout')+'<span>Terminar sessão</span></button></div></details>';
  const actionsHTML='<span data-shop-fullscreen></span>'+shopClockMarkup()+
- (nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
+ (!restaurantEnabled&&grant.businessType!=='pharmacy'&&nav.some(([key])=>key==='sell')?'<button type="button" class="shop-cashier-toggle" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+'" aria-label="'+(cashierMode&&view==='sell'?'Desactivar Modo Caixa':'Activar Modo Caixa')+'"><span aria-hidden="true">▦</span><span>'+(cashierMode&&view==='sell'?'Modo normal':'Modo Caixa')+'</span></button>':'')+
  '<div class="shop-notification-area">'+
  '<button type="button" class="shop-notification-trigger" data-shop-notifications aria-controls="shop-notification-panel" aria-expanded="'+notificationsOpen+'" aria-label="Notificações: '+notificationCount+' alerta(s)" title="Notificações">'+icon('alerts')+badge(notificationCount,'data-shop-bell-count')+'</button>'+
  notificationPopover+'</div>';
@@ -627,7 +648,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  '<div class="shop-route-arrows" role="group" aria-label="Histórico de navegação">'+
  '<button type="button" data-shop-route="back" aria-label="Voltar" title="Voltar"'+(canGoBack?'':' disabled')+'><span aria-hidden="true">←</span></button>'+
  '<button type="button" data-shop-route="forward" aria-label="Avançar" title="Avançar"'+(canGoForward?'':' disabled')+'><span aria-hidden="true">→</span></button></div>';
- const mobileCashier=(nav.some(([key])=>key==='sell')?
+ const mobileCashier=(!restaurantEnabled&&grant.businessType!=='pharmacy'&&nav.some(([key])=>key==='sell')?
   '<button type="button" class="shop-mobile-cashier-entry" data-shop-cashier-toggle aria-pressed="'+(cashierMode&&view==='sell')+
   '" aria-label="'+(cashierMode&&view==='sell'?'Voltar ao modo normal':'Activar Modo Caixa')+'">'+
   '<span class="shop-mobile-cashier-icon" aria-hidden="true">▦</span>'+
@@ -642,7 +663,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
   actionsHTML,profileHTML,holdHTML,heldCount:heldSales.length,hasDraft:draftAvailable}):
   '<div class="shop-brand"><button type="button" class="shop-mobile-menu-trigger" data-shop-menu-toggle aria-label="'+(menuOpen?'Fechar menu':'Abrir menu')+'" aria-controls="shop-sidebar" aria-expanded="'+menuOpen+'">'+icon('menu')+'</button>'+renderShopBrand(branding,logoUrl,grant.name)+'</div>'+
  '<div data-shop-announcements>'+renderHeaderAnnouncements(announcements)+'</div>'+
- '<div class="shop-account"><strong>'+esc(grant.name)+'</strong><small>'+esc(account.email)+' · '+esc(grant.role)+'</small></div>'+
+ '<div class="shop-account"><strong>'+esc(grant.name)+'</strong><small>'+esc(businessTypeLabel(grant.businessType))+'</small></div>'+
   '<div class="shop-header-actions">'+actionsHTML+profileHTML+'</div>';
  const trial=(trialStatus?.is_trial===true?'<div class="pronto-trial-banner" role="status"><strong>🎁 Teste gratuito</strong><span>'+(
   trialStatus.expired?'O seu teste terminou. Escolha um plano para continuar.':
@@ -657,7 +678,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  const extras=selling?'<dialog class="sale-extras" aria-label="Opções da venda"><button type="button" data-sale-close>Fechar</button>'+
   '<p class="shop-error" role="alert" data-sale-extra-feedback hidden></p>'+
   '<div data-shop-announcements>'+renderHeaderAnnouncements(announcements)+'</div>'+trial+profileReminder+saleExtras+drafts+financePending+'</dialog>':'';
- return '<div class="shop-shell shop-layout'+(selling?' shop-selling':'')+(menuOpen?' shop-menu-open':'')+(sidebarCollapsed?' shop-menu-collapsed':'')+(cashierMode&&view==='sell'?' shop-fast-cashier':'')+'"'+shopAppearanceStyle(branding)+'>'+
+ return '<div class="shop-shell shop-layout'+(selling?' shop-selling':'')+(view==='restaurant'?' service-workspace':'')+(grant.businessType==='pharmacy'?' pharmacy-workspace':'')+(menuOpen?' shop-menu-open':'')+(sidebarCollapsed?' shop-menu-collapsed':'')+(cashierMode&&view==='sell'?' shop-fast-cashier':'')+'"'+shopAppearanceStyle(branding)+'>'+
  '<button type="button" class="shop-sidebar-shade" data-shop-menu-toggle aria-label="Fechar menu" tabindex="-1"></button>'+
  '<aside id="shop-sidebar" class="shop-sidebar" aria-label="Menu principal">'+
  '<div class="shop-sidebar-top"><div class="shop-sidebar-title shop-nav-label">MENU DO NEGÓCIO</div>'+
@@ -668,6 +689,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  '<div class="shop-workspace"><header class="shop-header">'+header+'</header>'+
  (selling?'':toolbar+'<span class="shop-cash-indicator">'+(session?'Caixa aberto':cashState?.policy.openingRequired===false?'Abertura opcional':'Caixa fechado')+'</span></div>'+mobileCashier+desktopShortcuts+trial)+
  '<main class="shop-main'+(selling&&holdEnabled&&!cashierMode?' shop-main-hold-active':'')+'"><div id="shop-message" role="status" aria-live="polite">'+esc(feedback||'')+'</div>'+
+ ((view==='sell'||view==='restaurant')&&!session&&cashState?.policy.openingRequired!==false?cashDialog({grant,branch,cashState,userId:account.userId}):'')+
  (selling?body+extras:profileReminder+'<h2>'+esc(branch?.name||'Loja')+'</h2>'+body+drafts+financePending+
  '<p class="shop-footer">Pronto POS — Menos complicações, mais negócio. © Ubuntu Service, Lda.</p>')+'</main></div>'+
  '<nav class="shop-mobile-bottom'+(customKeys.length?(canSell?' shop-custom-sales-shortcuts':' shop-custom-shortcuts'):'')+'" aria-label="Navegação rápida">'+bottomNav+

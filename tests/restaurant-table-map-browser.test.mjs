@@ -54,7 +54,7 @@ test('Restaurant map renders a selected service without horizontal overflow',{sk
   assert.equal(onSite,true);
   await run(`(async()=>{
    const {renderShopScreen}=await import('/src/supabase-shop-ui.js');
-   const grant={id:'shop',name:'Restaurante Teste',role:'owner'};
+   const grant={id:'shop',name:'Restaurante Teste',role:'owner',businessType:'restaurant'};
    const tables=Array.from({length:12},(_,i)=>({id:'t'+i,name:'Mesa '+(i+1),occupied:i===0}));
    const tabs=[{id:'tab1',label:'Mesa 1',state:'open',opened_at:'2026-12-03T08:00:00Z',bill_requested_at:'2026-12-03T09:00:00Z',total_cents:12000,items:[{id:'item',product_name:'Prato',quantity:1,unit:'un',counter_status:'delivered',added_at:'2026-12-03T08:00:00Z'}]}];
    const root=document.createElement('div');

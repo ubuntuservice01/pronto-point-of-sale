@@ -3,7 +3,7 @@ import {esc} from './supabase-shop-core.js';
 
 export const BUSINESS_TYPES=Object.freeze({
  general:'Comércio geral',grocery:'Mercearia',pharmacy:'Farmácia',hardware:'Ferragem',
- fashion:'Roupa e calçado',cosmetics:'Cosméticos',restaurant:'Restaurante',other:'Outro negócio'
+ fashion:'Roupa e calçado',cosmetics:'Cosméticos',restaurant:'Restaurante e bar',other:'Outro negócio'
 });
 export function businessTypeLabel(type){return BUSINESS_TYPES[type]||BUSINESS_TYPES.general;}
 
@@ -44,6 +44,13 @@ export function readSuggestedField(data,name,max,min=0){
  return value;
 }
 export function readMedicineFields(data){
+ // Hygiene products keep the compulsory stock/lot record without clinical data.
+ if(data.get('pharmacy_kind')==='hygiene'){
+  if(data.get('category')!=='Produtos de higiene')throw Error('Escolha a categoria Produtos de higiene.');
+  const unit=String(data.get('unit')||'un');
+  return {active_ingredient:'Não aplicável',strength:'Não aplicável',dosage_form:'Artigo de higiene',
+   presentation:unit.length>1?unit:'Unidade ('+unit+')',manufacturer:'',requires_prescription:false};
+ }
  const details={};
  for(const [name,,max,min] of medicineFields)
   details[name]=readSuggestedField(data,name,max,min);

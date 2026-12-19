@@ -252,7 +252,7 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    if(!safe.some(m=>m.role===role))continue;
    const scopedBusinesses=await call('/rest/v1/rpc/pronto_'+role+'_businesses',{method:'POST',payload:{}});
    if(!Array.isArray(scopedBusinesses))throw Error('supabase_response');
-   businesses.push(...scopedBusinesses);
+   businesses.push(...scopedBusinesses.filter(b=>b.business_type==='restaurant'));
   }
   const allowed=new Map(businesses.filter(b=>uuid(b.id)&&b.status==='active').map(b=>[b.id,b]));
   const grants=safe.filter(m=>allowed.has(m.business_id)).map(m=>({
@@ -742,11 +742,17 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
    throw Error('document_logo_url');
   return u.href;
  }
- async function merchantBranches(businessId){
+ async function merchantBranches(businessId,businessType){
   if(!uuid(businessId))throw Error('shop_scope');
-  const items=await call('/rest/v1/pronto_branches?select=id,name&active=eq.true&business_id=eq.'+encodeURIComponent(businessId)+'&order=name.asc');
+  const fields=businessType==='restaurant'?'id,name,restaurant_service':'id,name';
+  const items=await call('/rest/v1/pronto_branches?select='+fields+'&active=eq.true&business_id=eq.'+encodeURIComponent(businessId)+'&order=name.asc');
   if(!Array.isArray(items))throw Error('supabase_response');
-  return items.filter(b=>uuid(b?.id)).map(b=>({id:b.id,name:String(b.name||'Filial')}));
+  return items.filter(b=>uuid(b?.id)).map(b=>({id:b.id,name:String(b.name||'Filial'),
+   ...(businessType==='restaurant'?{service:b.restaurant_service==='counter'?'counter':'tables'}:{})}));
+ }
+ async function saveRestaurantService(businessId,branchId,service){
+  if(!uuid(businessId)||!uuid(branchId)||!['tables','counter'].includes(service))throw Error('restaurant_scope');
+  return call('/rest/v1/rpc/pronto_set_restaurant_service',{method:'POST',payload:{p_business:businessId,p_branch:branchId,p_service:service}});
  }
  async function ownerCounterShiftSummary(businessId,branchId,from,to,page=0){
   if(!uuid(businessId)||(branchId!==null&&!uuid(branchId))||
@@ -1167,12 +1173,15 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(!uuid(businessId)||!uuid(branchId))throw Error('shop_scope');
   const payload={p_business:businessId,p_branch:branchId};
   const result=await call('/rest/v1/rpc/pronto_merchant_snapshot',{method:'POST',payload,signal});
-  const [products,details]=await Promise.all([
+  const [products,details,lots]=await Promise.all([
    withFractionSettings(result.products,businessId,branchId),
-   businessType==='pharmacy'?medicineDetails(businessId):Promise.resolve([])
+   businessType==='pharmacy'?medicineDetails(businessId):Promise.resolve([]),
+   businessType==='pharmacy'&&['owner','manager','cashier'].includes(result.role)?
+    call('/rest/v1/rpc/pronto_pharmacy_sale_lots',{method:'POST',payload,signal}):null
   ]);
-  const rx=new Map(details.map(d=>[d.product_id,d.requires_prescription===true]));
-  return normalizeMerchantSnapshot({...result,products:products.map(p=>({...p,requires_prescription:rx.get(p.id)===true}))});
+  const byLot=lots&&new Map(lots.map(row=>[row.product_id,row]));
+  const rx=new Map(details.map(d=>[d.product_id,d]));
+  return normalizeMerchantSnapshot({...result,products:products.map(p=>({...p,medicine:rx.get(p.id),sale_lot:byLot?byLot.get(p.id)||null:undefined,requires_prescription:rx.get(p.id)?.requires_prescription===true}))});
  }
  async function ownerFiscalJournal(businessId,before=null){
   if(!uuid(businessId)||(before!==null&&(!Number.isSafeInteger(before)||before<1)))throw Error('fiscal_journal_scope');
@@ -1815,5 +1824,5 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   }
   clearSession();
  }
- return {inspectionAdmin,inspectionRead,selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,adminHrSettings,adminSetHrEnabled,hrEnabled,hrRequests,submitHrRequest,decideHrRequest,hrSalaryBalances,headerAnnouncements,saveHeaderAnnouncement,taxProcessRead,taxProcessDownload,taxProcessUpload,taxProcessReview,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,restaurantReports,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,adminRestaurantPremium,adminSetRestaurantPremium,restaurantMenu,saveRestaurantMenu,restaurantPremiumStatus,restaurantSnapshot,restaurantEta,configureRestaurantEta,prioritizeRestaurantEta,restaurantTableQr,restaurantGuestQueue,restaurantGuestOrderQueue,restaurantGuestDecide,restaurantGuestOrderDecide,restaurantGuestOrderLookup,restaurantGuestItemDeliver,restaurantServiceQueue,restaurantServiceDecide,restaurantServiceLookup,restaurantCheckoutQuote,restaurantCheckoutLookup,restaurantCheckoutPay,restaurantLoyalty,restaurantLoyaltyDecision,restaurantLoyaltyCampaigns,restaurantLoyaltyReview,restaurantRecipe,restaurantAction,comandaBranches,kitchenQueue,kitchenEtaQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
+ return {inspectionAdmin,inspectionRead,selfServiceSignUp,registerSelfServiceBusiness,trialOverview,myTrialStatus,restoreSession,unlockReloadedScreen,changeInitialPassword,changeOwnAdminPassword,resetMemberPassword,recoverPinWithPassword,sessionPin,lockScreen,isScreenLocked,signIn,account,personalProfile,savePersonalProfile,staffPersonalProfile,adminHrSettings,adminSetHrEnabled,hrEnabled,hrRequests,submitHrRequest,decideHrRequest,hrSalaryBalances,headerAnnouncements,saveHeaderAnnouncement,taxProcessRead,taxProcessDownload,taxProcessUpload,taxProcessReview,softwareMemory,saveSoftwareMemory,softwareManual,saveSoftwareManual,adminFiscalCompliance,recordAdminFiscalCompliance,vatCatalog,scheduleVATCatalog,adminPGCCatalog,recordPGCReview,adminFiscalControl,adminFiscalSeriesAction,adminFiscalModelReview,adminOverview,adminMutate,adminControl,adminCritical,adminInsights,provisionMember,provisionShopStaff,merchantBranches,saveRestaurantService,saleCatalogPreferences,saveSaleCatalogPreferences,shopNavigationPreferences,saveShopNavigation,businessModules,saveBusinessModules,saleReceipt,saleForRequest,saleCreatedAt,saleReceiptPreferences,saveSaleReceiptPreferences,documentSettings,saveDocumentSettings,uploadDocumentLogo,documentLogoUrl,merchantSnapshot,ownerCounterShiftSummary,operationsDashboard,medicineUpsert,medicineDetails,pharmacyAction,pharmacySnapshot,pharmacyTraceSnapshot,pharmacyLotAction,creditSnapshot,fiscalSnapshot,fiscalRuleHistory,fiscalExportHistory,recordFiscalExport,fiscalInvoiceRegister,fiscalMonthlyMaps,fiscalInterchangeSource,fiscalReferenceXML,fiscalSeriesSnapshot,manageFiscalSeries,fiscalWorkbench,pgcSnapshot,initializePGC,addPGCSubaccount,glSnapshot,glReport,vatAssessment,vatPeriods,closeVATPeriod,saveGLConfig,postGLSource,fiscalSaleIdentity,saveFiscalSaleIdentity,fiscalDocumentPreview,issueFiscalDocument,fiscalNotePreview,fiscalNoteIssue,fiscalIssuedDocument,saveFiscalSettings,prontoAI,financeSnapshot,financeAction,holdList,holdAction,returnSnapshot,returnAction,inventorySnapshot,stockConferenceSnapshot,inventoryAction,catalogLifecycle,productFractionSettings,productFractionUpdate,reportsSnapshot,restaurantReports,uploadProductPhoto,productPhotoUrl,createProductWithPhoto,merchantAction,cashControl,shiftHandoverSnapshot,shiftHandoverAction,cashCloseNotices,shiftReceiptNotices,importProductsCSV,manageBranch,transferSnapshot,incomingTransfers,transferAction,restockSnapshot,restockDecisionNotices,restockAction,stockUsageSnapshot,stockUsageAction,adminRestaurantPremium,adminSetRestaurantPremium,restaurantMenu,saveRestaurantMenu,restaurantPremiumStatus,restaurantSnapshot,restaurantEta,configureRestaurantEta,prioritizeRestaurantEta,restaurantTableQr,restaurantGuestQueue,restaurantGuestOrderQueue,restaurantGuestDecide,restaurantGuestOrderDecide,restaurantGuestOrderLookup,restaurantGuestItemDeliver,restaurantServiceQueue,restaurantServiceDecide,restaurantServiceLookup,restaurantCheckoutQuote,restaurantCheckoutLookup,restaurantCheckoutPay,restaurantLoyalty,restaurantLoyaltyDecision,restaurantLoyaltyCampaigns,restaurantLoyaltyReview,restaurantRecipe,restaurantAction,comandaBranches,kitchenQueue,kitchenEtaQueue,kitchenUpdate,kitchenCancel,ownerStaffSnapshot,ownerSetStaffBranches,ownerStaffAction,ownerStaffAccessAction,myAccessStatus,ownerAuditSnapshot,ownerFiscalJournal,ownerAuditChainCheck,ownerSuspendedCash,ownerCloseSuspendedCash,requestPasswordRecovery,completePasswordRecovery,signOut};
 }

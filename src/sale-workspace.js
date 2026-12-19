@@ -19,7 +19,8 @@ const paths={
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1 .8-2 .8-2 2.8m0 3v.1'
 };
 const glyph=name=>paths[name]?'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[name]+'"/></svg>':icon(name);
-const money=cents=>MONEY(cents).replace(/,00 MT$/,' MT');
+export const saleMoney=cents=>MONEY(cents).replace(/,00 MT$/,' MT');
+const money=saleMoney;
 function categoryIcon(label){
  const key=String(label||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  if(/bebida|agua|sumo|refrigerante/.test(key))return 'bottle';
@@ -27,7 +28,7 @@ function categoryIcon(label){
  if(/padaria|pao|pastelaria/.test(key))return 'loaf';
  if(/laticinio|lacticinio|leite|iogurte/.test(key))return 'milk';
  if(/fruta|legume|vegetal|horticola/.test(key))return 'apple';
- if(/medicamento|farmacia/.test(key))return 'pharmacy';
+ if(/medicamento|farmacia|comprimido|capsula|xarope/.test(key))return 'pharmacy';
  return 'products';
 }
 
@@ -43,7 +44,7 @@ export function saleHeader({grant,branch,branches,nav,branding,brandHTML,session
    holdHTML+'<button type="button" data-shop-view="held">'+icon('held')+'Vendas em espera ('+heldCount+')</button>'+
    '<button type="button" data-sale-extras>'+icon('inventory')+'Rascunhos e opções da venda'+(hasDraft?' · 1':'')+'</button>'+
    toolbarHTML+'<div class="sale-tools">'+actionsHTML+'</div></div></details>'+
-  '<button type="button" data-shop-view="cash" class="sale-shift" data-shift="'+(session?'open':optional?'optional':'closed')+'" title="Ir ao caixa">'+
+  '<button type="button" '+(session||optional?'data-shop-view="cash"':'data-sale-open-cash')+' class="sale-shift" data-shift="'+(session?'open':optional?'optional':'closed')+'" title="Ir ao caixa">'+
     '<i></i>'+(session?'Caixa aberto':optional?'Abertura opcional':'Caixa fechado')+'</button>'+profileHTML;
 }
 export function saleProfileTools(){
@@ -52,13 +53,14 @@ export function saleProfileTools(){
   '<button type="button" data-sale-support>'+glyph('help')+'Suporte</button>';
 }
 
-export function saleCatalog({products,query,filter,preferences,canCreate,cards}){
+export function saleCatalog({products,query,filter,preferences,canCreate,cards,pharmacy=false}){
+ const placeholder=pharmacy?'Nome, princípio activo ou código de barras':'Pesquisar produto ou código de barras';
  const chip=(value,name,picture)=>'<button type="button" data-sale-filter="'+esc(value)+'" aria-pressed="'+(filter===value)+'">'+glyph(picture)+'<span>'+esc(name)+'</span></button>';
  const categories=saleCatalogCategories(products,preferences?.categoryOrder);
  const favorites=new Set(preferences?.favoriteProductIds);
  return '<section class="sale-catalog" aria-label="Produtos">'+
   '<div class="shop-search-control sale-search">'+glyph('search')+
-  '<input id="shop-search" type="search" aria-label="Pesquisar produto ou código de barras" autocomplete="off" value="'+esc(query)+'" placeholder="Pesquisar produto ou código de barras">'+
+  '<input id="shop-search" type="search" aria-label="'+placeholder+'" autocomplete="off"  value="'+esc(query)+'" placeholder="'+placeholder+'" >'+
   '<button type="button" class="shop-scan-launch" data-shop-scan aria-label="Abrir câmara para ler QR code ou código de barras" title="Ler código">'+glyph('scan')+'</button></div>'+
   '<div class="sale-categories" role="group" aria-label="Categorias">'+chip('','Todos','module')+
   (products.some(p=>favorites.has(p.id))?chip('favorites','Favoritos','heart'):'')+
@@ -68,23 +70,30 @@ export function saleCatalog({products,query,filter,preferences,canCreate,cards})
   '</section>';
 }
 function picture(p){
- return '<span class="sale-picture" aria-hidden="true">'+glyph(categoryIcon(p.category))+
+ return '<span class="sale-picture" aria-hidden="true">'+glyph(p.medicine&&p.medicine.form!=='Artigo de higiene'?'pharmacy':categoryIcon(p.category))+
   (p.photoPath?'<img data-shop-product-photo="'+esc(p.photoPath)+'" alt="" loading="lazy" decoding="async">':'')+'</span>';
 }
 export function saleProduct(p,quantity,favorite){
- const stock=p.stock-quantity;
- const detail=esc(p.code+' · '+p.category+' · '+MONEY(p.priceCents)+' / '+p.unit+' · Disponível: '+p.stock);
+ const stock=(p.availableStock??p.stock)-quantity;
+ const med=p.medicine;
+ const description=med?[med.active,med.strength,med.form,med.pack].filter(v=>v&&v!=='Não aplicável').join(' · '):'';
+ const label=med?'<small class="sale-medicine-info">'+esc(description)+'</small>':'';
+ const expiry=p.lot?String(p.lot.expiry).split('-').reverse().join('/'):'';
+ const lot=p.lot?'<small class="sale-lot">Lote '+esc(p.lot.number)+' · Val. '+esc(expiry)+
+  '<br>Disponível '+esc(stock)+' '+esc(p.unit)+'</small>':'';
+ const rx=p.requiresPrescription?'<span class="sale-rx">Sob receita</span>':'';
+ const detail=esc(p.code+' · '+p.category+' · '+MONEY(p.priceCents)+' / '+p.unit+' · Disponível: '+(p.availableStock??p.stock)+(description?' · '+description:''));
  return '<article class="shop-product"><button type="button" class="sale-item" data-shop-add="'+esc(p.id)+'"'+
   (stock<=0?' disabled':'')+' title="'+detail+'" aria-label="Adicionar '+esc(p.name)+' · '+detail+'">'+
-  picture(p)+'<span class="sale-item-info"><strong>'+esc(p.name)+'</strong><b>'+money(p.priceCents)+
+  picture(p)+rx+'<span class="sale-item-info"><strong>'+esc(p.name)+'</strong>'+label+lot+'<b>'+money(p.priceCents)+
   (p.unit&&p.unit!=='un'?'<small> / '+esc(p.unit)+'</small>':'')+'</b></span>'+
   '<span class="sale-add" aria-hidden="true">+</span>'+
   (favorite?'<span class="shop-product-favorite" aria-label="Favorito">★</span>':'')+
-  (stock<=0||stock<=p.minStock?'<span class="sale-low">'+(stock<=0?(p.stock>0?'Limite atingido':'Sem stock'):'Restam '+esc(stock))+'</span>':'')+
+  (stock<=0||stock<=p.minStock?'<span class="sale-low">'+(stock<=0?((p.availableStock??p.stock)>0?'Limite atingido':med?'Sem lote disponível':'Sem stock'):'Restam '+esc(stock))+'</span>':'')+
   '</button></article>';
 }
 export function saleLine({product,amount,controls,byValue,quantityLabel}){
- const id=esc(product.id),name=esc(product.name);
+ const id=esc(product.id),name=esc([product.name,product.medicine?.strength,product.medicine?.pack].filter(v=>v&&v!=='Não aplicável').join(' · '));
  return '<div class="shop-cart-row sale-line">'+picture(product)+
   '<details class="sale-line-menu"><summary title="Opções do artigo" aria-label="Opções de '+name+'">'+name+icon('chevron_down')+'</summary>'+
   '<div><small>'+esc(product.code)+' · '+MONEY(product.priceCents)+' / '+esc(product.unit)+'</small>'+
@@ -94,31 +103,74 @@ export function saleLine({product,amount,controls,byValue,quantityLabel}){
   '<strong class="sale-line-price">'+money(amount)+(byValue?'<small>'+esc(quantityLabel)+'</small>':'')+'</strong></div>';
 }
 
-export function salePanel({cart,cartHTML,customerHTML,discountHTML,taxesHTML,subtotal,total,blocked,hasError,pendingHTML,paymentHTML}){
+export function salePanel({cart,cartHTML,customerHTML,discountHTML,taxesHTML,subtotal,total,blocked,hasError,pendingHTML,paymentHTML,rxLabel=''}){
  const disabled=(!cart.length||hasError||pendingHTML)?' disabled':'';
  const summary='<div class="sale-amount"><span>Total</span><strong>'+money(total)+'</strong></div>';
- const pay=blocked&&cart.length&&!pendingHTML?'<button type="button" data-shop-view="cash" class="sale-pay">Abrir caixa '+glyph('next')+'</button>':
-  '<button type="button" data-sale-pay class="sale-pay"'+disabled+'>Pagar '+money(total)+glyph('next')+'</button>';
+ const pay=blocked&&cart.length&&!pendingHTML?'<button type="button" data-sale-open-cash data-sale-pay class="sale-pay"'+disabled+'>Abrir caixa '+glyph('next')+'</button>':
+  '<button type="button" data-sale-pay class="sale-pay"'+disabled+'>'+(rxLabel||'Pagar '+money(total))+glyph('next')+'</button>';
  return '<section id="shop-checkout-panel" class="sale-basket" aria-label="Venda actual">'+
   '<button type="button" class="sale-cart-open" data-sale-cart>'+glyph('basket')+'Ver venda ('+cart.length+')<strong>'+money(total)+'</strong>'+glyph('next')+'</button>'+
   '<div class="sale-basket-body">'+
    '<div class="sale-heading"><button type="button" data-sale-products aria-label="Voltar aos produtos">'+glyph('back')+'</button>'+
    glyph('basket')+'<h2 tabindex="-1">Venda actual</h2><button type="button" data-sale-clear title="Limpar venda" aria-label="Limpar venda"'+(!cart.length||pendingHTML?' disabled':'')+'>'+glyph('delete')+'</button></div>'+
-   '<button type="button" data-sale-back>'+glyph('back')+'Voltar à venda</button>'+
    '<div class="sale-client">'+icon('user')+customerHTML+icon('chevron_down')+'</div>'+
    '<div class="shop-cart-list sale-lines">'+(cartHTML||'<p class="sale-empty">'+glyph('basket')+'Escolha um produto para iniciar a venda.</p>')+'</div>'+
    '<div class="sale-totals"><div><span>Subtotal</span><span>'+money(subtotal)+'</span></div>'+taxesHTML+discountHTML+
     (hasError?'<p class="shop-error" role="alert">Confira os artigos, as quantidades e o desconto no carrinho.</p>':'')+summary+pay+'</div>'+
-   '<div class="sale-payment">'+summary+paymentHTML+'</div>'+pendingHTML+'</div></section>';
+   pendingHTML+'</div>'+
+   '<dialog class="sale-dialog sale-payment" aria-labelledby="sale-payment-title">'+
+   '<div class="sale-dialog-heading"><h2 id="sale-payment-title">Pagamento</h2>'+
+   '<button type="button" data-sale-back aria-label="Voltar à venda">×</button></div>'+
+   '<div class="sale-amount"><span>Total a receber</span><strong>'+money(total)+'</strong></div>'+
+   paymentHTML+'</dialog></section>';
 }
 
-// The panel is replaced on a payment method change. Keep the current step on its parent.
+export function cashDialog({grant,branch,cashState,userId}){
+ const blocked=cashState?.sessions.some(s=>s.operatorId===userId&&['pending','blocked'].includes(s.status));
+ return '<dialog class="sale-dialog sale-opening" aria-labelledby="sale-opening-title">'+
+  '<div class="sale-dialog-heading"><h2 id="sale-opening-title">Abrir caixa</h2><button type="button" data-sale-cancel aria-label="Fechar">×</button></div>'+
+  '<p class="sale-opening-location">'+esc(grant.name)+' · '+esc(branch?.name)+'</p>'+
+  (blocked?'<p class="shop-error">Tem uma sessão bloqueada ou pendente de fecho. Resolva a sessão na área Caixa antes de abrir outra.</p><button type="button" data-sale-cancel>Voltar à venda</button>':
+  '<form data-shop-form="cash_open" class="shop-form" data-sale-opening>'+
+   '<label>Terminal físico<input name="device_id" value="CAIXA-01" minlength="2" maxlength="100" required></label>'+
+   '<label>Fundo inicial de caixa (MT)<input name="opening_cash" type="number" value="0" min="0" step="0.01" inputmode="decimal" required></label>'+
+   '<p class="shop-help">Pode abrir com 0,00 MT. O fundo inicial não conta como venda.</p>'+
+   '<p data-opening-feedback class="shop-error" role="alert" hidden></p>'+
+   '<div class="sale-dialog-actions"><button type="button" data-sale-cancel>Cancelar</button>'+
+   '<button class="shop-submit" type="submit">Confirmar abertura</button></div></form>')+'</dialog>';
+}
+
+export function openSaleDialog(dialog,onClose){
+ if(!dialog)return;
+ if(!dialog.hasAttribute('data-close-bound')){
+  dialog.setAttribute('data-close-bound','');
+  dialog.addEventListener('close',()=>{
+   dialog.removeAttribute('data-close-bound');
+   if(dialog.isConnected&&!dialog.open)onClose?.();
+  },{once:true});
+ }
+ if(!dialog.open)dialog.showModal();
+}
+
+// The stage and scroll position survive a re-render of the sales workspace.
 export function showSaleStage(root,stage,focus=true){
  const shell=root.querySelector('.shop-selling:not(.shop-fast-cashier)');
  if(!shell)return;
+ const dialog=shell.querySelector('.sale-payment');
+ const leaving=stage!=='pay'&&dialog?.open;
+ if(leaving)dialog.close();
  shell.dataset.saleStage=stage;
+ if(stage==='pay'){
+  openSaleDialog(dialog,()=>{
+   if(shell.dataset.saleStage!=='pay')return;
+   shell.dataset.saleStage='cart';
+   shell.querySelector('.sale-pay')?.focus({preventScroll:true});
+  });
+  if(focus)dialog?.querySelector('[data-shop-method][aria-pressed="true"],[data-shop-credit][aria-pressed="true"]')?.focus({preventScroll:true});
+  return;
+ }
  if(focus){
-  const target=stage==='pay'?'[data-sale-back]':stage==='cart'?'.sale-heading h2':'[data-sale-cart]';
+  const target=stage==='cart'?(leaving?'.sale-pay':'.sale-heading h2'):'[data-sale-cart]';
   shell.querySelector(target)?.focus({preventScroll:true});
   const panel=shell.querySelector('.sale-basket-body');
   if(panel)panel.scrollTop=0;

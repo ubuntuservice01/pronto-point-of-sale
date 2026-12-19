@@ -137,6 +137,8 @@ export function createRestaurantCheckout({root,client,getContext,signal,onBusy=(
      form.elements.method.value=draft.method;form.elements.cash_received.value=draft.cash;form.elements.reference.value=draft.reference;
      form.elements.confirmed.checked=draft.confirmed&&draft.total===form.dataset.restaurantTotal;
      if(form.closest('details'))form.closest('details').open=draft.open;
+     const dialog=form.closest("dialog");
+     if(draft.open&&dialog&&!dialog.open)dialog.showModal();
      form.elements.method.dispatchEvent(new windowImpl.Event('input',{bubbles:true}));
      if(draft.focus){const field=form.elements.namedItem(draft.focus.name);field?.focus({preventScroll:true});try{field?.setSelectionRange(draft.focus.start,draft.focus.end);}catch{}}
     }

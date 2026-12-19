@@ -61,8 +61,10 @@ test('Server requires independently verified professional, exact sale key/quanti
  const dashboard=read('src/supabase-shop-dashboard.js');
  assert.match(dashboard,/await client.pharmacyAction\('request'/);
  assert.match(dashboard,/await client.pharmacyAction\('approve'/);
- assert.match(dashboard,/sale_key:pending.idempotency_key/);
- assert.match(dashboard,/if\(rx.length\)/);
+ assert.match(dashboard,/sale_key:check.key/);
+ assert.match(dashboard,/const idem=rx.length\?verified.key:crypto.randomUUID/);
+ assert.match(dashboard,/r.product_id===item.productId&&Number\(r.quantity\)===item.quantity&&r.approved===true/);
+ assert.match(dashboard,/if\(rx.length&&\(!verified\?.approved/);
  assert.match(dashboard,/pharmacy_credit_not_enabled/);
  const identity=read('src/supabase-identity.js');
  assert.match(identity,/rpc\/pronto_pharmacy_snapshot/);

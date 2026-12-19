@@ -1,3 +1,4 @@
+import {establishmentFields,bindEstablishment,establishmentType} from './establishment.js';
 import {mountSoftwareManual} from './software-manual.js';
 import {mountSoftwareAbout} from './software-memory.js';
 import {mountComandaDashboard} from './comanda-dashboard.js';
@@ -79,7 +80,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    '<form id="pronto-self-register" class="pronto-register-form">'+
    '<label>O seu nome<input name="owner_name" required minlength="2" maxlength="120" autocomplete="name"></label>'+
    '<label>Nome do negócio<input name="business_name" required minlength="2" maxlength="120" placeholder="Mercearia da Ana"></label>'+
-   '<label>Tipo de negócio<select name="industry" required><option value="Mercearia">Mercearia</option><option value="Farmácia">Farmácia</option><option value="Loja">Loja</option><option value="Restaurante">Restaurante</option><option value="Outro comércio">Outro comércio</option></select></label>'+
+   establishmentFields()+
    '<label>Telemóvel (também serve para iniciar sessão)<input name="phone" required minlength="9" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="84 123 4567"></label>'+
    '<label>WhatsApp<input name="whatsapp" required minlength="7" maxlength="30" inputmode="tel"></label>'+
    '<label>Localização<input name="address" maxlength="160" placeholder="Distrito, província"></label>'+
@@ -107,6 +108,8 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
     if(input.type==='checkbox')input.checked=value===true;else input.value=value;
    }
   }
+  bindEstablishment(node);
+  if(resuming)node.elements.industry.dispatchEvent(new Event('change',{bubbles:true}));
   node.addEventListener('submit',async event=>{
    event.preventDefault();const f=new FormData(node),button=node.querySelector('[type="submit"]'),error=root.querySelector('#pronto-register-error');
    const email=String(f.get('email')||'').trim().toLowerCase(),password=String(f.get('password')||'');
@@ -142,7 +145,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
      alreadyRegistered=true;
     }
     stage='confirmação';
-    const confirmed=await confirmSelfServiceActivation(client,{expectedBusinessId:alreadyRegistered?null:String(created?.business_id||'')});
+    const confirmed=await confirmSelfServiceActivation(client,{expectedType:establishmentType(profile.industry),expectedBusinessId:alreadyRegistered?null:String(created?.business_id||'')});
     forgetPending();
     activated(confirmed);
    }catch(e){
@@ -169,7 +172,8 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
      login_required:'A sessão terminou. Entre com o seu e-mail para concluir o registo da loja.',
      supabase_unauthorized:'A sessão terminou. Entre com o seu e-mail ou telemóvel para concluir a activação da loja.'
     };
-    const fallback=stage==='negócio'?'A conta foi criada, mas a loja ainda não foi activada. Corrija os dados se necessário e toque em «Repetir activação do negócio».':
+    const fallback=e.message==='activation_type_mismatch'?'A actividade guardada é diferente da escolhida. Confirme a actividade com o suporte antes de começar a vender.':
+     stage==='negócio'?'A conta foi criada, mas a loja ainda não foi activada. Corrija os dados se necessário e toque em «Repetir activação do negócio».':
      stage==='confirmação'?(alreadyRegistered&&e.message==='activation_unconfirmed'?errors.account_already_registered:
       'Ainda não foi possível confirmar a loja e o teste de 10 dias. Nada foi duplicado. Toque em «Repetir activação do negócio» para verificar novamente.'):
       'O registo não foi concluído. Nenhuma loja foi criada. Verifique os dados e tente novamente.';

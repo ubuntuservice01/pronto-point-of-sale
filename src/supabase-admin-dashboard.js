@@ -1,3 +1,4 @@
+import {bindEstablishment,establishmentType} from './establishment.js';
 import {renderRestaurantPremiumAdmin,premiumAdminInput} from './restaurant-premium-admin.js';
 import {renderAdminHrActivation} from './human-resources.js';
 import {renderAdminAnnouncementForm} from './header-announcements.js';
@@ -74,6 +75,7 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
  let data=null,insights=null,trials=[],tab='overview',busy=false,businessFilter='all',memory=null,manual=[],manualKey='',documentationView='memory',compliance=null,compliancePage=0,vatCatalog=null,pgcCatalog=null,fiscalControl=null,fiscalControlPage=0,fiscalControlFilter={type:'',status:''};
  const message=root.querySelector('#pronto-admin-message');
  const content=root.querySelector('#pronto-admin-content');
+ bindEstablishment(content);
  const refreshButton=root.querySelector('#pronto-admin-refresh');
  const connection=root.querySelector('#pronto-admin-connection');
  const setConnection=(state,label)=>{if(connection){connection.dataset.state=state;connection.textContent=label;}};
@@ -163,7 +165,13 @@ export async function mountUbuntuAdminDashboard({root,client,account,onLogout}){
     const account=await client.provisionMember(item.data);
     showProntoCredentials(account);
    }else if(item.action==='pharmacy_professional_set')await client.pharmacyAction('professional_set',item.data);
-   else await client.adminMutate(item.action,item.data);
+   else{
+    const saved=await client.adminMutate(item.action,item.data);
+    if(item.action==='business_create'&&item.data.business_type&&saved?.business_type!==establishmentType(item.data.business_type)){
+     message.textContent='Verifique a actividade no registo da empresa antes de repetir a criação.';
+     return;
+    }
+   }
    [data,insights]=await Promise.all([client.adminOverview(),client.adminInsights()]);
    render();
    message.textContent=item.action==='member_create'?

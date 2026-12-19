@@ -81,7 +81,7 @@ const validShopRole=role=>SHOP_NAVIGATION_ROLES.some(([id])=>id===role);
 
 export function canOpenShopView(view,role,businessType){
  if(pharmacyViews.includes(view)&&businessType!=='pharmacy')return false;
- if(restaurantViews.includes(view)&&businessType==='pharmacy')return false;
+ if(restaurantViews.includes(view)&&businessType!=='restaurant')return false;
  return Object.hasOwn(viewRoles,view)&&viewRoles[view].includes(role);
 }
 
@@ -94,10 +94,19 @@ export function defaultShopView(role){
  return canOpenShopView('sell',role)?'sell':'history';
 }
 
+// Resolve the point of sale for both login and explicit navigation.
+// A saved shortcut cannot grant access to a different sector.
+export function shopDestination(view,grant,enabledModules){
+ if(!canOpenShopView(view,grant.role,grant.businessType)||!showBusinessMenuItem(view,enabledModules))return null;
+ if(view==='sell'&&grant.businessType==='restaurant'&&showBusinessMenuItem('restaurant',enabledModules))return 'restaurant';
+ return view;
+}
+
 export function shopStartView(grant,preferences,enabledModules){
  const start=preferences?.find(row=>row.role===grant.role)?.startView;
- return start&&showBusinessMenuItem(start,enabledModules)&&shopNavigationChoices(grant.role,grant.businessType).some(([view])=>view===start)
-  ?start:defaultShopView(grant.role);
+ const selected=start&&shopNavigationChoices(grant.role,grant.businessType).some(([view])=>view===start)
+  ?shopDestination(start,grant,enabledModules):null;
+ return selected||shopDestination(defaultShopView(grant.role),grant,enabledModules);
 }
 
 export function shopNavigationChoices(role,businessType,{shortcuts=false}={}){
@@ -120,8 +129,10 @@ export function normalizeRoleNavigation(row){
 /* Presentation only: group the already authorised navigation items. */
 const navigationGroups = [
  ['Operações',['operations','sell','cash','history','held','returns']],
- ['Clientes e atendimento',['customers','debts','restaurant','counter','kitchen','pharmacy']],
- ['Produtos e stock',['products','inventory','stock_check','transfers','restock','stock_usage','trace','alerts']],
+ ['Clientes e atendimento',['customers','debts']],
+ ['Restauração',['restaurant','counter','kitchen']],
+ ['Farmácia',['pharmacy','trace']],
+ ['Produtos e stock',['products','inventory','stock_check','transfers','restock','stock_usage','alerts']],
  ['Compras e finanças',['suppliers','purchases','shopping_list','expenses','reports']],
  ['Administração',['team','branches','settings','audit','assistant','tax_authority']]
 ];

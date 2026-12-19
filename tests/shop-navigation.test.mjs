@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {normalizeRoleNavigation,shopStartView,shopNavigation,groupShopNavigation} from '../src/shop-navigation.js';
 import {renderOwnerSettings,renderShopScreen} from '../src/supabase-shop-ui.js';
 
-const grant={id:'shop',name:'Restaurante',businessType:'general',role:'cashier'};
+const grant={id:'shop',name:'Restaurante',businessType:'restaurant',role:'cashier'};
 const cashier={role:'cashier',startView:'counter',shortcutViews:['cash','counter','inventory']};
 const finance={role:'finance',startView:'reports',shortcutViews:['expenses']};
 const navPreferences=[cashier,finance];
@@ -15,8 +15,9 @@ test('the initial view respects the profile, hidden modules and business type',(
  assert.equal(shopStartView({...grant,businessType:'pharmacy'},navPreferences,null),'sell');
  assert.equal(shopStartView({...grant,role:'finance'},navPreferences,[]),'reports');
  assert.equal(shopStartView({...grant,role:'stock'},navPreferences,null),'products');
- assert.equal(shopStartView(grant,[{...cashier,startView:'expenses'}],null),'sell');
- assert.equal(shopStartView(grant,[],null),'sell');
+ assert.equal(shopStartView(grant,[{...cashier,startView:'expenses'}],null),'restaurant');
+ assert.equal(shopStartView(grant,[],null),'restaurant');
+ assert.equal(shopStartView({...grant,businessType:'general'},navPreferences,null),'sell');
 });
 
 test('desktop and mobile shortcuts share saved preferences and keep the sell action available',()=>{
@@ -35,7 +36,7 @@ test('desktop and mobile shortcuts share saved preferences and keep the sell act
 });
 
 test('the owner settings show existing choices for a selected role and hide unavailable data',()=>{
- const html=renderOwnerSettings({selected:'navegacao',navigationRole:'cashier',
+ const html=renderOwnerSettings({selected:'navegacao',businessType:'restaurant',navigationRole:'cashier',
   enabledModules:[],navigationPreferences:navPreferences});
  assert.match(html,/value="counter" selected>Pedidos do balcão \(oculto no menu\)/);
  assert.doesNotMatch(html,/value="(?:expenses|inventory)"/);

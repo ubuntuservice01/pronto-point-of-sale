@@ -202,7 +202,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
     cart:visible('.sale-lines'),products:visible('.sale-catalog'),discountDisabled:get('[name=discount]').disabled};
    get('[data-qty="-1"]').click();
    get('[data-sale-pay]').click();
-   result.pay=visible('.shop-methods')&&!visible('.sale-lines');
+   result.pay=visible('.shop-methods')&&visible('.sale-lines')&&get('.sale-payment').matches(':modal');
    get('[data-sale-back]').click();
    get('[data-sale-products]').click();
    result.returned=visible('.sale-catalog')&&visible('[data-sale-cart]')&&!visible('.shop-methods');

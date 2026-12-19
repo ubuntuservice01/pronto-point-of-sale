@@ -140,6 +140,7 @@ export async function mountProntoPinGate({
   locking=true;forget();client.lockScreen();
   root.querySelector('[data-personal-profile-dialog]')?.close();
   root.querySelector('.sale-extras[open]')?.close();
+  root.querySelectorAll?.('dialog.sale-dialog[open]')?.forEach(dialog=>dialog.close());
   setSupportChatIdentity(doc);
   clearCustomerDisplay(win);
   if(timer!==null)win.clearTimeout(timer);timer=null;

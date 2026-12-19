@@ -119,10 +119,15 @@ export function restaurantTableMap(snapshot){
   return {table,tab,status:!table.occupied?'free':tab?.bill_requested_at?'bill':'occupied'};
  });
 }
-export function renderRestaurantTabs({snapshot,products,role,session,openingRequired,view,activeTabId=null,tableMap=false,selection='',guestQueue=null}){
+export function renderRestaurantTabs({snapshot,products,role,session,openingRequired,view,activeTabId=null,tableMap=false,selection='',guestQueue=null,serviceMode='tables',defaultService='tables'}){
  const kitchen=view==='kitchen';
  const comanda=role==='comanda';
- const header='<section class="shop-box"><h3>'+(kitchen?'Pedidos da cozinha':'Mesas e pedidos')+'</h3>'+
+ const atCounter=tableMap&&serviceMode==='counter'&&!comanda;
+ const switcher=!tableMap||comanda?'':'<div class="service-mode" role="group" aria-label="Tipo de atendimento">'+
+  '<button type="button" data-serve="tables" aria-pressed="'+!atCounter+'">Mesas</button>'+
+  '<button type="button" data-serve="counter" aria-pressed="'+atCounter+'">Balcão</button>'+
+  (role==='owner'&&defaultService!==serviceMode?'<button type="button" data-serve-default>Usar por defeito nesta filial</button>':'')+'</div>';
+ const header=switcher+'<section class="shop-box service-toolbar"><h3>'+(kitchen?'Pedidos da cozinha':atCounter?'Serviço ao balcão':'Mesas e pedidos')+'</h3>'+
   '<div class="credit-debt-actions">'+(comanda?'':'<button type="button" data-shop-view="'+(kitchen?'restaurant':'kitchen')+'">'+
   (kitchen?'Voltar às comandas':'Abrir cozinha')+'</button>'+
   (kitchen?'':'<button type="button" data-shop-view="counter">Pedidos do balcão</button>'))+
@@ -153,18 +158,24 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
 
  const mapMode=tableMap&&!comanda;
  const mapped=mapMode?restaurantTableMap(snapshot):[];
- const currentTable=mapMode?mapped.find(m=>'table:'+m.table.id===selection):null;
- const currentTab=mapMode?(currentTable?.tab||open.find(t=>'tab:'+t.id===selection)):null;
+ // Keep unmatched legacy tabs accessible by reference even when table_id is absent.
+ const visibleTabs=atCounter?open.filter(tab=>!tab.table_id&&!mapped.some(row=>row.tab===tab)):open;
+ const currentTable=mapMode&&!atCounter?mapped.find(m=>'table:'+m.table.id===selection):null;
+ const currentTab=mapMode?(currentTable?.tab||visibleTabs.find(t=>'tab:'+t.id===selection)):null;
  const tableCreate=['cashier','comanda'].includes(role)?'':prontoForm({className:'shop-form',attributes:{'data-shop-form':'restaurant_table_create'},bodyHTML:prontoField({name:'name',label:'Nome da mesa',required:true,attributes:{maxlength:60,placeholder:'Mesa 1'}})+prontoButton({label:'Adicionar mesa',type:'submit',variant:'primary'})});
- const tables=mapMode?prontoCard({title:'Mesas deste balcão',className:'shop-box restaurant-map-card',bodyHTML:
-  '<div class="restaurant-map-legend">'+[['free','Livres'],['occupied','Ocupadas'],['bill','Aguardam pagamento']].map(([key,text])=>'<span data-state="'+key+'"><i aria-hidden="true"></i>'+text+' <strong>'+mapped.filter(m=>m.status===key).length+'</strong></span>').join('')+'</div>'+ 
+ const tables=mapMode?prontoCard({title:atCounter?'Pedidos ao balcão':'Mesas deste balcão',className:'shop-box restaurant-map-card',bodyHTML:
+  (atCounter?'<button type="button" class="service-new" data-serve="counter">+ Novo pedido ao balcão</button>':
+   '<div class="restaurant-map-legend">'+[['free','Livres'],['occupied','Ocupadas'],['bill','Aguardam pagamento']].map(([key,text])=>'<span data-state="'+key+'"><i aria-hidden="true"></i>'+text+' <strong>'+mapped.filter(m=>m.status===key).length+'</strong></span>').join('')+'</div>'+
   (mapped.length?'<div class="restaurant-table-map">'+mapped.map(({table,tab,status})=>'<button type="button" class="restaurant-table-tile" data-restaurant-select="'+esc('table:'+table.id)+'" data-state="'+status+'" aria-pressed="'+String(currentTable?.table.id===table.id||!!(currentTab&&tab?.id===currentTab.id))+'"><span class="restaurant-tile-state"><i aria-hidden="true"></i>'+({free:'Livre',occupied:'Ocupada',bill:'Aguarda pagamento'}[status])+'</span><strong>'+esc(table.name)+'</strong><span class="restaurant-tile-meta">'+(tab?tab.items.filter(i=>i.counter_status!=='cancelled'&&i.kitchen_status!=='cancelled').length+' artigo(s)':status==='free'?'Abrir atendimento':'Consultar atendimento')+'</span>'+(tab&&Number.isSafeInteger(tab.total_cents)?'<span class="restaurant-tile-total">'+MONEY(tab.total_cents)+'</span>':'')+'<span class="restaurant-tile-guest" data-restaurant-guest-counts="'+esc(table.id)+'"'+(restaurantGuestTableLabel(guestQueue,table.id)?'':' hidden')+'>'+esc(restaurantGuestTableLabel(guestQueue,table.id))+'</span></button>').join('')+'</div>':'<p class="shop-help">Ainda não há mesas configuradas.</p>')+
-  (tableCreate?'<details class="restaurant-create-table"><summary>Adicionar mesa</summary>'+tableCreate+'</details>':'')+
-  '<div class="restaurant-open-list"><h4>Atendimentos abertos</h4>'+(open.length?open.map(t=>'<button type="button" class="pronto-button restaurant-open-tab" data-restaurant-select="'+esc('tab:'+t.id)+'" aria-pressed="'+String(currentTab?.id===t.id)+'"><span>'+label(t)+'<small>'+time(t.opened_at)+(t.bill_requested_at?' · Conta pedida':'')+'</small></span><strong>'+MONEY(t.total_cents)+'</strong></button>').join(''):'<p class="shop-help">Sem atendimentos abertos.</p>')+'</div>'}):'<section class="shop-box"><h3>Mesas deste balcão</h3>'+
+  (tableCreate?'<details class="restaurant-create-table"><summary>Adicionar mesa</summary>'+tableCreate+'</details>':''))+
+  '<div class="restaurant-open-list"><h4>Atendimentos abertos</h4>'+(visibleTabs.length?visibleTabs.map(t=>'<button type="button" class="pronto-button restaurant-open-tab" data-restaurant-select="'+esc('tab:'+t.id)+'" aria-pressed="'+String(currentTab?.id===t.id)+'"><span>'+label(t)+'<small>'+time(t.opened_at)+(t.bill_requested_at?' · Conta pedida':'')+'</small></span><strong>'+MONEY(t.total_cents)+'</strong></button>').join(''):'<p class="shop-help">Sem atendimentos abertos.</p>')+'</div>'}):'<section class="shop-box"><h3>Mesas deste balcão</h3>'+
   (snapshot.tables.map(t=>'<p><strong>'+esc(t.name)+'</strong> · '+(t.occupied?'Ocupada':'Livre')+'</p>').join('')||
     '<p class="shop-help">Ainda não há mesas configuradas.</p>')+
   (['cashier','comanda'].includes(role)?'':prontoForm({className:'shop-form',attributes:{'data-shop-form':'restaurant_table_create'},bodyHTML:prontoField({name:'name',label:'Nome da mesa',required:true,attributes:{maxlength:60,placeholder:'Mesa 1'}})+prontoButton({label:'Adicionar mesa',type:'submit',variant:'primary'})}))+'</section>';
- const start='<section class="shop-box"><h3>'+(currentTable?.status==='free'?'Abrir '+esc(currentTable.table.name):'Abrir mesa')+'</h3>'+
+ const start=atCounter?'<section class="shop-box"><h3>Novo pedido ao balcão</h3>'+
+  '<form data-shop-form="restaurant_tab_open" class="shop-form">'+
+  '<label>Cliente ou referência<input name="customer_label" maxlength="60" required placeholder="Ex. Pedido 12"></label>'+
+  '<button type="submit" class="shop-submit">Abrir pedido</button></form></section>':'<section class="shop-box"><h3>'+(currentTable?.status==='free'?'Abrir '+esc(currentTable.table.name):'Abrir mesa')+'</h3>'+
   '<form data-shop-form="restaurant_tab_open" class="shop-form">'+
   '<label>Mesa<select name="table_id"><option value="">Sem mesa</option>'+
   snapshot.tables.filter(t=>!t.occupied).map(t=>'<option value="'+esc(t.id)+'"'+(currentTable?.status==='free'&&currentTable.table.id===t.id?' selected':'')+'>'+esc(t.name)+'</option>').join('')+
@@ -197,17 +208,26 @@ export function renderRestaurantTabs({snapshot,products,role,session,openingRequ
     '<button type="submit">Cancelar atendimento vazio</button></form>':
     comanda?'':counterPending?'<p class="shop-help">Aguarda entregas ou decisões de cancelamento do balcão.</p>':
     preparing?'<p class="shop-help">Aguarda pedidos da cozinha.</p>':
-    !session&&openingRequired?'<p class="shop-help">Abra o caixa para cobrar esta comanda.</p>':
-    '<details class="restaurant-checkout"><summary class="restaurant-charge">'+(t.customer_label===t.label?'Cobrar pedido':'Cobrar mesa')+' · '+MONEY(t.total_cents)+'</summary><form data-shop-form="restaurant_tab_pay" class="shop-form" data-restaurant-total="'+esc(t.total_cents)+'">'+
+    !session&&openingRequired?'<p class="shop-help">Abra o caixa para cobrar esta comanda.</p><button type="button" class="shop-submit" data-sale-open-cash>Abrir caixa</button>':
+    '<details class="restaurant-checkout"><summary class="restaurant-charge">'+(atCounter||t.customer_label===t.label?'Cobrar pedido':'Cobrar mesa')+' · '+MONEY(t.total_cents)+'</summary>'+
+    '<dialog class="sale-dialog service-payment" aria-label="Pagamento da comanda">'+
+    '<div class="sale-dialog-heading"><h2>Pagamento</h2><button type="button" data-sale-cancel aria-label="Voltar à comanda">×</button></div>'+
+    '<div class="sale-amount"><span>'+label(t)+'</span><strong>'+MONEY(t.total_cents)+'</strong></div>'+
+    '<form data-shop-form="restaurant_tab_pay" class="shop-form" data-restaurant-total="'+esc(t.total_cents)+'">'+
     hidden('tab_id',t.id)+
-    '<label>Meio de pagamento<select name="method" required><option value="cash">Dinheiro</option>'+
+    '<div class="service-methods" role="group" aria-label="Meio de pagamento">'+
+     Object.entries({cash:'Dinheiro',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência'}).map(([id,title])=>
+      '<button type="button" data-service-method="'+id+'" aria-pressed="'+(id==='cash')+'">'+title+'</button>').join('')+'</div>'+
+    '<label hidden>Meio de pagamento<select name="method" required><option value="cash">Dinheiro</option>'+
     '<option value="mpesa">M-Pesa</option><option value="emola">e-Mola</option><option value="transfer">Transferência</option></select></label>'+
     '<label data-restaurant-cash>Dinheiro recebido (MT)<input name="cash_received" inputmode="decimal" required placeholder="Valor entregue pelo cliente"></label>'+
     '<p class="shop-help" data-restaurant-change role="status">Indique o valor recebido para calcular o troco.</p>'+
     '<label data-restaurant-digital hidden>Referência do pagamento digital<input name="reference" maxlength="128"></label>'+
     '<label data-restaurant-digital hidden><input type="checkbox" name="confirmed"> Confirmei o recebimento digital</label>'+
     '<p class="shop-help" data-restaurant-payment-status role="status"></p>'+
-    '<button type="submit" class="shop-submit">Confirmar pagamento e fechar</button></form></details>';
+    '<p class="shop-error" role="alert" data-service-feedback hidden></p>'+
+    '<div class="sale-dialog-actions"><button type="button" data-sale-cancel>Voltar</button>'+
+    '<button type="submit" class="shop-submit">Confirmar pagamento e fechar</button></div></form></dialog></details>';
    return '<article class="cash-session-card"><strong>'+label(t)+(comanda?'':' · '+MONEY(t.total_cents))+'</strong>'+
     (t.bill_requested_at?'<span class="credit-tag">Aguarda pagamento</span>':'')+
     '<p>Aberta em '+time(t.opened_at)+'</p>'+(lines?'<ul>'+lines+'</ul>':'')+close+bill+add+'</article>';

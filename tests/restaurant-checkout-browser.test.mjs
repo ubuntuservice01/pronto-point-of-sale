@@ -48,7 +48,7 @@ test('Restaurant payment verifies a fresh quote, survives response loss/reload a
    onConfirmed:async(result,payload,isCurrent,{signal})=>{if(S.holdRefresh){S.holdRefresh=false;S.refreshSignal=signal;await new Promise(resolve=>S.releaseRefresh=resolve);}if(isCurrent()){S.confirmed++;S.draw();}},onReceipt:async(result,context,isCurrent,{signal})=>{S.printed++;if(S.holdReceipt){S.holdReceipt=false;S.receiptSignal=signal;await new Promise(resolve=>S.releaseReceipt=resolve);}if(!isCurrent())return;if(S.receiptFails)throw Error('printer unavailable');S.visibleReceipt=result.sale_id;}});S.draw();};
   S.reload=()=>{S.abort.abort();S.checkout=null;S.context.busy=false;S.mount();};
   S.form=()=>S.app.querySelector('[data-shop-form=restaurant_tab_pay]');
-  S.cash=value=>{const form=S.form();form.closest('details').open=true;form.elements.method.value='cash';form.elements.cash_received.value=value;form.elements.method.dispatchEvent(new Event('input',{bubbles:true}));return form;};
+  S.cash=value=>{const form=S.form();form.closest('details').open=true;if(!form.closest('dialog').open)form.closest('dialog').showModal();form.elements.method.value='cash';form.elements.cash_received.value=value;form.elements.method.dispatchEvent(new Event('input',{bubbles:true}));return form;};
   S.mount();
  })()`);
  await evaluate(client,`(()=>{const form=S.form();form.elements.method.value='mpesa';form.elements.cash_received.required=false;form.elements.reference.value='PRIVATE DIGITAL';form.requestSubmit();})()`);
@@ -108,7 +108,7 @@ test('Restaurant payment verifies a fresh quote, survives response loss/reload a
  await evaluate(client,'S.abort.abort()');
 }));
 
-test('Merchant payment integration confirms the quote, preserves conventional checkout and closes stale receipts during desktop printing',{skip:!chrome,timeout:70000},()=>browser(async client=>{
+test('Merchant payment integration confirms the quote, isolates general retail and closes stale receipts during desktop printing',{skip:!chrome,timeout:70000},()=>browser(async client=>{
  await client.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await evaluate(client,`(async()=>{
   const id=n=>n.toString(16).padStart(8,'0')+'-1111-4111-8111-111111111111',now='2026-12-07T16:00:00.000Z';
@@ -145,16 +145,107 @@ test('Merchant payment integration confirms the quote, preserves conventional ch
  await evaluate(client,'S.locked=true;S.releaseReceipt()');await sleep(80);assert.equal(await evaluate(client,'!!document.querySelector(".pronto-sale-success-dialog")'),false,'late receipt cannot show across PIN lock');
 
  await evaluate(client,'(async()=>{S.stop();S.locked=false;S.type="general";S.state="open";await S.mount();})()');
- await evaluate(client,'document.querySelector("[data-shop-view=restaurant]").click()');await waitFor(client,'!!document.querySelector("[data-restaurant-select]")');
- await evaluate(client,'document.querySelector("[data-restaurant-select]").click()');await waitFor(client,'!!document.querySelector("[data-shop-form=restaurant_tab_pay]")');
- assert.equal(await evaluate(client,'document.querySelector("[data-shop-form=restaurant_tab_pay] button[type=submit]").disabled'),false,'conventional checkout remains enabled');
- await evaluate(client,'(()=>{const form=document.querySelector("[data-shop-form=restaurant_tab_pay]");form.closest("details").open=true;form.elements.cash_received.value="200";form.requestSubmit();})()');await waitFor(client,'!!document.querySelector(".pronto-dialog-confirm[open]")');
- await evaluate(client,'document.querySelector(".pronto-dialog-confirm .pronto-dialog-button-primary").click()');await waitFor(client,'!!document.querySelector(".pronto-sale-success-dialog[open]")');
- assert.equal(await evaluate(client,'S.legacy.length'),1);assert.equal(await evaluate(client,'S.pays.length'),1,'general business does not invoke the new restaurant RPC');
- await evaluate(client,'document.querySelector(".pronto-sale-success-dialog [data-sale-done=close]").click();S.stop()');
+ assert.equal(await evaluate(client,'!!document.querySelector(".shop-selling")'),true);
+ assert.equal(await evaluate(client,'!!document.querySelector("[data-shop-view=restaurant],[data-shop-form=restaurant_tab_pay]")'),false);
+ await evaluate(client,`(()=>{const b=document.createElement('button');b.dataset.shopView='restaurant';document.querySelector('#app').append(b);b.click();})()`);
+ assert.equal(await evaluate(client,'!!document.querySelector(".restaurant-table-tile,.service-workspace")'),false);
+ assert.equal(await evaluate(client,'S.legacy.length'),0);
+ assert.equal(await evaluate(client,'S.pays.length'),1,'general business does not invoke the restaurant RPC');
+ await evaluate(client,'S.stop()');
 
  await evaluate(client,`(async()=>{const {showSaleCompleteModal}=await import('/src/ui/pronto-sale-success.js');S.receiptCurrent=true;S.printPromise=showSaleCompleteModal({id:S.ids.sale,total:10000,payments:[],reference:'PRIVATE RECEIPT'},
   {context:'table',desktop:true,isCurrent:()=>S.receiptCurrent,onPrint:()=>new Promise((resolve,reject)=>S.failPrint=reject)});document.querySelector('.pronto-sale-success-dialog [data-sale-done=print]').click();})()`);
  await waitFor(client,'typeof S.failPrint==="function"');await evaluate(client,'S.receiptCurrent=false');await waitFor(client,'!document.querySelector(".pronto-sale-success-dialog")');
  await evaluate(client,'S.failPrint(Error("printer unavailable"))');await sleep(80);assert.equal(await evaluate(client,'!!document.querySelector(".pronto-sale-success-dialog")'),false,'late desktop failure does not reopen a scoped receipt');
+}));
+
+test('Vender preserves the basket at opening, respects branch policy and gates prescriptions before checkout',
+ {skip:!chrome,timeout:45000},()=>browser(async client=>{
+ const run=expression=>evaluate(client,expression);
+ await client.send('Emulation.setDeviceMetricsOverride',{width:1366,height:768,deviceScaleFactor:1,mobile:false});
+ await run(`(async()=>{
+  const {mountSupabaseMerchantPilot}=await import('/src/supabase-shop-dashboard.js');
+  const id=i=>'12345678-1234-4234-8234-'+String(i).padStart(12,'0');
+  const userId=id(1),branch={id:id(2),name:'Principal'},root=document.querySelector('#app');
+  const grants=['general','pharmacy','restaurant'].map((businessType,i)=>({id:id(3+i),businessType,role:'owner',name:businessType}));
+  const state=window.flow={opens:[],keys:[],ready:false,ok:false,optional:false,busy:true,orders:0};
+  const api={
+   async merchantBranches(b){return [{...branch,service:b===id(5)?'counter':'tables'}];},
+   async myTrialStatus(){return null;},async ownerStaffSnapshot(){},async ownerSuspendedCash(){},
+   async transferSnapshot(){},async manageBranch(){},
+   async merchantSnapshot(b,br,type){
+    if(state.unavailable)throw Error('offline');
+    const products=[5000,1000,9500].map((priceCents,i)=>({id:id(10+i),priceCents,name:['Cola','Pão','Leite'][i],code:'A'+i,stock:20,unit:'un'}));
+    if(type==='pharmacy'){
+     Object.assign(products[0],{name:'Demonstração',medicine:{active:'Composto Á',strength:'5 mg',form:'Comprimido',pack:'10 un'},
+      lot:{number:'F24',expiry:'2028-11-30'},availableStock:3,requiresPrescription:true});
+     products[1].availableStock=0;
+    }
+    return {branches:[branch],sessions:[],sales:[],products};
+   },
+   async cashControl(action,payload){
+    if(action==='open'){
+     state.opens.push(payload);
+     if(state.busy)throw Error('occupied');
+     state.ready=true;
+     return {};
+    }
+    return {policy:{opening_required:!state.optional,blind_close:false},sessions:state.ready?
+     [{id:id(6),operator_id:userId,branch_id:branch.id,status:'open',opening_cash_cents:0}]:[]};
+   },
+   async pharmacyAction(action,payload){state.keys.push(payload);return {requested:true,sale_key:payload.sale_key,expires_at:new Date(Date.now()+900000).toISOString()};},
+   async pharmacySnapshot(){return {requests:[{...state.keys.at(-1),approved:state.ok}]};},
+   async restaurantSnapshot(){state.orders++;return {tabs:[],tables:[{id:id(21),name:'Mesa 1'}]};},
+   async saveRestaurantService(b,f,service){state.preference=[b,f,service];return service;}
+  };
+  window.q=s=>root.querySelector(s);window.click=s=>q(s).click();
+  window.switchTo=index=>{const select=q('#shop-business-select');select.value=grants[index].id;select.dispatchEvent(new Event('change',{bubbles:true}));};
+  state.stop=await mountSupabaseMerchantPilot({root,client:api,account:{userId,grants,email:'checkout@example.test'},onLogout(){}});
+ })()`);
+ await waitFor(client,'!!q(".shop-selling")');
+ assert.equal(await run('q(".sale-pay").disabled&&!q("[data-shop-view=kitchen]")&&!q("[data-shop-view=restaurant]")'),true);
+ await run('click(".sale-home");click("[data-shop-view=sell]")');
+ assert.equal(await run('!!q(".shop-selling")&&!q("[data-sale-opening]").closest("dialog").open'),true);
+ await run('for(const i of [0,0,1,1,1,2])document.querySelectorAll("[data-shop-add]")[i].click();click(".sale-pay")');
+ assert.equal(await run('q(".sale-opening").matches(":modal")'),true);
+ await run('click("[data-sale-opening] [data-sale-cancel]");click(".sale-pay");q("[data-sale-opening]").requestSubmit()');
+ await waitFor(client,'!!q("[data-opening-feedback]:not([hidden])")');
+ assert.equal(await run('q("#shop-sale-form").dataset.shopTotalCents'),'22500');
+ await run('flow.busy=false;q("[data-sale-opening]").requestSubmit();q("[data-sale-opening]").requestSubmit()');
+ await waitFor(client,'!!q(".sale-payment:modal")');
+ assert.equal(await run('flow.opens.length'),2,'only one retry after a terminal was unavailable');
+ assert.equal(await run('flow.opens[1].device_id'),'CAIXA-01');
+ await run('const cash=q("#shop-sale-form [name=cash_received]");cash.value="250";cash.dispatchEvent(new Event("input",{bubbles:true}))');
+ assert.match(await run('q("[data-shop-change-amount]").textContent'),/25,00/);
+ await run('click("[data-sale-back]")');
+ assert.match(await run('q(".sale-pay").textContent'),/225/);
+ assert.equal(await run('flow.orders'),0);
+ await run('flow.ready=false;flow.optional=true;switchTo(1)');
+ await waitFor(client,'!!q(".pharmacy-workspace.shop-selling")');
+ assert.equal(await run('q(".sale-pay").disabled&&!!q("[data-shop-add]:disabled")'),true);
+ await run('const search=q("#shop-search");search.value="composto a";search.dispatchEvent(new Event("input",{bubbles:true}))');
+ assert.equal(await run('document.querySelectorAll("[data-shop-add]").length'),1);
+ assert.match(await run('q(".sale-lot").textContent'),/F24/);
+ await run('click("[data-shop-add]");click(".sale-pay")');
+ await waitFor(client,'q(".sale-pay").textContent.includes("Verificar")');
+ assert.equal(await run('!!q("dialog[open]")'),false);
+ await run('click("[data-shop-add]");click(".sale-pay")');
+ await waitFor(client,'flow.keys.length===2');
+ assert.equal(await run('flow.keys[0].sale_key!==flow.keys[1].sale_key&&flow.keys[1].quantity===2'),true);
+ await run('flow.ok=true;click(".sale-pay")');
+ await waitFor(client,'!!q(".sale-payment:modal")');
+ assert.equal(await run('flow.keys[1].sale_key===flow.keys[2].sale_key&&!q("[data-shop-credit]")&&flow.opens.length===2'),true);
+ await run('click("[data-sale-back]");switchTo(2)');
+ await waitFor(client,'!!q(".service-workspace [data-serve=counter][aria-pressed=true]")');
+ assert.equal(await run('!!q("[data-shop-form=restaurant_tab_open] [name=customer_label]")&&!q("[name=table_id]")'),true);
+ await run('click("[data-serve=tables]");click("[data-serve-default]")');
+ await waitFor(client,'!!flow.preference&&!q("[data-serve-default]")');
+ assert.equal(await run('flow.preference[2]'), 'tables');
+ await run('flow.unavailable=true;switchTo(0)');
+ await waitFor(client,'!!q("[data-reload-shop]")');
+ assert.equal(await run('!!q(".service-workspace,.restaurant-table-tile,.sale-pay")'),false);
+ await run('flow.unavailable=false;click("[data-reload-shop]")');
+ await waitFor(client,'!!q(".shop-selling")');
+ assert.equal(await run('!!q(".pharmacy-workspace,[data-shop-view=restaurant]")'),false);
+ await run('flow.stop()');
 }));

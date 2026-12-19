@@ -176,14 +176,14 @@ export function renderExecutiveDashboard({report,financialError='',loading=false
 export function renderOperationsResults({snapshot,page=0,loading=false,error='',restaurantEnabled=false,modules,filters,activeBranchId,financialReport=null,financialError='',trend=[],trendError='',trendFetchedAt=null}){
  const pending=snapshot?.pending;
  const cards=pending?pendingCards.filter(([id,,view])=>
-  (!['kitchen','bills','counter'].includes(id)||restaurantEnabled||pending[id]>0)&&
+  (!['kitchen','bills','counter'].includes(id)||restaurantEnabled)&&
   (showBusinessMenuItem(view,modules)||pending[id]>0)).map(([id,label,view])=>
   '<div class="operations-metric"><dt>'+esc(label)+'</dt><dd>'+esc(pending[id])+'</dd>'+
   (filters.branchId===activeBranchId&&showBusinessMenuItem(view,modules)&&
    (!['kitchen','bills','counter'].includes(id)||restaurantEnabled)?
    '<dd><button class="operations-link" type="button" data-shop-view="'+view+'">Abrir módulo</button></dd>':'')+
   '</div>').join(''):'';
- const list=snapshot?.events.map(event=>
+ const list=snapshot?.events.filter(event=>restaurantEnabled||event.category!=='restaurant').map(event=>
   '<li class="operations-event"><div><strong>'+esc(titles[event.kind]||'Movimento registado')+'</strong>'+
   (event.detail?'<p>'+esc(event.detail)+'</p>':'')+
   '<p class="shop-help">'+esc(event.branch_name)+(event.actor_name?' · '+esc(event.actor_name):'')+

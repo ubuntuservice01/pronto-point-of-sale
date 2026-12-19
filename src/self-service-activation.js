@@ -10,12 +10,13 @@ const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}
 // expectedBusinessId: the id returned by pronto_self_service_register, or null
 // when the RPC answered account_already_registered (an earlier attempt committed
 // but its response was lost). In that case the account must own exactly one shop.
-export async function confirmSelfServiceActivation(client,{expectedBusinessId=null,now=Date.now()}={}){
+export async function confirmSelfServiceActivation(client,{expectedBusinessId=null,expectedType=null,now=Date.now()}={}){
  if(expectedBusinessId!==null&&!uuid(expectedBusinessId))throw Error('activation_unconfirmed');
  const account=await client.account();
  const owned=(Array.isArray(account?.grants)?account.grants:[]).filter(g=>g&&g.role==='owner'&&uuid(g.id));
  const grant=expectedBusinessId?owned.find(g=>g.id===expectedBusinessId):(owned.length===1?owned[0]:null);
  if(!grant)throw Error('activation_unconfirmed');
+ if(expectedType&&grant.businessType!==expectedType)throw Error('activation_type_mismatch');
  const trial=await client.myTrialStatus(grant.id);
  if(!trial||typeof trial!=='object'||trial.is_trial!==true||trial.expired!==false)throw Error('trial_unconfirmed');
  const started=Date.parse(trial.started_at),trialEnd=Date.parse(trial.trial_expires_at),licenceEnd=Date.parse(trial.expires_at);

@@ -76,7 +76,7 @@ function simulatedSupabase(state){
   }
   if(path==='/rest/v1/rpc/pronto_admin_status')return reply(200,false);
   if(path.startsWith('/rest/v1/pronto_memberships?'))return reply(200,s.staff&&!s.hiddenMembership?[{business_id:SHOP,role:'kitchen',active:true}]:s.hasShop||state.shopCreated?[{business_id:SHOP,role:'owner',active:true}]:[]);
-  if(path.startsWith('/rest/v1/pronto_businesses?'))return reply(200,[{id:SHOP,name:'Mercearia da Ana',status:'active'}]);
+  if(path.startsWith('/rest/v1/pronto_businesses?'))return reply(200,[{id:SHOP,name:'Mercearia da Ana',status:'active',business_type:'grocery'}]);
   if(path==='/rest/v1/rpc/pronto_kitchen_businesses')return reply(200,[{id:SHOP,name:'Restaurante de teste',status:'active',business_type:'restaurant'}]);
   if(path==='/rest/v1/rpc/pronto_kitchen_queue')return reply(200,{branches:[],orders:[],has_more:false});
   if(path==='/rest/v1/rpc/pronto_kitchen_eta_queue')return reply(200,{branches:[],orders:[],has_more:false,next_cursor:null});
@@ -194,7 +194,7 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   await fresh({email:'nova@loja.test',hasShop:false});
   await js('document.querySelector("#pronto-show-register").click(),true');
   await until('!!document.querySelector("#pronto-self-register")','registration form');
-  const signupData={owner_name:'Ana Macuácua',business_name:'Mercearia da Ana',phone:'84 123 4567',whatsapp:'84 123 4567',address:'KaMpfumo, Maputo',
+  const signupData={industry:'Mercearia',owner_name:'Ana Macuácua',business_name:'Mercearia da Ana',phone:'84 123 4567',whatsapp:'84 123 4567',address:'KaMpfumo, Maputo',
    email:'Nova@Loja.test',password:'senha-forte-12345',confirm:'senha-forte-12345',accept_terms:true};
   await fill('#pronto-self-register',signupData);
   const signup=await waitForCall('/auth/v1/signup','signup request from registration form');

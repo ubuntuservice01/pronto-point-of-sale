@@ -14,8 +14,13 @@ function renderMenu(role,enabledModules,businessType='general'){
 
 test('module presets trim desktop and mobile navigation while preserving role restrictions',()=>{
  const settings=Object.fromEntries(BUSINESS_MODULE_PRESETS.map(preset=>[preset.id,preset.modules]));
- assert.match(renderMenu('owner',null),/data-shop-view="restaurant"/);
- assert.match(renderMenu('owner',settings.restaurant),/data-shop-view="kitchen"/);
+ for(const type of ['general','grocery','hardware','fashion','cosmetics','other','pharmacy','unknown']){
+  for(const modules of [undefined,null,settings.restaurant]){
+   assert.doesNotMatch(renderMenu('owner',modules,type),/data-shop-view="(?:restaurant|kitchen|counter)"/);
+  }
+ }
+ assert.match(renderMenu('owner',null,'restaurant'),/data-shop-view="restaurant"/);
+ assert.match(renderMenu('owner',settings.restaurant,'restaurant'),/data-shop-view="kitchen"/);
  assert.doesNotMatch(renderMenu('owner',settings.restaurant),/data-shop-view="customers"/);
  assert.doesNotMatch(renderMenu('cashier',settings.grocery),/data-shop-view="(?:restaurant|purchases|settings)"/);
  assert.match(renderMenu('cashier',settings.grocery),/data-shop-view="customers"/);

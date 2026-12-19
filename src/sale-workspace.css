@@ -270,10 +270,8 @@
  .shop-selling .sale-pay svg{width:1.3em;height:1.3em;stroke-width:2.3}
  .shop-selling .sale-basket:has(.shop-pending) .sale-totals .sale-pay{display:none}
  .shop-selling .sale-basket .shop-pending{margin:0;font-size:15px}
- .shop-selling .sale-payment,.shop-selling .sale-basket [data-sale-back],.shop-selling .sale-heading [data-sale-products],.shop-selling .sale-basket .sale-cart-open{display:none}
- .shop-selling[data-sale-stage=pay] :is(.sale-heading,.sale-basket .sale-lines,.sale-totals){display:none}
- .shop-selling[data-sale-stage=pay] .sale-payment{display:block;font-size:16px}
- .shop-selling[data-sale-stage=pay] [data-sale-back]{display:flex;gap:10px;margin:10px 0;min-height:45px;color:#056c57;font-size:18px;font-weight:650}
+ .shop-selling .sale-payment,.shop-selling .sale-heading [data-sale-products],.shop-selling .sale-basket .sale-cart-open{display:none}
+ .shop-selling .sale-payment[open]{display:block;font-size:16px}
  .shop-selling [data-sale-back] svg{width:23px}
  .shop-selling .sale-payment .sale-amount{padding:10px 0;font-size:24px;border-top:none}
  .shop-selling .sale-payment h4{margin:8px 0 10px;font-size:17px}
@@ -298,7 +296,6 @@
  .shop-selling .sale-basket-body{padding-bottom:14px}
  .shop-selling .sale-heading{min-height:60px}
  .shop-selling .sale-payment #shop-sale-form{gap:7px;margin-top:9px}
- .shop-selling[data-sale-stage=pay] [data-sale-back]{margin:4px 0}
  .shop-selling .sale-payment .sale-amount{margin-top:0;padding:6px 0}
  .shop-selling .sale-payment .shop-methods button{min-height:43px}
  .shop-selling .sale-totals>.sale-amount{margin-top:5px;padding:10px 0 15px}
@@ -378,3 +375,112 @@
  .shop-selling .sale-products .sale-empty svg{display:none}
  .shop-selling .sale-catalog:has(.sale-create){overflow:auto}
 }
+
+/* Shared native dialogs keep the order visible and the background inert. */
+@media screen {
+ .shop-layout .sale-dialog{
+  box-sizing:border-box;inset:0;margin:auto;width:min(530px,calc(100vw - 24px));
+  max-width:none;max-height:calc(100dvh - 30px);border:1px solid #d8e4e1;border-radius:20px;
+  color:#142e2c;background:white;padding:clamp(16px,2vw,26px);font:16px/1.35 Inter,"Segoe UI",sans-serif;
+  box-shadow:0 22px 90px #08251f33;overflow:auto;overscroll-behavior:contain
+ }
+ .shop-layout .sale-dialog:not([open]){display:none}
+ .shop-layout .sale-dialog::backdrop{background:#0b292962;backdrop-filter:blur(2px)}
+ .shop-layout .sale-dialog .sale-dialog-heading,.shop-layout .sale-dialog .sale-amount{
+  display:flex;align-items:center;justify-content:space-between;gap:12px
+ }
+ .shop-layout .sale-dialog-heading h2{font-size:23px;letter-spacing:-.6px;margin:0;color:#112f2c}
+ .shop-layout .sale-dialog .sale-dialog-heading button{
+  display:grid;place-items:center;border:none;min-width:40px;height:40px;line-height:1;
+  background:#eff6f4;color:#244742;font-size:25px;font-weight:400;border-radius:50%;cursor:pointer
+ }
+ .shop-layout .sale-dialog .sale-amount{font-weight:500;font-size:15px;color:#35504f;border-bottom:1px solid #d5e2df;margin:2px 0 16px;padding:6px 0 13px;overflow-wrap:anywhere}
+ .shop-layout .sale-dialog .sale-amount strong{font-size:28px;color:#112f2c;white-space:nowrap}
+ .shop-layout .sale-dialog .shop-form{margin:0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+ .shop-layout .sale-dialog .shop-form>*{grid-column:1/-1;min-width:0}
+ .shop-layout .sale-dialog :is(.shop-methods,.service-methods){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .shop-layout .sale-dialog .service-methods{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shop-layout .sale-dialog :is(.shop-methods,.service-methods) button{
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;margin:0;
+  border:1px solid #c6d7d4;border-radius:10px;background:#fff;color:#223c39;
+  font-weight:700;font-size:14px;cursor:pointer;padding:7px 4px;outline-offset:2px
+ }
+ .shop-layout .sale-dialog :is(.shop-methods,.service-methods) button[aria-pressed=true]{
+  background:#e1f6ee;color:#00654f;border-color:#00775f;box-shadow:inset 0 0 0 1px #00775f
+ }
+ .shop-layout .sale-dialog button:disabled{cursor:default;opacity:.55}
+ .shop-layout .sale-dialog label{font-size:14px;font-weight:650;color:#2a4541}
+ .shop-layout .sale-dialog :is(input,select):not([type=checkbox]){width:100%;min-width:0;font-size:16px;padding:9px 11px;border:1px solid #b9cecb;border-radius:8px;background:#fff;color:#183633;min-height:46px}
+ .shop-layout .sale-dialog :is(.shop-help,.sale-opening-location){color:#496662;font-size:14px;line-height:1.45;margin:2px 0}
+ .shop-layout .sale-dialog .sale-opening-location{margin:1px 0 20px}
+ .shop-layout .sale-dialog .shop-change-preview{background:#eef7f4;color:#00644f;border-radius:10px;border:0}
+ .shop-layout .sale-dialog .shop-change-preview[data-state=short]{background:#fff4e6;color:#934610}
+ .shop-layout .sale-dialog .shop-credit-toggle{background:none;color:#00775f;font-size:14px;border:0;justify-self:start;padding:4px 0;min-height:36px}
+ .shop-layout .sale-dialog-actions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin:5px 0 0}
+ .shop-layout .sale-dialog .sale-dialog-actions button{min-height:52px;padding:10px 16px;border:1px solid #c9d9d6;color:#143b34;border-radius:10px;font-size:15px;font-weight:700;background:white;margin:0;cursor:pointer}
+ .shop-layout .sale-dialog .sale-dialog-actions button.shop-submit{background:var(--shop-brand-primary,#00775f);color:var(--shop-brand-on-primary,#fff);border-color:transparent;letter-spacing:normal}
+ .shop-layout .sale-dialog [hidden]{display:none!important}
+ .shop-layout .sale-dialog .shop-error{font-size:14px;background:#fff1ec;border-radius:8px;color:#943013;padding:10px;margin:0}
+ .shop-selling .sale-dialog .shop-help:empty{display:none}
+ .shop-selling .sale-dialog:has([data-shop-method=cash][aria-pressed=true]) form>p.shop-help:first-child{display:none}
+ .shop-selling.pharmacy-workspace .sale-products{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));grid-auto-rows:275px}
+ .shop-selling.pharmacy-workspace .sale-item-info{grid-column:1/-1;gap:5px}
+ .shop-selling.pharmacy-workspace .sale-item-info b{padding-right:36px}
+ .shop-selling.pharmacy-workspace .sale-add{position:absolute;bottom:10px;right:10px}
+ .shop-selling .sale-rx{position:absolute;top:8px;left:8px;background:#e3efff;color:#235070;padding:4px 7px;border-radius:7px;font-weight:700;font-size:12px}
+ .shop-selling .sale-medicine-info,.shop-selling .sale-lot{font-size:13px;line-height:1.32;color:#465c60;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+ .shop-selling .sale-lot{color:#00624d;font-weight:650}
+ .pharmacy-details[hidden]{display:none!important}
+ .shop-layout .activity-heading,.shop-layout .service-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ .shop-layout .activity-heading{padding:20px;border:1px solid #d8e6e1;background:linear-gradient(102deg,#fff,#e6f6ee);border-radius:15px;margin-bottom:16px}
+ .activity-heading small{font-weight:700;color:#047459}
+ .shop-layout .activity-heading h2{font-size:23px;letter-spacing:-.6px;margin:4px 0 0}
+ .shop-layout :is(.activity-heading,.service-bar,.service-mode) button,.shop-layout .service-new{
+  border:1px solid #d1e0dc;background:white;font-size:15px;font-weight:700;min-height:46px;border-radius:10px;padding:8px 18px;color:#145349;cursor:pointer
+ }
+ .shop-layout .activity-heading button,.shop-layout .service-mode button[aria-pressed=true],.shop-layout .service-new{
+  background:var(--shop-brand-primary,#00775f);border-color:transparent;color:var(--shop-brand-on-primary,#fff)
+ }
+ .shop-layout.service-workspace{display:block}
+ .shop-layout.service-workspace > :is(.shop-sidebar,.shop-sidebar-shade,.shop-mobile-bottom),
+ .service-workspace .shop-workspace>:is(.shop-toolbar,.shop-desktop-shortcuts,.shop-mobile-cashier-entry,.pronto-trial-banner),
+ .service-workspace .shop-main>:is(h2,.personal-profile-incomplete,.shop-footer),.service-workspace .shop-mobile-menu-trigger{display:none!important}
+ .service-workspace .service-bar{padding:6px 0 16px}
+ .service-bar strong{font-size:22px}
+ .service-bar span{font-weight:600;color:#47645e}
+ .service-workspace .service-mode{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+ .service-workspace .service-mode button{min-width:130px}
+ .service-workspace .service-toolbar{margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 18px}
+ .service-workspace .service-toolbar h3{margin:0;font-size:18px}
+ .service-workspace .service-toolbar .credit-debt-actions{margin:0}
+ .service-workspace .restaurant-table-tile[data-state=free]{background:#f0fbf6;border-color:#c0e9d9}
+ .service-workspace .restaurant-table-tile[data-state=occupied]{background:#fff9ee;border-color:#efd6a8}
+ .service-workspace .restaurant-table-tile[data-state=bill]{background:#fff4f5;border-color:#f3c9cd}
+ .service-workspace .restaurant-table-tile[aria-pressed=true]{border-color:#00775f}
+ .service-workspace .service-management{background:white;border:1px solid #d1dfdc;border-radius:13px;padding:18px;margin:16px 0}
+ .service-workspace .service-management summary{font-weight:700;cursor:pointer}
+ body:has(.shop-layout .shop-profile-menu)>.pronto-pin-controls,body:has(.shop-layout .shop-profile-menu)>#pronto-support:not([open]){display:none!important}
+ .shop-layout:not(.shop-selling) .shop-profile-popover svg{width:20px;height:20px}
+ .shop-layout:not(.shop-selling) .shop-account small{font-weight:650;color:#38766a}
+ .shop-layout:not(.shop-selling) .shop-profile-popover{max-height:calc(100dvh - 92px);overflow:auto}
+ .shop-layout .shop-main:has(>.activity-heading)>h2{display:none}
+}
+@media screen and (max-width:600px){
+ .shop-layout .sale-dialog :is(.shop-methods,.service-methods){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shop-layout .sale-dialog .sale-dialog-actions button{padding:9px;font-size:14px}
+ .shop-layout .sale-dialog .sale-amount strong{font-size:24px}
+ .shop-selling.pharmacy-workspace .sale-low{top:37px;right:auto;left:8px}
+ .service-workspace .service-mode button{flex:1;min-width:110px}
+ .shop-selling .sale-payment #shop-sale-form .sale-dialog-actions .shop-submit{font-size:16px;padding:9px 6px}
+ .service-workspace .service-toolbar{padding:10px}
+ .service-workspace .service-toolbar h3{display:none}
+ .service-workspace .service-toolbar .credit-debt-actions{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+ .service-workspace .service-toolbar .credit-debt-actions button{font-size:13px;flex:1;min-width:76px;padding:6px}
+ .shop-selling.pharmacy-workspace .sale-products{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:276px}
+ .shop-selling.pharmacy-workspace .sale-lot{font-size:12px}
+ .shop-selling.pharmacy-workspace .sale-item-info{row-gap:3px}
+ .service-workspace .service-bar{gap:6px}
+ .service-workspace .service-bar span{max-width:33%;overflow:hidden;text-overflow:ellipsis}
+}
+.shop-layout .sale-dialog :is(.shop-methods,.service-methods) button:is([data-shop-method=mpesa],[data-service-method=mpesa])[aria-pressed=true]{color:#fff;background:#e60000;border-color:#e60000;box-shadow:none}
+.shop-layout .sale-dialog :is(.shop-methods,.service-methods) button:is([data-shop-method=emola],[data-service-method=emola])[aria-pressed=true]{color:#202b35;background:#f58220;border-color:#f58220;box-shadow:none}

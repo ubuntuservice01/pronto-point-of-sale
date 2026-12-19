@@ -27,6 +27,12 @@ export function normalizeMerchantSnapshot(raw){
   id:p.id,code:String(p.code||''),name:String(p.name||''),category:String(p.category||''),
   unit:String(p.unit||''),priceCents:Number(p.price_cents),stock:Number(p.stock),minStock:Number(p.min_stock),photoPath:p.photo_path||null,
   allowFractional:p.allow_fractional===undefined?undefined:p.allow_fractional===true,requiresPrescription:p.requires_prescription===true,
+  ...(p.sale_lot!==undefined?{
+   availableStock:Math.min(Number(p.stock),Number(p.sale_lot?.available)||0),
+   lot:p.sale_lot?{number:p.sale_lot.lot_number,expiry:p.sale_lot.expires_on,quantity:Number(p.sale_lot.qty)}:null
+  }:{}),
+  ...(p.medicine?{medicine:{active:String(p.medicine.active_ingredient||''),strength:String(p.medicine.strength||''),
+   form:String(p.medicine.dosage_form||''),pack:String(p.medicine.presentation||'')}}:{}),
   fiscalTreatment:p.fiscal_treatment||null,fiscalRateBps:p.fiscal_rate_bps===null||p.fiscal_rate_bps===undefined?null:Number(p.fiscal_rate_bps),fiscalExemptionReason:p.fiscal_exemption_reason||null
  })).filter(p=>p.id&&p.name&&Number.isSafeInteger(p.priceCents)&&p.priceCents>0&&Number.isFinite(p.stock));
  return {businessId:raw.business_id,branchId:raw.branch_id,role:raw.role,products,

@@ -23,11 +23,14 @@ export function saleCatalogProducts(products,query,filter='',preferences=EMPTY_S
  const {favoriteProductIds,categoryOrder}=preferences;
  const favorites=new Map(favoriteProductIds.map((id,index)=>[id,index]));
  const categories=new Map(categoryOrder.map((category,index)=>[category,index]));
- const search=String(query||'').trim().toLocaleLowerCase();
+ const normalise=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase();
+ const search=normalise(String(query||'').trim());
  const matching=products.filter(product=>{
   if(filter==='favorites'&&!favorites.has(product.id))return false;
   if(filter.startsWith('category:')&&categoryFilterValue(categoryOf(product))!==filter)return false;
-  return (product.name+' '+product.code).toLocaleLowerCase().includes(search);
+  if(!search)return true;
+  const m=product.medicine;
+  return normalise([product.name,product.code,m?.active,m?.strength,m?.form,m?.pack].join(' ')).includes(search);
  });
  if(!favorites.size&&!categories.size)return matching;
  return matching.sort((a,b)=>
