@@ -125,7 +125,7 @@ export function receiptMarkup(r,{branding,logoUrl='',receiptPreferences,example=
   (r.refunded?'<p>Venda devolvida.</p>':'')+
   '</div></div><p class="pronto-receipt-nonfiscal">'+(a4?'Comprovativo operacional — não substitui documento fiscal.':'Sem valor fiscal.')+'</p><footer><span class="pronto-receipt-footer-note">'+esc(preferences.footerNote||b.footerNote||'Obrigado pela preferência.')+'</span></footer>'+(scaled?'</div>':'')+'</div>';
 }
-export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,context='sale',desktop=Boolean(windowsReceiptPrinter()),isCurrent=null}={}){
+export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,onPrint,prepareReceipt=null,context='sale',desktop=Boolean(windowsReceiptPrinter()),isCurrent=null}={}){
  if(!receipt?.id)throw Error('sale_not_confirmed');
  const current=()=>{try{return !isCurrent||isCurrent()===true;}catch{return false;}};
  if(!current())return Promise.resolve('close');
@@ -143,7 +143,8 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
    '<div class="pronto-sale-success-total">'+MONEY(receipt.total)+'</div>'+
    (receipt.change!=null&&receipt.payments.some(p=>p.name==='Dinheiro')?
     '<div class="pronto-sale-success-change"><span>Troco a entregar</span><strong>'+MONEY(receipt.change)+'</strong></div>':'')+
-   (receipt.reference?'<p class="pronto-sale-success-ref">Referência: '+esc(receipt.reference)+'</p>':'')+
+   (receipt.reference||prepareReceipt?'<p class="pronto-sale-success-ref" role="status">'+
+    (receipt.reference?'Referência: '+esc(receipt.reference):'')+'</p>':'')+
    (receipt.duplicate?'<p class="pronto-sale-success-note">Esta venda já estava registada. Não foi duplicada.</p>':'')+
    (desktop?'<p class="pronto-sale-print-help">Usa a impressora guardada nas definições deste computador.</p>':
    '<div class="pronto-sale-paper-setting"><label for="pronto-sale-paper-width">Papel neste dispositivo</label>'+
@@ -160,6 +161,7 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
    '</div>';
   doc.body.append(dialog);
   let complete=false,printing=false,scopeGuard;
+  let printable=prepareReceipt?null:receipt;
   const done=action=>{
    if(complete)return;
    complete=true;
@@ -176,16 +178,39 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
   // A receipt must disappear after locking or switching business, including
   // while a desktop print promise is pending. A late failure cannot reopen it.
   if(isCurrent)scopeGuard=setInterval(protect,250);
+  // An acknowledged sale is ready for the next customer immediately. Only
+  // printing needs the recorded timestamp and (for retail) the stored VAT.
+  const prepare=async()=>{
+   const print=dialog.querySelector('[data-sale-done="print"]');
+   const failure=dialog.querySelector('[data-receipt-print-error]');
+   failure.hidden=true;
+   print.disabled=true;print.setAttribute('aria-busy','true');
+   print.textContent='A preparar o recibo…';
+   try{
+    const ready=await prepareReceipt();
+    if(!protect())return;
+    if(ready?.id!==receipt.id||ready.total!==receipt.total||!ready.reference)throw Error('receipt_unavailable');
+    printable=ready;
+    dialog.querySelector('.pronto-sale-success-ref').textContent='Referência: '+ready.reference;
+    print.textContent='Imprimir recibo';
+   }catch{
+    if(!protect())return;
+    failure.textContent='A venda ficou registada. Pode tentar de novo ou imprimir em Vendas recentes.';
+    failure.hidden=false;
+    print.textContent='Voltar a preparar o recibo';
+   }finally{print.disabled=false;print.removeAttribute('aria-busy');}
+  };
   dialog.addEventListener('click',async e=>{
    if(!protect())return;
    const button=e.target.closest('[data-sale-done]');
-   if(!button||printing)return;
+   if(!button||button.disabled||printing)return;
    const action=button.dataset.saleDone;
+   if(action==='print'&&!printable)return prepare();
    if(action==='print'&&desktop){
     printing=true;
     const failure=dialog.querySelector('[data-receipt-print-error]');
     failure.hidden=true;dialog.close();
-    try{await onPrint?.();if(protect())done('print');}
+    try{await onPrint?.(undefined,printable);if(protect())done('print');}
     catch(error){
      if(!protect())return;
      failure.textContent=error.message||receiptDeviceError();
@@ -199,7 +224,7 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
     ?saveReceiptPaperOverride(dialog.querySelector('#pronto-sale-paper-width')?.value)||defaultPaper
     :null;
    done(action);
-   if(paper&&current())onPrint?.(paper);
+   if(paper&&current())onPrint?.(paper,printable);
   });
   dialog.addEventListener('change',e=>{
    if(!protect())return;
@@ -208,6 +233,7 @@ export function showSaleCompleteModal(receipt,{doc=document,receiptPreferences,o
   dialog.addEventListener('cancel',e=>{e.preventDefault();done('close');});
   try{if(protect()){dialog.showModal();dialog.querySelector(context==='sale'?'[data-sale-done="new"]':'[data-sale-done="print"]')?.focus();}}
   catch{done('close');}
+  if(prepareReceipt&&!complete)void prepare();
  });
 }
 const activeReceiptPrints=new WeakMap();

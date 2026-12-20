@@ -52,7 +52,7 @@ import {pharmacyTraceCSV} from './pharmacy-trace-ui.js';
 import {stockConferenceRange,stockConferenceWorkbook,stockConferencePrintData} from './stock-conference-ui.js';
 import {validatePharmacyReceipt,maputoToday} from './pharmacy-batches.js';
 import {findScannedShopProduct,openShopCodeScanner,scannerCartSnapshot} from './shop-mobile-scanner.js';
-import {PAYMENT_METHODS,toCents,toQuantity,makeSaleRequest,checkoutRejection,cartTotal,esc,MONEY} from './supabase-shop-core.js';
+import {PAYMENT_METHODS,toCents,toQuantity,makeSaleRequest,checkoutRejection,productsAfterSale,cartTotal,esc,MONEY} from './supabase-shop-core.js';
 import {quantityFromValueCents,validateSaleQuantity,allowsFractionalSale} from './sale-by-value.js';
 import {checkoutCashPreview} from './supabase-checkout-change.js';
 import {makeCreditSaleRequest,makeDebtPaymentRequest,searchCustomers} from './supabase-credit-core.js';
@@ -87,7 +87,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   credit=null,selectedCustomerId='',customerQuery='',debtFilter='open',creditDue='',pendingPayment=null,
   finance=null,supplierId='',purchaseLines=1,pendingFinance=null,heldSales=[],resumedHoldId=null,holdIdToSave=null,returns=null,selectedReturnSaleId='',pendingReturn=null,pendingCashMove=null,inventory=null,selectedProductId='',alertDays=30,inventoryQuery='',inventoryFilters={},stockConference=null,stockConferencePeriod='1',stockConferenceFrom='',stockConferenceTo='',report=null,pharmacy=null,pharmacyTrace=null,traceFrom=maputoDate(new Date(Date.now()-29*86400000)),traceTo=maputoDate(),reportFrom=maputoDate(new Date(Date.now()-29*86400000)),reportTo=maputoDate(),reportScope='branch',branchManagement=null,
   transfers=null,transferLineCount=1,pendingTransfer=null,staffManagement=null,audit=null,auditPage=0,auditSearch='',staffCash=null,cashState=null,pendingCashOffline=0,shiftHandover=null,branding=null,brandLogoUrl='',settingsSection='personalizacao',fiscal=null,enabledModules,menuOpen=false,sidebarCollapsed=false,notificationsOpen=false,cashierMode=false,accessBlocked=false,accessCheckBusy=false,closeScanner=null,prontoAIHistory=[],prontoAIBusy=false,prontoAIError='',prontoAIScopeKey='';
- let pendingUncertain=false;
+ let pendingUncertain=false,checkoutRevision=0;
+ const staleSaleViews=new Set();
  let serviceMode='tables',review=null;
  const reviewSignature=()=>JSON.stringify([grant.id,branchId,account.userId,...cart.map(i=>[i.productId,i.quantity])]);
  const currentReview=()=>review?.signature===reviewSignature()?review:null;
@@ -478,6 +479,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   catch{/* A missing profile does not prevent sales. */}
  };
  const refresh=async(selectFirst=false)=>{
+  checkoutRevision++;
   if(selectFirst){announcementSequence++;announcements=[];announcementBusiness=null;}
   void refreshHeaderAnnouncements();
   const profile=selectFirst&&account.personalProfile===undefined?loadProfile():null;
@@ -597,6 +599,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    inventory.products=inventory.products.map(p=>({...p,...productsById.get(p.id),medicine:p.medicine}));
   }
   if(credit&&selectedCustomerId&&!credit.customers.some(c=>c.id===selectedCustomerId&&c.active))selectedCustomerId='';
+  staleSaleViews.clear();
   render();
   for(const target of Object.keys(noticeViews)){
    if(!branchNotices[target].head&&!branchNotices[target].busy)void loadBranchNotices(target,{interactive:true});
@@ -1143,62 +1146,117 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)});
   return receipt;
  };
+ // Sale reads have a shorter lifetime than the workspace. A new sale, a
+ // full refresh or a scope switch invalidates any previous responses.
+ const currentSaleScope=(business,branch,user)=>!signal.aborted&&!accessBlocked&&!client.isScreenLocked?.()&&
+  grant.id===business&&branchId===branch&&account.userId===user;
+ const reconcileCheckout=async(request,revision,{rejected=false}={})=>{
+  const {business_id:business,branch_id:branch}=request,user=account.userId;
+  const same=()=>revision===checkoutRevision&&currentSaleScope(business,branch,user);
+  if(!same())return;
+  const readCredit=Boolean(request.customer_id||staleSaleViews.has('customers'));
+  const [next,cash,customers]=await Promise.all([
+   client.merchantSnapshot(business,branch,grant.businessType,{signal}),
+   client.cashControl?.('snapshot',{business_id:business,branch_id:branch},{signal}),
+   readCredit?client.creditSnapshot?.(business,branch):null
+  ]);
+  if(!same()||pending||!data)return;
+  if((next.businessId&&next.businessId!==business)||(next.branchId&&next.branchId!==branch))return;
+  if(cash)cashState=normalizeCashControl(cash);
+  if(customers){
+   credit=customers;staleSaleViews.delete('customers');staleSaleViews.delete('debts');
+  }
+  staleSaleViews.delete('history');staleSaleViews.delete('cash');
+  // Never replace the next customer's cart, price list or payment form.
+  if(!rejected&&cart.length){
+   data={...data,sales:next.sales,sessions:next.sessions};return;
+  }
+  data=next;
+  if(!rejected&&view==='sell'&&!busy&&!root.querySelector('.sale-payment[open]')){
+   const grid=root.querySelector('#shop-product-results');
+   if(grid&&!grid.contains(document.activeElement)){
+    const top=grid.scrollTop;
+    updateSaleResults();
+    grid.scrollTop=top;
+   }
+  }
+ };
  const saleConfirmed=async(request,result,receiptProducts)=>{
-  // A receipt or refresh failure cannot turn a committed sale back into a pending request.
+  const {business_id:business,branch_id:branch}=request,user=account.userId;
+  if(signal.aborted||accessBlocked||grant.id!==business||branchId!==branch)return;
+  const revision=++checkoutRevision;
+  const isCurrent=()=>revision===checkoutRevision&&currentSaleScope(business,branch,user);
   const wasRepeated=result.duplicate===true;
   const cashDue=request.allocations?.find(payment=>payment.method==='cash')?.amount_cents;
   const cashReceived=cashDue?request.cash_received_cents:null;
   const cashChange=cashReceived==null?null:Math.max(0,cashReceived-cashDue);
-  confirmCustomer({total:result.total_cents,credit:Boolean(request.due_on),received:cashReceived,change:cashChange});
+  const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
+  const shop=grant.name,branchName=branches.find(b=>b.id===branch)?.name||'',seller=account.email;
+  // Commit the local checkout once, only after the server returned a sale ID.
   review=null;pending=null;pendingUncertain=false;cart=[];discount='0';method='cash';query='';creditDue='';
-  selectedCustomerId='';valueModeProducts.clear();
-  if(resumedHoldId&&typeof client.holdAction==='function'){
-   try{await client.holdAction('hold_delete',cashData({hold_id:resumedHoldId}));}
-   catch{/* Sale was committed; the held cart may require manual removal. */}
-   resumedHoldId=null;
+  selectedCustomerId='';valueModeProducts.clear();notice='';
+  if(!wasRepeated){
+   data={...data,products:productsAfterSale(data.products,request,result)};
+   if(isCurrent())confirmCustomer({total:result.total_cents,credit:Boolean(request.due_on),received:cashReceived,change:cashChange});
   }
-  // Fetch optional receipt details alongside the usual refresh, without retrying the sale.
-  const business=grant.id,branch=branchId;
-  const readDetails=async()=>{
-   if(wasRepeated||receiptPreferences?.layout!=='retail'||!client.saleReceiptInfo)return null;
-   try{
-    return await client.saleReceiptInfo(business,branch,result.sale_id,
-     {retail:true,signal:AbortSignal.timeout?.(4000)||signal});
-   }catch{return null;}
-  };
-  const [storedSale]=await Promise.all([readDetails(),refresh().catch(()=>render())]);
-  if(signal.aborted||accessBlocked||client.isScreenLocked?.()||grant.id!==business||branchId!==branch)return;
-  let receipt;
+  for(const key of ['history','cash','inventory','products','alerts','returns','transfers','settings'])staleSaleViews.add(key);
+  if(request.customer_id){staleSaleViews.add('customers');staleSaleViews.add('debts');}
+  if(resumedHoldId&&typeof client.holdAction==='function'){
+   const holdId=resumedHoldId;resumedHoldId=null;
+   heldSales=heldSales.filter(hold=>hold.id!==holdId);
+   void client.holdAction('hold_delete',cashData({hold_id:holdId})).catch(()=>{
+    if(isCurrent())showMessage('Venda registada. Verifique o carrinho em Vendas em espera antes de o retomar.',true);
+   });
+  }
+  render();
+  if(!isCurrent())return;
+  // Only the affected point-of-sale data is reconciled here. Other screens
+  // load their fresh data on first use instead of delaying every payment.
+  void reconcileCheckout(request,revision).catch(()=>{
+   if(isCurrent()&&!busy&&view==='sell'&&!cart.length)showMessage('Venda registada. Actualize a loja para confirmar o stock e o caixa.',true);
+  });
+  let receipt,prepareReceipt=null;
   try{
    if(wasRepeated){
+    // A replay can return just an ID. Read the recorded amounts, never
+    // reconstruct them from a catalogue that may already have changed.
+    showProntoFeedback('A confirmar os valores da venda…',{kind:'loading'});
     receipt=await loadSavedReceipt(result.sale_id,{duplicate:true,cashReceived,change:cashChange});
+    if(!isCurrent())return;
     confirmCustomer({total:receipt.total,credit:receipt.credit,received:cashReceived,change:cashChange});
    }else{
-    let createdAt=storedSale?.created_at||data?.sales.find(sale=>sale.id===result.sale_id)?.date||null;
-    if(!Number.isFinite(Date.parse(createdAt))&&typeof client.saleCreatedAt==='function'){
-     try{createdAt=await client.saleCreatedAt(grant.id,branchId,result.sale_id);}
-     catch{/* The reference can be recovered from the recorded sale in the history. */}
-    }
-    const stamp=Number.isFinite(Date.parse(createdAt))?new Date(createdAt):null;
-    receipt=confirmedSaleReceipt({request,result,storedSale,products:receiptProducts,
-     shop:grant.name,branch:branches.find(b=>b.id===branchId)?.name||'',seller:account.email,
-     at:stamp||undefined,referenceDate:stamp});
+    const build=storedSale=>{
+     const at=storedSale?new Date(storedSale.created_at):null;
+     return confirmedSaleReceipt({request,result,products:receiptProducts,storedSale,
+      shop,branch:branchName,seller,at:at||undefined,referenceDate:at});
+    };
+    receipt=build(null);
+    prepareReceipt=async()=>{
+     if(!isCurrent())throw Error('sale_receipt_scope');
+     const retail=printOptions.receiptPreferences?.layout==='retail';
+     const stored=typeof client.saleReceiptInfo==='function'?
+      await client.saleReceiptInfo(business,branch,result.sale_id,{retail,signal:AbortSignal.timeout?.(6000)||signal}):
+      {id:result.sale_id,created_at:await client.saleCreatedAt?.(business,branch,result.sale_id)};
+     if(!isCurrent()||stored?.id!==result.sale_id||!Number.isFinite(Date.parse(stored.created_at))||
+      (stored.total_cents!=null&&Number(stored.total_cents)!==receipt.total))throw Error('sale_receipt_unavailable');
+     return build(stored);
+    };
    }
   }catch{
-   showMessage('Venda confirmada. Consulte Vendas recentes para imprimir o recibo.');
+   if(isCurrent())showMessage('Venda confirmada. Consulte Vendas recentes para imprimir o recibo.');
    return;
   }
-  if(signal.aborted||accessBlocked||client.isScreenLocked?.())return;
-  showMessage((wasRepeated?'Venda anteriormente registada, sem duplicação. ':result.debt_id?'Venda a crédito registada. ':'Venda concluída. ')+
-   (receipt.reference?'Referência: '+receipt.reference+'.':''));
-  const printOptions={branding,logoUrl:brandLogoUrl,receiptPreferences};
-  void showSaleCompleteModal(receipt,{receiptPreferences,
-   onPrint:paperFormat=>printConfirmedReceipt(receipt,printOptions,paperFormat)}).then(action=>{
-   if(action==='new'){
-    view='sell';render();
-    root.querySelector('#shop-search')?.focus();
-   }
-  }).catch(()=>showMessage('Venda confirmada. Consulte o histórico para imprimir o comprovativo.',true));
+  // The success dialog already announces the outcome. Do not cover it with
+  // a second toast, and do not rebuild the catalogue on "Nova venda".
+  clearProntoFeedback();
+  const status=root.querySelector('#shop-message');
+  if(status)status.textContent=wasRepeated?'Venda anteriormente registada, sem duplicação.':receipt.credit?'Venda a crédito registada.':'Venda concluída.';
+  void showSaleCompleteModal(receipt,{receiptPreferences,prepareReceipt,isCurrent,
+   onPrint:(paperFormat,ready)=>printConfirmedReceipt(ready,printOptions,paperFormat)}).then(action=>{
+   if(!isCurrent())return;
+   if(status?.isConnected&&!notice)status.textContent='';
+   if(action==='new'&&view==='sell')root.querySelector('#shop-search')?.focus({preventScroll:true});
+  }).catch(()=>{if(isCurrent())showMessage('Venda confirmada. Consulte o histórico para imprimir o comprovativo.',true);});
  };
  const findConfirmedSale=async request=>{
   try{return await client.saleForRequest?.(request)||null;}
@@ -1222,12 +1280,37 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    else if(!quiet)showPendingSale('Ainda não foi possível confirmar o registo. Pode reenviar este mesmo pedido sem duplicar a venda.');
   }finally{finishBusy();}
  };
+ const checkoutProgress=()=>{
+  const form=root.querySelector('#shop-sale-form');
+  const button=root.querySelector('[data-shop-retry]')||form?.querySelector('[type=submit]');
+  if(!button)return ()=>{};
+  const dialog=form?.closest('dialog[open]');
+  const label=button.textContent;
+  const note=document.createElement('p');
+  note.className='sale-wait-note';note.setAttribute('role','status');
+  (button.closest('.sale-dialog-actions')||button).before(note);
+  const preventCancel=event=>event.preventDefault();
+  dialog?.addEventListener('cancel',preventCancel);
+  const controls=[...(dialog||form||root).querySelectorAll('button:enabled,input:enabled,select:enabled')];
+  if(!controls.includes(button))controls.push(button);
+  for(const control of controls)control.disabled=true;
+  button.setAttribute('aria-busy','true');
+  button.textContent=pending.due_on?'A registar a dívida…':'A confirmar a venda…';
+  const timer=setTimeout(()=>{note.textContent='A aguardar confirmação. Não volte a cobrar ao cliente.';},4000);
+  return ()=>{
+   clearTimeout(timer);note.remove();
+   dialog?.removeEventListener('cancel',preventCancel);
+   for(const control of controls)if(control.isConnected)control.disabled=false;
+   button.removeAttribute('aria-busy');button.textContent=label;
+  };
+ };
  const processSale=async()=>{
   if(!pending||busy||!authorizedView('sell')||client.isScreenLocked?.())return;
   if(disconnected())return showMessage('Sem internet. Quando a ligação voltar, verifique o estado desta venda.',true);
-  busy=true;showMessage('');
+  showMessage('');busy=true;
   const request=pending;
-  const receiptProducts=data.products.slice();
+  const receiptProducts=data.products;
+  const stopProgress=checkoutProgress();
   const paymentValues=new Map([...root.querySelectorAll('#shop-sale-form input[name]:not([type="checkbox"])')]
    .map(input=>[input.name,input.value]));
   try{
@@ -1240,7 +1323,9 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     const rejection=checkoutRejection(error);
     if(rejection&&!pendingUncertain){
      pending=null;
-     try{await refresh();}catch{render();}
+     try{await reconcileCheckout(request,++checkoutRevision,{rejected:true});}catch{/* Keep the editable cart and explain the rejection. */}
+     if(signal.aborted||accessBlocked||grant.id!==request.business_id||branchId!==request.branch_id)return;
+     render();
      for(const input of root.querySelectorAll('#shop-sale-form input[name]')){
       if(paymentValues.has(input.name))input.value=paymentValues.get(input.name);
      }
@@ -1260,7 +1345,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     result={sale_id:saleId,duplicate:true};
    }
    if(pending===request&&!signal.aborted)await saleConfirmed(request,result,receiptProducts);
-  }finally{finishBusy();}
+  }finally{stopProgress();finishBusy();}
  };
  const execute=async(action,payload,productPhoto=null,medicine=null)=>{
   if(busy)return;
@@ -1490,6 +1575,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(view==='stock_usage')stockUsage=null;
   if(['restaurant','kitchen','counter'].includes(view))restaurant=null;
   render();
+  if(staleSaleViews.has(view))return safeLoad(false,true);
   if(view==='reports')void loadReports();
   if(view==='counter_summary')void loadCounterSummary();
   if(view==='audit')void loadAudit();
@@ -1680,7 +1766,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   }
   if(el.hasAttribute('data-shop-notifications-all')){
    if(!authorizedView('alerts'))return;
-   notificationsOpen=false;view='alerts';menuOpen=false;render();return;
+   return openShopView('alerts');
   }
   if(el.hasAttribute('data-shop-menu-toggle')){setShopMenuOpen(!menuOpen,el);return;}
   if(el.hasAttribute('data-shop-sidebar-collapse')){
@@ -2062,7 +2148,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    if(panel){panel.scrollIntoView({block:'start',behavior:'auto'});panel.querySelector('h3')?.focus({preventScroll:true});}
    return;
   }
-  if(el.hasAttribute('data-shop-open-inventory')){if(authorizedView('inventory')){view='inventory';selectedProductId='';render();}return;}
+  if(el.hasAttribute('data-shop-open-inventory')){if(authorizedView('inventory')){selectedProductId='';return openShopView('inventory');}return;}
   if(el.hasAttribute('data-inventory-select'))return selectInventoryProduct(el.dataset.inventorySelect);
   if(el.hasAttribute('data-inventory-back'))return selectInventoryProduct('');
   if(el.hasAttribute('data-inventory-clear')){

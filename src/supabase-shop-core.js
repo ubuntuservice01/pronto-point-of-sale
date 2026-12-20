@@ -43,6 +43,26 @@ export function normalizeMerchantSnapshot(raw){
   sales:raw.recent_sales.map(s=>({id:s.id,amount:Number(s.total_cents),sellerId:s.seller_id,method:s.method,date:s.created_at})),
   generatedAt:raw.generated_at||null};
 }
+// Only apply an acknowledged, new sale to the current catalogue. A replay
+// can refer to an older sale whose quantities have already been deducted.
+export function productsAfterSale(products,request,result){
+ if(!result?.sale_id||result.duplicate)return products;
+ const quantities=new Map(request.items.map(line=>[line.product_id,line.quantity]));
+ const remaining=(stock,sold)=>Math.max(0,Math.round((stock-sold)*1000)/1000);
+ return products.map(product=>{
+  const sold=quantities.get(product.id);
+  if(!sold)return product;
+  const next={...product,stock:remaining(product.stock,sold)};
+  if(product.availableStock!=null)next.availableStock=remaining(product.availableStock,sold);
+  if(product.lot){
+   // Only the server can identify a replacement lot after dispensing.
+   const quantity=remaining(product.lot.quantity,sold);
+   next.lot=quantity?{...product.lot,quantity}:null;
+   if(!quantity)next.availableStock=0;
+  }
+  return next;
+ });
+}
 export function cartTotal(cart,products,discountCents=0){
  const byId=new Map(products.map(p=>[p.id,p]));
  const seen=new Set();

@@ -3,13 +3,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {shopPaymentPanel,renderShopScreen} from '../src/supabase-shop-ui.js';
-import {makeSaleRequest} from '../src/supabase-shop-core.js';
+import {makeSaleRequest,productsAfterSale} from '../src/supabase-shop-core.js';
 import {confirmedSaleReceipt,savedSaleReceipt,receiptMarkup} from '../src/ui/pronto-sale-success.js';
 const p='33333333-3333-4333-8333-333333333333', b='22222222-2222-4222-8222-222222222222';
 const u='11111111-1111-4111-8111-111111111111';
 const item={id:p,name:'Arroz',unit:'saco',priceCents:149900,stock:24,minStock:2,code:'AR-01'};
 const cart=[{productId:p,quantity:2}];
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+test('Local stock only changes on a newly confirmed sale and waits for the next pharmacy lot',()=>{
+ const product={...item,stock:1.2,availableStock:1.1,lot:{number:'A',quantity:0.3}};
+ const products=[product,{...item,id:b}];
+ const request={items:[{product_id:p,quantity:0.2}]};
+ assert.equal(productsAfterSale(products,request,{}),products);
+ assert.equal(productsAfterSale(products,request,{sale_id:u,duplicate:true}),products);
+ const updated=productsAfterSale(products,request,{sale_id:u});
+ assert.deepEqual(updated[0],{...product,stock:1,availableStock:0.9,lot:{number:'A',quantity:0.1}});
+ assert.equal(updated[1],products[1]);
+ assert.deepEqual([product.stock,product.availableStock,product.lot.quantity],[1.2,1.1,0.3]);
+ const [exhausted]=productsAfterSale(updated,{items:[{product_id:p,quantity:0.1}]},{sale_id:b});
+ assert.deepEqual(exhausted,{...product,stock:0.9,availableStock:0,lot:null});
+});
 test('Cash received starts blank, not prefilled with the transaction total',()=>{
  const html=shopPaymentPanel({method:'cash',cart,products:[item],session:{id:b},role:'owner'});
  assert.match(html,/name="cash_received" value=""/);

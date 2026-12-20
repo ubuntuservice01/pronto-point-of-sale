@@ -133,7 +133,12 @@
  .pronto-sale-paper-setting{flex-wrap:wrap;margin-top:16px}
  .pronto-sale-paper-setting label{font:500 13px var(--fonte);color:var(--texto);margin:0}
  .pronto-sale-paper-setting select{max-width:100%;min-width:0;flex:1 1 174px;font:400 14px var(--fonte);min-height:44px;background:var(--superficie);color:var(--texto);border:1px solid var(--campo);border-radius:8px;padding:6px}
+ .pronto-sale-success-dialog .pronto-sale-success-ref{min-height:20px}
  .pronto-sale-success-actions{display:grid;gap:8px;margin-top:20px}
+ .pronto-sale-success-actions button[aria-busy=true],
+ #app #shop-sale-form .shop-submit[aria-busy=true]{cursor:progress;opacity:1;background:var(--suave);border-color:var(--borda);color:var(--secundario)}
+ #app #shop-sale-form .sale-wait-note{font:500 13px/1.5 var(--fonte);color:var(--secundario);margin:4px 0;grid-column:1/-1}
+ #app #shop-sale-form .sale-wait-note:empty{display:none}
  .pronto-sale-success-actions button{width:100%;min-height:44px}
 }
 

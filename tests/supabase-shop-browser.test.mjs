@@ -93,6 +93,7 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'async saleReceipt(){return {sale:{id:u,created_at:new Date().toISOString(),seller_id:u,subtotal_cents:7000,discount_cents:0,total_cents:7000,method:"cash",status:"completed"},',
    'items:[{snapshot_name:"Arroz",qty:1,unit_price_cents:7000,line_total_cents:7000}],payments:[{method:"cash",amount_cents:7000}]};},',
    'async signOut(){}};',
+   'window.__merchantTest.client=client;',
    'const {mountWorkspaceTools}=await import("/src/ui/workspace.js");mountWorkspaceTools(document);',
    'const mod=await import("/src/supabase-shop-dashboard.js");',
    'await mod.mountSupabaseMerchantPilot({root,client,account:{userId:u,email:"caixa@example.org",ubuntuAdmin:false,grants:[{id:u,name:"Loja",role:"cashier"}]},onLogout:()=>{}});',
@@ -286,7 +287,14 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'const typed=f.querySelector("[name=cash_received]").value;',
    'window.__tapNumber("done");',
    'const customerBefore=window.__customerStates.at(-1);',
-   'f.querySelector("[name=confirmed]").checked=true;f.requestSubmit();',
+   // Resolve the payment, stock and receipt separately. Only the write may
+   // block the change and the next sale, even on a very slow connection.
+   'const t=window.__merchantTest,c=t.client,write=c.merchantAction,snapshot=c.merchantSnapshot;',
+   't.attempts=0;c.merchantAction=async(...args)=>{t.attempts++;await new Promise(r=>t.commit=r);c.merchantAction=write;return write(...args)};',
+   'c.merchantSnapshot=async(...args)=>{const old=await snapshot(...args);await new Promise(r=>t.sync=r);c.merchantSnapshot=snapshot;return old;};',
+   'c.saleReceiptInfo=async(a,b,id)=>{await new Promise(r=>t.info=r);return{id,created_at:"2026-12-19T17:00:00Z",total_cents:7000}};',
+   'f.querySelector("[name=confirmed]").checked=true;f.requestSubmit();f.requestSubmit();',
+   't.blocked=f.querySelector("[type=submit]").disabled&&!document.querySelector(".pronto-sale-success-dialog");t.commit();',
    'for(let i=0;i<70;i++){if(document.querySelector("#shop-message")?.textContent.includes("Venda concluída"))break;await new Promise(r=>setTimeout(r,30));}',
    'return {calls:window.__merchantTest.calls,feedback:document.querySelector("#shop-message")?.textContent,cart:document.querySelectorAll(".shop-cart-row").length,typed,customerBefore,customerAfter:window.__customerStates.at(-1)};',
    '})()'
@@ -302,6 +310,11 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    {phase:'paid',total:7000,change:3025});
   assert.equal(sale.cart,0);
   assert.match(sale.feedback,/Venda concluída/);
+  assert.deepEqual(await js(`(()=>{
+   const t=window.__merchantTest,d=document.querySelector('.pronto-sale-success-dialog[open]');
+   return [t.attempts,t.blocked,typeof t.sync,typeof t.info,d.querySelector('[data-sale-done=print]').disabled,
+    d.querySelector('[data-sale-done=new]').disabled,!!document.querySelector('.pronto-feedback-success')];
+  })()`),[1,true,'function','function',true,false,false]);
 
   const recovery=await js([
    '(async()=>{const t=window.__merchantTest;',
@@ -309,6 +322,8 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'document.querySelector("[data-sale-done=new]").click();',
    'const search=document.querySelector("#shop-search");search.value="PR-000001";',
    'search.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));',
+   't.sync();t.info();delete t.client.saleReceiptInfo;await new Promise(r=>setTimeout(r,30));',
+   'if(document.querySelector(".pronto-sale-success-dialog")||document.querySelectorAll(".shop-cart-row").length!==1)throw Error("late response changed next sale");',
    'const submit=()=>{const pay=document.querySelector("[data-sale-pay]");if(pay.getClientRects().length)pay.click();const f=document.querySelector("#shop-sale-form");f.elements.cash_received.value="100";f.requestSubmit();};',
    't.outcome="stock";submit();await waitFor("#shop-checkout-feedback:not([hidden])");',
    'const rejected={pending:!!document.querySelector("[data-shop-check-sale]"),cash:document.querySelector("[name=cash_received]").value,',
@@ -324,10 +339,14 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'const blocked=document.querySelector("#shop-sale-form button[type=submit]").disabled;',
    'document.querySelector("[data-shop-check-sale]").click();',
    'await new Promise(r=>setTimeout(r,80));const checkDidNotWrite=t.calls.length===4;',
+   't.lookups=0;t.client.saleReceiptInfo=async(a,b,id)=>{if(!t.lookups++)throw Error("network");return {id,created_at:"2026-12-19T22:30:00Z",total_cents:7000}};',
    't.outcome="success";document.querySelector("[data-shop-retry]").click();',
    'await waitFor(".pronto-sale-success-dialog[open]");',
+   'await waitFor("[data-receipt-print-error]:not([hidden])");document.querySelector("[data-sale-done=print]").click();',
+   'await waitFor(".pronto-sale-success-ref:not(:empty)");',
+   'const reference=document.querySelector(".pronto-sale-success-ref").textContent;',
    'document.querySelector(".pronto-sale-success-dialog [data-sale-done=close]").click();',
-   'return {rejected,recovered,blocked,checkDidNotWrite,sameKey:t.calls.at(-1).payload.idempotency_key===key,calls:t.calls.length};})()'
+   'return {rejected,recovered,blocked,checkDidNotWrite,sameKey:t.calls.at(-1).payload.idempotency_key===key,calls:t.calls.length,lookups:t.lookups,reference};})()'
   ].join(''));
   assert.deepEqual(recovery.rejected,{
    pending:false,cash:'100',feedback:'O stock mudou. Confira os artigos e ajuste as quantidades no carrinho.',cart:1
@@ -338,6 +357,8 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
   assert.equal(recovery.checkDidNotWrite,true);
   assert.equal(recovery.sameKey,true);
   assert.equal(recovery.calls,5);
+  assert.equal(recovery.lookups,2);
+  assert.match(recovery.reference,/^Referência: 2012/); // Maputo time, from the server
 
   const accessLocked=await js([
    '(async()=>{window.__merchantTest.staffAllowed=false;window.dispatchEvent(new Event("focus"));',
