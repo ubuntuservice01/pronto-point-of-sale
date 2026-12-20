@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {normalizeTaxProcess,renderTaxProcess,renderTaxProcessShell,taxProcessFilePayload,taxProcessDownloadData,verifyTaxProcessDownload,TAX_PROCESS_MAX_BYTES} from '../src/tax-process.js';
+import {normalizeTaxProcess,renderTaxProcess,renderTaxProcessShell,taxProcessFilePayload,taxProcessDownloadData,verifyTaxProcessDownload,matchTaxOriginal,TAX_PROCESS_MAX_BYTES} from '../src/tax-process.js';
 import {renderTaxAuthority} from '../src/tax-authority.js';
 const business='11111111-1111-4111-8111-111111111111',actor='22222222-2222-4222-8222-222222222222';
 const bytes=new TextEncoder().encode('%PDF-1.4\n%%EOF\n'),sha256=createHash('sha256').update(bytes).digest('hex');
@@ -45,4 +45,39 @@ test('archive gate SQL uses a matched dollar quote',()=>{
  const sql=readFileSync(new URL('../docs/sql/pronto_tax_process.sql',import.meta.url),'utf8');
  assert.match(sql,/tax_process_archive_enabled\(\) returns boolean\s+language sql stable security invoker set search_path='' as \$gate\$[\s\S]*?\$gate\$;/);
  assert.doesNotMatch(sql,/as \$\s*\n/);
+});
+
+test('the archive shows the next step and only offers downloads to the uploader',()=>{
+ const prepared={...state,preparation:{nuit:true,configured:false,active_series:false}};
+ const html=renderTaxProcess(normalizeTaxProcess(prepared,business));
+ assert.match(html,/Preparação da empresa · 1 de 3/);
+ assert.match(html,/value="submission_receipt" selected/);
+ assert.match(html,/name="archive_ack" required/);
+ assert.match(html,/data-tax-compare="1"/);
+ assert.doesNotMatch(html,/data-tax-evidence-download/);
+ const own={...prepared,events:[{...state.events[0],can_download:true}]};
+ assert.match(renderTaxProcess(normalizeTaxProcess(own,business)),/data-tax-evidence-download="1"/);
+ const other={...prepared,events:[{...state.events[0],can_download:false}]};
+ assert.doesNotMatch(renderTaxProcess(normalizeTaxProcess(other,business),true),/data-tax-evidence-download/);
+ assert.throws(()=>normalizeTaxProcess({...prepared,preparation:{...prepared.preparation,nuit:'yes'}},business));
+ assert.throws(()=>normalizeTaxProcess({...prepared,events:[{...state.events[0],can_download:1}]},business));
+ assert.doesNotMatch(renderTaxProcess({...prepared,archive_enabled:false}),/data-tax-compare|archive_ack/);
+});
+test('a separately obtained original is compared locally against its exact revision',async()=>{
+ const event=state.events[0];
+ const original=new File([bytes],'original.pdf',{type:'application/pdf'});
+ assert.equal(await matchTaxOriginal(original,event),event.revision);
+ const other=new File([bytes.with(-1,1)],'another.pdf',{type:'application/pdf'});
+ await assert.rejects(matchTaxOriginal(other,event),/integrity_invalid/);
+ await assert.rejects(matchTaxOriginal(original,{...event,kind:'admin_review'}),/invalid_pdf/);
+});
+test('the archive patch retains private authorisation, does not enable issuance or create decisions',()=>{
+ const sql=readFileSync(new URL('../docs/sql/pronto_tax_process_private_archive_controls.sql',import.meta.url),'utf8');
+ assert.match(sql,/tax_process_assert\(p_business,p_admin,false\)/);
+ assert.match(sql,/document_bytes is not null and actor_id=auth.uid\(\)/);
+ assert.match(sql,/actor_id is distinct from auth.uid\(\)/);
+ assert.match(sql,/tax_process_archive_enabled\(\)/);
+ assert.match(sql,/tax_archive_check before insert/);
+ assert.match(sql,/auth.uid\(\) is null or not pronto_private.is_ubuntu_super_admin\(\)/);
+ assert.doesNotMatch(sql,/drop trigger|disable trigger|insert into|update pronto_private[.]fiscal_issue_release|grant .* to anon/i);
 });

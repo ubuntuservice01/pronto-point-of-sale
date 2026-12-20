@@ -1,5 +1,12 @@
 # Histórico de versões — Pronto POS
 
+## 0.13.1 — Arquivo do processo fiscal (20/12/2026)
+
+- O comerciante acompanha o requerimento, o comprovativo de entrega e a resposta da AT. A consulta indica se existem NUIT, configuração fiscal e série activa no exercício.
+- O arquivo privado conserva o histórico. Só o autor do envio pode descarregar o PDF. Os responsáveis com acesso ao processo podem conferir uma cópia no seu dispositivo.
+- O Super Admin vê a versão comunicada separadamente da decisão formal. A referência técnica anterior é a revisão `81a24972` da versão 0.13.0.
+- O controlo do arquivo em `docs/sql/pronto_tax_process_private_archive_controls.sql` aplica-se à instalação fiscal existente. A emissão e a numeração mantêm os controlos anteriores.
+
 ## 0.13.0 — preparação para avaliação fiscal (02/12/2026)
 
 Versão de desenvolvimento, não homologada. Não autoriza emissão fiscal.

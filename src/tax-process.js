@@ -12,9 +12,11 @@ export function normalizeTaxProcess(r,business){
  if(!uuid(business)||r?.business_id!==business||!uint(r.revision)||!Object.hasOwn(stages,r.stage)||
   !['signed','submitted','response'].every(k=>typeof r[k]==='boolean')||r.submitted&&!r.signed||r.response&&!r.submitted||
   typeof r.archive_enabled!=='boolean'||!Array.isArray(r.events)||r.events.length>60)throw Error('tax_process_response_invalid');
+ if(r.preparation!==undefined&&!['nuit','configured','active_series'].every(k=>typeof r.preparation?.[k]==='boolean'))throw Error('tax_process_response_invalid');
  let prev=Infinity;
  for(const e of r.events){
   if(!uint(e.revision)||e.revision===0||e.revision>=prev||!uuid(e.actor_id)||!txt(e.reference,3,200)||!Number.isFinite(Date.parse(e.created_at)))throw Error('tax_process_response_invalid');
+  if(e.can_download!==undefined&&typeof e.can_download!=='boolean')throw Error('tax_process_response_invalid');
   if(e.kind==='admin_review'){
    if(!Object.hasOwn(decisions,e.decision)||!txt(e.reason,10,1000)||e.sha256!==null||e.bytes!==null)throw Error('tax_process_response_invalid');
   }else if(!Object.hasOwn(TAX_EVIDENCE,e.kind)||!hash(e.sha256)||!uint(e.bytes)||e.bytes<8||e.bytes>TAX_PROCESS_MAX_BYTES||e.decision!==null||e.reason!==null)throw Error('tax_process_response_invalid');
@@ -46,6 +48,27 @@ export async function verifyTaxProcessDownload(data){
  if(digest!==data.sha256)throw Error('tax_process_integrity_invalid');
  return data;
 }
+export async function matchTaxOriginal(file,event){
+ if(taxProcessFileIssue(file)||!hash(event?.sha256)||!Object.hasOwn(TAX_EVIDENCE,event.kind))throw Error('tax_process_invalid_pdf');
+ if(file.size!==event.bytes)throw Error('tax_process_integrity_invalid');
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ await verifyTaxProcessDownload({bytes,sha256:event.sha256});
+ return event.revision;
+}
+function archiveAction(e,enabled){
+ if(!enabled||e.kind==='admin_review')return '—';
+ const download=e.can_download===true?'<button type="button" data-tax-evidence-download="'+e.revision+'">Descarregar o meu PDF</button>':'';
+ return download+'<details><summary>Conferir original</summary><p>Escolha a sua cópia para comparar neste dispositivo. O ficheiro não será enviado.</p>'+
+  '<label>PDF da revisão '+e.revision+'<input type="file" accept="application/pdf,.pdf" data-tax-compare="'+e.revision+'"></label>'+
+  '<small>SHA-256</small><code style="display:block;overflow-wrap:anywhere">'+esc(e.sha256)+'</code><output aria-live="polite"></output></details>';
+}
+function preparationStatus(p){
+ if(!p)return '';
+ const checks=[['NUIT com 9 dígitos',p.nuit],['Configuração fiscal guardada',p.configured],['Série activa neste exercício',p.active_series]];
+ return '<details><summary>Preparação da empresa · '+checks.filter(([,ok])=>ok).length+' de 3</summary><ul>'+
+  checks.map(([label,ok])=>'<li>'+label+' · '+(ok?'Sim':'Pendente')+'</li>').join('')+
+  '</ul><p>Confirme o regime e os dados da empresa com o contabilista. A emissão depende também da autorização e da série de cada documento.</p></details>';
+}
 const date=x=>new Date(x).toLocaleString('pt-PT',{timeZone:'Africa/Maputo'});
 export function renderTaxProcessShell(business,admin=false){
  const heading=admin?'Comprovativos do processo fiscal':'Meu Processo Fiscal';
@@ -61,17 +84,18 @@ export function renderTaxProcess(r,admin=false,readOnly=false){
  const flags=[['Requerimento assinado',r.signed],['Comprovativo da entrega',r.submitted],['Resposta da AT',r.response]];
  const options=Object.entries(TAX_EVIDENCE).filter(([k])=>k==='signed_request'||k==='submission_receipt'&&r.signed||k==='at_authorization'&&r.submitted);
  const reviewOptions=Object.entries(decisions).filter(([k])=>k==='corrections_required'||k==='under_review'&&r.submitted&&!r.response||k==='reviewed'&&r.response);
- return '<p><strong>Estado: '+esc(stages[r.stage])+'</strong> · Revisão '+esc(r.revision)+'</p><ol>'+flags.map(([label,ok])=>'<li>'+esc(label)+': '+(ok?'Anexado':'Pendente')+'</li>').join('')+'</ol>'+
+ const next=!r.signed?'signed_request':!r.submitted?'submission_receipt':!r.response?'at_authorization':'';
+ return preparationStatus(r.preparation)+'<p><strong>Estado: '+esc(stages[r.stage])+'</strong> · Revisão '+esc(r.revision)+'</p><ol>'+flags.map(([label,ok])=>'<li>'+esc(label)+': '+(ok?'Anexado':'Pendente')+'</li>').join('')+'</ol>'+
  (!archiveEnabled?'<p role="status"><strong>Arquivo de comprovativos ainda não activado.</strong> A consulta do processo está disponível. O envio e a descarga dependem da validação de segurança e conservação de ficheiros.</p>':'')+
- (!admin&&!readOnly&&archiveEnabled?'<form class="shop-form" data-tax-evidence><label>Tipo de comprovativo<select name="kind">'+options.map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Referência do documento<input name="reference" minlength="3" maxlength="200" required></label><label>Ficheiro PDF (até 2 MB)<input type="file" name="file" accept="application/pdf,.pdf" required></label><p>Uma nova versão de um documento anterior torna os comprovativos seguintes desactualizados. As versões anteriores permanecem no histórico. Não anexe documentos de terceiros.</p><button type="submit">Anexar comprovativo</button></form>':'')+
+ (!admin&&!readOnly&&archiveEnabled?'<form class="shop-form" data-tax-evidence><label>Tipo de comprovativo<select name="kind" required>'+(next?'':'<option value="" selected>Escolha o comprovativo a substituir</option>')+options.map(([k,v])=>'<option value="'+k+'"'+(k===next?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label><label>Referência do documento<input name="reference" minlength="3" maxlength="200" required></label><label>Ficheiro PDF (até 2 MB)<input type="file" name="file" accept="application/pdf,.pdf" required></label><p>Use um PDF sem palavra-passe nem conteúdo activo. Apenas quem o anexar poderá descarregá-lo. A equipa autorizada vê a referência e pode conferir uma cópia. Guarde o original.</p><p>Ao substituir um documento, os comprovativos seguintes ficam desactualizados. O histórico conserva até 10 versões por tipo, sem opção de apagar na aplicação.</p><label><input type="checkbox" name="archive_ack" required> Tenho autorização para arquivar este documento da empresa e compreendo que ficará no histórico.</label><button type="submit">Anexar comprovativo</button></form>':'')+
  (admin&&!readOnly&&archiveEnabled&&r.signed?'<form data-tax-review><label>Decisão<select name="decision">'+reviewOptions.map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Referência analisada<input name="reference" minlength="3" maxlength="200" required></label><label>Observações<textarea name="reason" minlength="10" maxlength="1000" required rows="3"></textarea></label><p>Conferir a autenticidade pelos canais competentes antes de registar a análise. Não altera a autorização de emissão.</p><button type="submit">Registar decisão administrativa</button></form>':'')+
  '<h4>Histórico do processo</h4>'+(r.events.length?'<div style="overflow:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>'+['Revisão / data','Documento / decisão','Referência','Operador','Acção'].map(x=>'<th style="border:1px solid #65736b;padding:6px">'+x+'</th>').join('')+'</tr></thead><tbody>'+r.events.map(e=>'<tr>'+[
   esc(e.revision)+'<br>'+esc(date(e.created_at)),esc(e.kind==='admin_review'?decisions[e.decision]:TAX_EVIDENCE[e.kind])+(e.reason?'<p>'+esc(e.reason)+'</p>':''),
   esc(e.reference),esc(e.actor_id),
-  e.kind==='admin_review'||!archiveEnabled?'—':'<button type="button" data-tax-evidence-download="'+e.revision+'">Descarregar PDF</button>'
+  archiveAction(e,archiveEnabled)
  ].map(v=>'<td style="border:1px solid #65736b;padding:6px;overflow-wrap:anywhere">'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p>Ainda não existem comprovativos registados.</p>');
 }
-const messages={tax_process_archive_disabled:'Arquivo de comprovativos ainda não activado.',tax_process_conflict:'O processo foi alterado noutra sessão. Actualize antes de repetir.',tax_process_limit:'Limite de versões atingido. Contacte o apoio.',tax_process_order:'Confirme primeiro os comprovativos anteriores.',tax_process_invalid_pdf:'Seleccione um PDF válido até 2 MB.',tax_process_forbidden:'Não tem acesso a este processo.',tax_process_integrity_invalid:'O ficheiro não passou na verificação de integridade.'};
+const messages={tax_process_archive_disabled:'Arquivo de comprovativos ainda não activado.',tax_process_conflict:'O processo foi alterado noutra sessão. Actualize antes de repetir.',tax_process_limit:'Limite de versões atingido. Contacte o apoio.',tax_process_order:'Confirme primeiro os comprovativos anteriores.',tax_process_invalid_pdf:'Seleccione um PDF válido até 2 MB, sem palavra-passe nem conteúdo activo.',tax_process_unavailable:'Só quem anexou o PDF pode descarregá-lo. Pode conferir a sua cópia local.',tax_process_forbidden:'Não tem acesso a este processo.',tax_process_integrity_invalid:'O ficheiro não passou na verificação de integridade.'};
 export function mountTaxProcess(panel,{client,business,admin=false,readOnly=false,isCurrent,auto=false}){
  if(!panel||panel.dataset.taxProcess!==business||!uuid(business)||panel.dataset.taxProcessMounted)return;
  panel.dataset.taxProcessMounted='true';
@@ -90,6 +114,23 @@ export function mountTaxProcess(panel,{client,business,admin=false,readOnly=fals
   if(busy||!current())return;busy=true;panel.setAttribute('aria-busy','true');
   try{await fn();}catch(e){error(e);}finally{busy=false;if(current())panel.removeAttribute('aria-busy');}
  };
+ panel.addEventListener('change',e=>{
+  const input=e.target.closest('input[data-tax-compare]');if(!input)return;
+  const output=input.closest('details').querySelector('output'),file=input.files?.[0];
+  const record=state?.events.find(x=>x.revision===Number(input.dataset.taxCompare));
+  output.textContent='';
+  if(!record||!file||!state.archive_enabled||!current()||busy)return;
+  void run(async()=>{
+   const same=()=>current()&&content.contains(input)&&input.files?.[0]===file;
+   output.textContent='A comparar…';
+   try{
+    await matchTaxOriginal(file,record);
+    if(same())output.textContent='A cópia coincide com o PDF arquivado. Confirme a autenticidade junto do emissor.';
+   }catch(err){
+    if(same())output.textContent=err.message==='tax_process_integrity_invalid'?'A cópia não coincide com o PDF arquivado.':'Não foi possível conferir esta cópia.';
+   }
+  });
+ });
  panel.addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
   if(button.hasAttribute('data-tax-process-load')){
@@ -97,11 +138,13 @@ export function mountTaxProcess(panel,{client,business,admin=false,readOnly=fals
   }
   if(!button.hasAttribute('data-tax-evidence-download'))return;
   e.stopPropagation();const rev=Number(button.dataset.taxEvidenceDownload);
-  if(!state?.events.some(x=>x.revision===rev&&x.kind!=='admin_review'))return;
+  const record=state?.events.find(x=>x.revision===rev&&x.kind!=='admin_review'&&x.can_download===true);
+  if(!record||!state.archive_enabled)return;
   void run(async()=>{
    say('A verificar ficheiro…');
    const data=await verifyTaxProcessDownload(taxProcessDownloadData(await client.taxProcessDownload(business,admin,rev),business,rev));
    if(!current())return;
+   if(data.kind!==record.kind||data.sha256!==record.sha256||data.bytes.length!==record.bytes)throw Error('tax_process_integrity_invalid');
    // Never render an untrusted PDF inline. Download only.
    const url=URL.createObjectURL(new Blob([data.bytes],{type:'application/pdf'})),a=document.createElement('a');
    try{a.href=url;a.download='pronto-pos-'+data.kind+'-r'+rev+'.pdf';document.body.append(a);a.click();}
@@ -121,6 +164,7 @@ export function mountTaxProcess(panel,{client,business,admin=false,readOnly=fals
     if(!Object.hasOwn(decisions,decision)||!txt(reason,10,1000))throw Error('tax_process_invalid');
     await client.taxProcessReview(business,expected,decision,reference,reason);
    }else{
+    if(fd.get('archive_ack')!=='on')return say('Confirme a autorização para arquivar o comprovativo.');
     const kind=String(fd.get('kind')||'');if(!Object.hasOwn(TAX_EVIDENCE,kind))throw Error('tax_process_invalid');
     const base64=await taxProcessFilePayload(fd.get('file'));if(!current())return;
     await client.taxProcessUpload(business,expected,kind,reference,base64);
