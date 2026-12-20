@@ -1,8 +1,8 @@
 // Original contractual draft. No acceptance, enforcement or publication is performed by this module.
 import {textDocumentPDF,downloadDocumentPDF} from './pronto-formal-pdf.js';
 export const LICENSE_TERMS=Object.freeze({
- version:'0.1',
- preparedAt:'2026-12-11',
+ version:'0.2',
+ preparedAt:'2026-12-20',
  status:'draft',
  title:'Condições Gerais de Licenciamento do Pronto POS',
  clauses:Object.freeze([
@@ -24,7 +24,7 @@ export const LICENSE_TERMS=Object.freeze({
   ],
   [
     "5. Responsabilidades do Fornecedor",
-    "O Fornecedor deve disponibilizar as funcionalidades expressamente contratadas, manter procedimentos de segurança, corrigir defeitos confirmados segundo a sua gravidade e comunicar alterações relevantes, limitações conhecidas e incidentes nos termos aplicáveis. Não deve apresentar funcionalidades ainda em avaliação como certificadas, nem prometer resultados fiscais ou contabilísticos que não tenham sido verificados. As condições específicas do serviço e os níveis de assistência serão definidos no contrato definitivo."
+    "O Fornecedor deve disponibilizar as funcionalidades expressamente contratadas, manter procedimentos de segurança, corrigir defeitos confirmados segundo a sua gravidade e comunicar alterações relevantes, limitações conhecidas e incidentes nos termos aplicáveis. O Fornecedor limita as referências a certificações ao respectivo âmbito documental e não promete resultados fiscais ou contabilísticos sem verificação. As condições específicas do serviço e os níveis de assistência serão definidos no contrato definitivo."
   ],
   [
     "6. Requisitos técnicos e funcionamento offline",
@@ -32,7 +32,7 @@ export const LICENSE_TERMS=Object.freeze({
   ],
   [
     "7. Facturação e Autoridade Tributária",
-    "A licença comercial do Pronto POS não equivale à aprovação do software ou à autorização fiscal do contribuinte pela Autoridade Tributária. O Cliente deve obter as autorizações que lhe sejam aplicáveis e cumprir as obrigações de facturação, conservação e comunicação de dados. O Fornecedor deve cooperar na documentação técnica do software e manter os controlos de emissão aplicáveis. O requerimento, a memória descritiva, os exemplares demonstrativos e a conferência administrativa de comprovativos não substituem uma decisão da AT. Os exemplares sem validade fiscal não podem ser utilizados como facturas ou recibos emitidos."
+    "A licença comercial do Pronto POS regula a utilização do serviço. A autorização fiscal do contribuinte compete à Autoridade Tributária. O Cliente deve obter as autorizações que lhe sejam aplicáveis e cumprir as obrigações de facturação, conservação e comunicação de dados. O Fornecedor deve cooperar na documentação técnica do software e manter os controlos de emissão aplicáveis. O requerimento, a memória descritiva, os exemplares demonstrativos e a conferência administrativa de comprovativos não substituem uma decisão da AT. Os exemplares sem validade fiscal não podem ser utilizados como facturas ou recibos emitidos."
   ],
   [
     "8. Integridade e conservação de registos",

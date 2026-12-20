@@ -27,7 +27,7 @@ export function taxRequestDocument(input,blank=false){
  {text:'À Direcção-Geral de Impostos',bold:true},v.office,
  'Assunto: Pedido de autorização de utilização de programa informático de facturação.',
  'O contribuinte '+v.company+', com sede fiscal em '+v.address+', titular do NUIT '+v.nuit+', representado por '+v.representative+', na qualidade de '+v.position+', vem solicitar autorização para utilizar o software de facturação Pronto POS, desenvolvido pela Ubuntu Service, Lda., na emissão de facturas e documentos equivalentes.',
- 'Para apreciação do pedido, junta-se a memória descritiva do programa. Solicita-se a análise nos termos da legislação aplicável, incluindo o Despacho de 22 de Dezembro de 2011, publicado no Boletim da República de 29 de Fevereiro de 2012, I Série, n.º 9, quando aplicável.',
+ 'Junta-se a memória descritiva do Pronto POS ao pedido de autorização de utilização pelo contribuinte, nos termos do Despacho de 22 de Dezembro de 2011, publicado no Boletim da República de 29 de Fevereiro de 2012, I Série, n.º 9, quando aplicável.',
  'O responsável pela administração do sistema informático é '+v.responsible+'.',
  'Pede deferimento.',v.place+', '+(blank?v.date:v.date.split('-').reverse().join('/'))+'.',{text:v.representative,bold:true}],signature:true};
 }
@@ -37,7 +37,7 @@ function requestPanel(values){
   return `<label>${esc(label)}<input name="${key}" required maxlength="${max}" value="${esc(values[key]||'')}"${attrs}></label>`;
  }).join('');
  return `<section class="shop-box">
-  <div class="tax-heading"><div><h3>Pedido de autorização</h3>
+  <div class="tax-heading"><div><h3>Pedido de autorização do contribuinte</h3>
    <p>Preencha todos os campos. Os dados não são guardados nem enviados automaticamente à AT.</p></div>
    <button type="button" data-tax-action="blank">Modelo em branco (PDF)</button></div>
   <form class="shop-form" data-tax-request autocomplete="off">
@@ -63,7 +63,7 @@ function requestPanel(values){
 function documentsPanel(){
  const manuals=[['memory','Memória descritiva'],['general','Manual técnico e funcional'],['fiscal','Manual de procedimentos fiscais']];
  return `<section class="shop-box"><h3>Documentação do software</h3>
-  <p>Versões publicadas pela Ubuntu Service. A publicação não equivale a certificação.</p>
+  <p>Consulte ou descarregue a memória descritiva e os manuais de utilização do Pronto POS.</p>
   <ul class="tax-files">${manuals.map(([id,title])=>`<li><span>${title}</span>
     <button type="button" data-tax-action="${id}" aria-label="Descarregar PDF de ${title}">Descarregar PDF</button></li>`).join('')}
   </ul></section>
@@ -82,15 +82,15 @@ export function renderTaxAuthority({grant,branding,today}){
  const summary=`<div class="shop-box tax-summary">
   ${grant.id?renderTaxProcessShell(grant.id):''}
   <section class="tax-guide">
-   <div class="tax-heading"><h3>Como apresentar o pedido</h3>
+   <div class="tax-heading"><h3>Autorização de utilização pela empresa</h3>
     <button type="button" data-tax-open="request">Preparar requerimento ${icon('forward')}</button></div>
    <ol>
-    <li><strong>Confirme os dados fiscais</strong><span>Verifique o NUIT, a sede fiscal e a situação de aprovação do software.</span></li>
+    <li><strong>Confirme os dados fiscais</strong><span>Confira a denominação da empresa, o NUIT e a sede fiscal.</span></li>
     <li><strong>Prepare o dossier</strong><span>Imprima, assine e carimbe o requerimento. Junte a memória descritiva publicada.</span></li>
-    <li><strong>Entregue na repartição competente</strong><span>Guarde o comprovativo e aguarde a decisão formal da AT.</span></li>
+    <li><strong>Entregue na repartição competente</strong><span>Guarde o comprovativo de entrega e a resposta da AT no processo fiscal da empresa.</span></li>
    </ol>
   </section>
-  <p class="tax-notice">${icon('info')}<span>O Pronto POS não envia o pedido à AT. A consulta não comprova a aprovação, não valida documentos nem autoriza a emissão fiscal.</span></p>
+  <p class="tax-notice">${icon('info')}<span>A entrega do pedido à AT é feita pelo contribuinte. O arquivo dos comprovativos não activa a emissão fiscal.</span></p>
  </div>`;
  const tabs=[['summary','Resumo',summary],['request','Requerimento',requestPanel(values)],['documents','Documentos',documentsPanel()]];
  if(grant.id&&grant.role==='owner')tabs.push(['inspection','Fiscalização',renderInspectionOwner()]);
@@ -140,7 +140,7 @@ export function mountTaxAuthority(root,{client,isCurrent,business}){
  const dossierStatus=panel.querySelector('[data-tax-dossier-status]');
  const dossierMessage=s=>{if(current())dossierStatus.textContent=s;};
  const message=s=>{if(current())status.textContent=s;};
- const exportPDF=(doc,name)=>{if(current()){downloadDocumentPDF(textDocumentPDF(doc),name);message('Documento preparado. Confirme os dados antes da entrega.');}};
+ const exportPDF=(doc,name)=>{if(current()){downloadDocumentPDF(textDocumentPDF(doc),name);message('PDF preparado.');}};
  const fail=e=>message(e?.message==='pdf_unsupported_character'?'O documento contém caracteres não suportados. Contacte o apoio.':'Não foi possível preparar o documento. Confirme os dados e a ligação.');
  form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();if(!current()||!form.reportValidity())return;try{exportPDF(taxRequestDocument(read()),'pronto-pos-requerimento.pdf');}catch(err){fail(err);}});
  form.addEventListener('input',()=>{formRevision++;preview.hidden=true;preview.textContent='';});
@@ -183,7 +183,7 @@ export function mountTaxAuthority(root,{client,isCurrent,business}){
     win.opener=null;win.document.write(html);win.document.close();return;
    }
    if(action==='blank'){exportPDF(taxRequestDocument({},true),'pronto-pos-requerimento-em-branco.pdf');return;}
-   button.disabled=true;message('A preparar o documento publicado…');
+   button.disabled=true;message('A preparar o PDF…');
    if(action==='memory'){
     const r=normalizeSoftwareMemory(await client.softwareMemory());
     if(current())exportPDF(memoryDocument(r),'pronto-pos-memoria-descritiva-r'+r.revision+'.pdf');

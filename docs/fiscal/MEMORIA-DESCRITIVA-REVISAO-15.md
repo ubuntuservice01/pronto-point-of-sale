@@ -1,3 +1,5 @@
+> **Arquivo técnico de 11/12/2026** · Consulte a [Memória descritiva em uso](MEMORIA-DESCRITIVA.md).
+
 # Memória descritiva do Pronto POS — proposta de revisão
 
 **Rascunho para validação técnica e revisão pelo Super Admin. Não publicar automaticamente.**

@@ -1,5 +1,7 @@
-# Memória descritiva — publicação no produto
+# Memória descritiva
 
-Super Admin > Documentação: edição de título e texto, guardar rascunho ou publicar mediante confirmação. Suporte > Sobre o Pronto POS: leitura autenticada da última revisão publicada, impressão/guardar PDF. O texto inicial foi transposto da memória MD-PPOS-001 rev. 1.0 (versão 0.13.0), incluindo as tabelas convertidas em linhas de texto, condições pendentes e declaração sem assinatura. A versão inicial está publicada como revisão de aplicação 1; não é certificação AT. O original Word é conservado separadamente. O editor usa texto simples, não HTML.
+A [memória descritiva](MEMORIA-DESCRITIVA.md) contém o título e o texto da edição operacional. O script de instalação em `docs/sql/pronto_software_memory_publication.sql` inclui o mesmo conteúdo para novas instalações. Numa instalação existente, a publicação cria uma revisão e conserva as anteriores. O original de 02/12/2026 e o histórico técnico permanecem no arquivo.
 
-O servidor valida o Super Admin pelo registo privado activo, não por metadados editáveis. Tabela privada append-only com revisão, estado, actor e instante; o leitor comum recebe somente o último publicado. Rascunhos nunca são enviados pelo leitor normal. A chave de revisão esperada e o bloqueio transaccional evitam perda silenciosa de edições concorrentes. Nenhuma alteração ao bloqueio de emissão fiscal. Testes autenticados e publicação Lovable requerem validação em ambiente autorizado. Não guardar dados de clientes ou credenciais no documento.
+Em **Super Admin → Documentação**, o administrador edita o título e o texto simples, guarda um rascunho ou publica após confirmação. O servidor verifica o perfil e a revisão em edição. Um conflito de revisões interrompe a gravação.
+
+Os utilizadores autenticados consultam e imprimem a última revisão publicada em **Suporte → Sobre o Pronto POS**. Em **Autoridade Tributária → Documentos**, a mesma revisão alimenta o PDF individual e o dossier. O requerimento refere-se à utilização pela empresa. A publicação de documentos não altera as permissões de emissão fiscal.

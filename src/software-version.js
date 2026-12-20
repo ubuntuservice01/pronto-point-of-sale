@@ -10,5 +10,5 @@ export function mountSoftwareVersion(root=document,b=SOFTWARE_BUILD){
  const el=root.querySelector('#pronto-software-version');
  if(!el)return;
  el.textContent=softwareVersionLabel(b);
- el.title='Revisão Git: '+(b.revision||'não confirmada')+' | Compilação UTC: '+(b.built_at||'não identificada')+' | Versão do cliente; não representa certificação fiscal.';
+ el.title='Revisão Git: '+(b.revision||'não confirmada')+' | Compilação UTC: '+(b.built_at||'não identificada')+' | Aplicação web';
 }

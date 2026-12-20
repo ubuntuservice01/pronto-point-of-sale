@@ -1,6 +1,8 @@
-# Condições gerais de licenciamento — revisão 0.1
+# Condições gerais de licenciamento — revisão 0.2
 
 Estado: RASCUNHO PARA REVISÃO JURÍDICA. Sem vigência.
+
+A revisão de 20/12/2026 clarifica a redacção das cláusulas 5 e 7 sobre o âmbito das certificações e a autorização de cada contribuinte.
 
 Fonte única das 18 cláusulas: `src/pronto-license-terms.js`. O PDF e a consulta no sistema usam o mesmo texto. Não constitui alteração de contrato existente, aceitação, homologação fiscal ou política definitiva de privacidade. Minuta original, não reprodução de condições de concorrentes.
 

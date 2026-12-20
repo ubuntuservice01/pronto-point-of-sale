@@ -17,7 +17,7 @@ export function normalizeFiscalJournal(r,business,before=null){
 }
 const fmt=s=>new Date(s).toLocaleString('pt-MZ',{timeZone:'Africa/Maputo'});
 export function renderFiscalJournal(r){
- let html='<section class="shop-box"><h3>Diário electrónico fiscal — preparação</h3><p class="shop-help">Consulta por ordem de selagem no servidor, sem criar operações ou números fiscais. Inclui eventos de suporte. Não é ficheiro oficial da AT.</p><button type="button" data-journal-load>Consultar diário / actualizar</button>';
+ let html='<section class="shop-box"><h3>Diário electrónico fiscal</h3><p class="shop-help">Consulta por ordem de selagem no servidor, sem criar operações ou números fiscais. Inclui eventos de suporte. Não é ficheiro oficial da AT.</p><button type="button" data-journal-load>Consultar diário / actualizar</button>';
  if(!r)return html+'</section>';
  const c=r.integrity,d=r.documents,clean=c.valid&&d.missing===0&&d.duplicate===0&&d.mismatch===0&&d.orphan_events===0;
  html+='<p><strong>'+esc(clean?'Sem divergências nas verificações executadas':'ATENÇÃO — divergências detectadas; investigar antes de confiar no diário')+'</strong></p><p>Verificado: '+esc(fmt(r.checked_at))+' · Eventos '+c.event_count+' · Selados '+c.sealed_count+' · Sem selo '+c.unsealed_count+' · Selos inválidos '+c.invalid_count+'</p><p>Documentos emitidos: '+d.count+' · Sem evento '+d.missing+' · Duplicados '+d.duplicate+' · Divergentes '+d.mismatch+' · Eventos órfãos '+d.orphan_events+'</p><p>SHA-256 final: <code style="overflow-wrap:anywhere">'+esc(c.last_hash)+'</code></p>';

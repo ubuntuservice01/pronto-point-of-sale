@@ -33,13 +33,13 @@ export function buildTaxDossier({requestDocument,memory,manuals,blank=false}){
  ];
  const readme=[
   'DOSSIER DA AUTORIDADE TRIBUTÁRIA — PRONTO POS','Ubuntu Service, Lda.','',
-  'Conteúdo: 10 PDFs para organização e apreciação; não constitui autorização ou certificação fiscal.',
+  'Este dossier reúne 10 PDFs para o processo fiscal da empresa.',
   'Requerimento: '+(blank?'em branco, preencher antes de assinar.':'preenchido com os dados confirmados no formulário.'),
-  'Verifique os dados, imprima, assine e carimbe. Confirme a documentação exigida com a repartição competente.',
+  'Confira os dados do contribuinte, imprima, assine e carimbe o requerimento.',
   'Memória descritiva: revisão publicada '+r.revision+' ('+r.created_at+').',
   'Revisões publicadas dos capítulos:',...chapters.map(c=>c.chapter_key+' — revisão '+c.revision),'',
   'Os seis exemplares são fictícios e SEM VALIDADE FISCAL. Não são documentos fiscais emitidos.',
-  'A inclusão de um documento não significa que a AT exija a sua entrega.',
+  'Confirme com a repartição competente quais os documentos necessários para a sua empresa.',
   'O Pronto POS não enviou este dossier à AT. Guarde-o em local seguro.',
   '', 'Ficheiros:',...entries.map(([name])=>name)
  ].join('\n');

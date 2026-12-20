@@ -8,7 +8,7 @@ export function normalizeSoftwareMemory(r,admin=false){
 const fmt=d=>new Date(d).toLocaleString('pt-PT',{timeZone:'Africa/Maputo'});
 export function renderMemoryEditor(memory){
  if(!memory)return '<section class="pronto-admin-panel"><h2>Memória descritiva</h2><p>Não foi possível carregar o documento. Utilize Actualizar.</p></section>';
- return '<section class="pronto-admin-panel"><h2>Memória descritiva do Pronto POS</h2><p>Revisão publicada: '+esc(memory.published_revision)+' · Revisão em edição: '+esc(memory.revision)+' · '+esc(memory.state==='draft'?'Rascunho':'Publicada')+' · '+esc(fmt(memory.created_at))+'</p><p>O documento publicado é visível aos utilizadores autenticados em Sobre o Pronto POS. Guardar rascunho não altera a publicação. Não inclua dados de clientes, palavras-passe ou segredos.</p><form data-memory-editor><label>Título<input name="title" required maxlength="200" value="'+esc(memory.title)+'"></label><label>Conteúdo da memória<textarea name="body" required maxlength="100000" rows="26" style="display:block;width:100%;box-sizing:border-box;line-height:1.55;white-space:pre-wrap">'+esc(memory.body)+'</textarea></label><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"><button type="submit" name="action" value="draft">Guardar rascunho</button><button type="submit" name="action" value="publish" class="primary">Publicar para os utilizadores</button></div></form></section>';
+ return '<section class="pronto-admin-panel"><h2>Memória descritiva</h2><p>Revisão publicada: '+esc(memory.published_revision)+' · Revisão em edição: '+esc(memory.revision)+' · '+esc(memory.state==='draft'?'Rascunho':'Publicada')+' · '+esc(fmt(memory.created_at))+'</p><p>O documento publicado é visível aos utilizadores autenticados em Sobre o Pronto POS. Guardar rascunho não altera a publicação. Não inclua dados de clientes, palavras-passe ou segredos.</p><form data-memory-editor><label>Título<input name="title" required maxlength="200" value="'+esc(memory.title)+'"></label><label>Conteúdo da memória<textarea name="body" required maxlength="100000" rows="26" style="display:block;width:100%;box-sizing:border-box;line-height:1.55;white-space:pre-wrap">'+esc(memory.body)+'</textarea></label><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"><button type="submit" name="action" value="draft">Guardar rascunho</button><button type="submit" name="action" value="publish" class="primary">Publicar para os utilizadores</button></div></form></section>';
 }
 export function mountSoftwareAbout(client,root=document){
  const button=root.querySelector('#pronto-about-button');
@@ -30,7 +30,7 @@ export function mountSoftwareAbout(client,root=document){
   try{
    const r=await client.softwareMemory();
    if(!dialog.open)return;
-   status.textContent='Memória descritiva · Revisão '+r.revision+' · '+fmt(r.created_at);
+   status.textContent='Revisão '+r.revision+' · '+fmt(r.created_at);
    const title=root.createElement('h3');title.textContent=r.title;
    const print=root.createElement('button');print.type='button';print.textContent='Imprimir / Guardar PDF';
    print.onclick=()=>{

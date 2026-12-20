@@ -148,5 +148,5 @@ export function renderRestaurantLoyaltyAdmin(snapshot,{role='owner',guestQueue=n
  '<p><strong>'+esc(snapshot.enabled?'Programa activo':'Programa desactivado')+'</strong> · '+esc(snapshot.total_visits)+' visitas desta filial'+(companyMetrics?' · '+esc(snapshot.total_members)+' clientes verificados na empresa · '+esc(points)+' pontos líquidos na empresa':'')+'</p>'+
  info+management+verify+requestPanel+deliveryPanel+reviewPanel+rewardsPanel+campaignsPanel+
  '<h4>Regras em vigor ou cadastradas</h4><div style="overflow-x:auto"><table><thead><tr><th>Tipo</th><th>Condição</th><th>Consumo</th><th>Pontos</th><th>Versão</th><th>Gestão</th></tr></thead><tbody>'+ruleRows+'</tbody></table></div>'+
- '<p class="shop-help">Os benefícios monetários e produtos gratuitos continuam desactivados até à validação fiscal. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
+ '<p class="shop-help">Os benefícios monetários e os produtos gratuitos estão desactivados. A reserva de benefícios não monetários exige a confirmação do balcão.</p></section>';
 }

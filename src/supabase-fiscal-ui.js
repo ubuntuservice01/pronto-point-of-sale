@@ -18,7 +18,7 @@ export function renderFiscalSeries(fiscal,role='owner'){
  const year=Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Africa/Maputo'}).format(new Date()));
  const series=Array.isArray(fiscal?.series)?fiscal.series:[];
  const unavailable=fiscal?.seriesError||!Array.isArray(fiscal?.series);
- return '<section class="shop-box fiscal-workspace-panel" id="fiscal-series"><h3 tabindex="-1">Séries e numeração fiscal</h3><p class="shop-help">O comerciante cria séries em preparação e pode encerrá-las. A activação técnica é exclusiva do Super Admin. A numeração é atribuída pelo servidor; a emissão oficial permanece bloqueada até autorização.</p>'+
+ return '<section class="shop-box fiscal-workspace-panel" id="fiscal-series"><h3 tabindex="-1">Séries e numeração fiscal</h3><p class="shop-help">O comerciante cria séries em preparação e pode encerrá-las. A activação técnica é exclusiva do Super Admin. O servidor atribui a numeração. A emissão requer uma série activa e autorização para a empresa.</p>'+
  (unavailable?'<p class="shop-help">Séries indisponíveis. Actualize os dados com ligação à Internet.</p>':
  (series.length?series.map(s=>'<div class="shop-box"><strong>'+esc(s.document_type)+' '+esc(s.series_code)+'</strong><p>Ano: '+esc(s.fiscal_year)+' | Último número: '+esc(s.last_number)+' | '+esc(({draft:'Em preparação',active:'Activa',closed:'Encerrada'})[s.status]||s.status)+'</p>'+
  (s.status==='draft'?'<p class="shop-help">Aguarda activação técnica pelo Super Admin.</p>':'')+
@@ -61,7 +61,7 @@ export function fiscalDocumentBody(d){
  ])+
  (note?'<p>Rectificação fiscal; não constitui por si só um pagamento ou reembolso.</p>':fiscalPairs('Pagamento',[['Método',fiscalMethod(pay.method)],['Valor',fiscalMoney(pay.amount_cents)]]))+'</div>'+
  (['FT','FR','NC','ND'].includes(d.document_type)?'<p class="fiscal-processing-mention">'+(preview?'Menção prevista: ':'')+'Processada por computador — Pronto POS.</p>':'')+
- (preview?'<p>Documento de preparação. Não constitui factura ou recibo emitido.</p>':'')+'</article>';
+ (preview?'<p>Pré-visualização sem valor fiscal. Este documento ainda não foi emitido.</p>':'')+'</article>';
 }
 const fiscalPrintCSS=`
 .fiscal-document{font-size:9.5pt}
@@ -171,7 +171,7 @@ export function renderFiscalWorkbench(fiscal,role='owner'){
  const w=fiscal?.workbench;
  let html='<section class="shop-box fiscal-workspace-panel" id="fiscal-documents"><h3 tabindex="-1">Facturas, recibos e notas rectificativas</h3><p class="shop-help">Consulte vendas elegíveis, pagamentos e documentos emitidos. A pré-visualização não consome números fiscais.</p><form id="shop-fiscal-refresh"><button type="submit">Actualizar documentos</button></form>';
  if(!w)return html+'<p>Carregue os documentos com ligação à Internet.</p></section>';
- html+='<p class="fiscal-status" data-tone="'+(w.issuance_enabled===true?'success':'warning')+'"><strong>'+ (w.issuance_enabled===true?'Emissão autorizada':'Emissão oficial bloqueada — preparação para a AT')+'</strong></p>'+
+ html+='<p class="fiscal-status" data-tone="'+(w.issuance_enabled===true?'success':'warning')+'"><strong>'+ (w.issuance_enabled===true?'Emissão autorizada':'Emissão oficial bloqueada para esta empresa')+'</strong></p>'+
  financeSummary('Documentos e pendências',[
   ['Vendas elegíveis na lista',Array.isArray(w.sales)?w.sales.length:0],['Pagamentos elegíveis na lista',Array.isArray(w.payments)?w.payments.length:0],
   ['Documentos no histórico',(w.documents||[]).length]
@@ -203,7 +203,7 @@ export function filterPGCAccounts(accounts,query='',accountClass='all'){
 export function renderPGC(fiscal,role='owner'){
  if(role!=='owner')return '';
  const pgc=fiscal?.pgc;
- let html='<section class="shop-box fiscal-workspace-panel" id="fiscal-pgc"><h3 tabindex="-1">Contabilidade — Plano Geral de Contas (PGC)</h3><p class="shop-help">PGC-PE, Decreto n.º 70/2009. Catálogo de preparação: 433 contas oficiais transcritas e 4 agrupamentos técnicos. Catálogo central protegido pela Ubuntu Service; apenas as subcontas próprias podem ser acrescentadas. Confirme o regime e a classificação com o contabilista. O PGC-NIRF ainda não está disponível. Configure os lançamentos na secção seguinte.</p><form id="shop-pgc-refresh"><button type="submit">Actualizar plano de contas</button></form>';
+ let html='<section class="shop-box fiscal-workspace-panel" id="fiscal-pgc"><h3 tabindex="-1">Contabilidade — Plano Geral de Contas (PGC)</h3><p class="shop-help">PGC-PE, Decreto n.º 70/2009. O catálogo inclui 433 contas oficiais e 4 agrupamentos técnicos. Catálogo central protegido pela Ubuntu Service; apenas as subcontas próprias podem ser acrescentadas. Confirme o regime e a classificação com o contabilista. O PGC-NIRF ainda não está disponível. Configure os lançamentos na secção seguinte.</p><form id="shop-pgc-refresh"><button type="submit">Actualizar plano de contas</button></form>';
  if(!pgc)return html+'<p>Carregue o plano com ligação à Internet.</p></section>';
  if(!pgc.plan)return html+'<p>Nenhum plano inicializado para esta empresa.</p><form id="shop-pgc-init" class="shop-form"><label>Regime contabilístico<select name="regime"><option value="PGC-PE">PGC-PE — Pequenas empresas</option></select></label><label><input type="checkbox" name="confirmed" required> Confirmo a escolha do regime com o responsável contabilístico.</label><button class="shop-submit" type="submit">Inicializar plano de contas</button></form></section>';
  const accounts=Array.isArray(pgc.accounts)?pgc.accounts:[];
@@ -251,7 +251,7 @@ export function parseGLConfig(entries){
 }
 
 
-const GL_REPORT_NOTICE='Relatório de preparação — apenas lançamentos contabilizados. Não comprova contabilidade completa nem saldos de abertura anteriores à implementação.';
+const GL_REPORT_NOTICE='Este relatório inclui apenas lançamentos contabilizados. Não comprova contabilidade completa nem saldos de abertura anteriores à implementação.';
 export function parseGLReport(entries){
  const f=new Map(entries),kind=String(f.get('kind')||''),from=String(f.get('from')||''),to=String(f.get('to')||''),branch=String(f.get('branch')||'')||null,account=String(f.get('account')||'')||null;
  const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
@@ -292,7 +292,7 @@ export function trialBalanceDocumentData(r){
  const money=v=>{const n=BigInt(v);return n<=999999999999999n?Number(n)/100:glExactMoney(v);};
  const rows=r.rows.map(x=>[x.code,x.name,...TRIAL_KEYS.map(k=>money(x[k]))]);
  rows.push(['TOTAL','',...TRIAL_KEYS.map(k=>money(r.totals[k]))]);
- return {title:'Balancete analítico — preparação',period:r.from+' a '+r.to,summary,sections:[{title:'Saldos e movimentos em MT (D = débito, C = crédito)',columns:['Conta','Designação',...TRIAL_LABELS],rows}]};
+ return {title:'Balancete analítico',period:r.from+' a '+r.to,summary,sections:[{title:'Saldos e movimentos em MT (D = débito, C = crédito)',columns:['Conta','Designação',...TRIAL_LABELS],rows}]};
 }
 function renderTrialBalance(r,pageIndex){
  let balanced;try{balanced=validateTrialBalance(r);}catch(e){return '<p role="alert">'+esc(e.message)+'</p>';}
@@ -352,7 +352,7 @@ export function vatDocumentData(r){
  if(r.adjustment_preview)warnings.push(['Referência declarada, não verificada',r.adjustment_reference],['Ajustamentos','Simulação sem reconhecimento fiscal']);
  const sections=[{title:'Apuramento mensal',columns:['Rubrica','Valor em MT'],rows:VAT_FIELDS.map(([k,l])=>[l,money(r[k])])},{title:'Documentos emitidos (NC apresentada em valor absoluto)',columns:['Tipo','Quantidade','Base','IVA','Total'],rows:r.documents.map(x=>[x.type,x.count,money(x.base_cents),money(x.vat_cents),money(x.gross_cents)])},{title:'Taxas e tratamentos fiscais',columns:['Tipo','Taxa (pontos base)','Tratamento','Base','IVA'],rows:r.rates.map(x=>[x.type,x.rate_bps,x.treatment,money(x.base_cents),money(x.vat_cents)])},{title:'Deduções contabilizadas',columns:['Origem','Conta','Débito','Crédito'],rows:r.deductions.map(x=>[x.source_kind,x.account,money(x.debit_cents),money(x.credit_cents)])}];
  if(r.adjustment_preview)sections.push({title:'Ajustamentos simulados — não reconhecidos',columns:['Rubrica','Valor em MT'],rows:VAT_ADJUSTMENTS.map(([k,l])=>[l,money(r[k])])});
- return {title:'Apuramento mensal de IVA — preparação',period:r.from+' a '+r.to,summary:warnings,sections};
+ return {title:'Apuramento mensal de IVA',period:r.from+' a '+r.to,summary:warnings,sections};
 }
 export function renderVATAssessment(fiscal,role='owner'){
  if(role!=='owner')return '';
@@ -455,13 +455,13 @@ function correctionSummary(r){
 export function correctionRegisterDocumentData(r){
  validateCorrectionRegister(r);
  const rows=r.rows;
- return {title:'Registo de notas de crédito, débito e recibos — preparação',period:r.from+' a '+r.to,summary:correctionSummary(r),sections:[{title:'Notas de crédito e débito — valores absolutos',columns:CORRECTION_COLUMNS,rows:rows.filter(x=>x.type!=='RC').map(x=>correctionRow(x,invoiceMoney))},{title:'Recibos — liquidações, não vendas',columns:CORRECTION_COLUMNS,rows:rows.filter(x=>x.type==='RC').map(x=>correctionRow(x,invoiceMoney))}]};
+ return {title:'Registo de notas de crédito, débito e recibos',period:r.from+' a '+r.to,summary:correctionSummary(r),sections:[{title:'Notas de crédito e débito — valores absolutos',columns:CORRECTION_COLUMNS,rows:rows.filter(x=>x.type!=='RC').map(x=>correctionRow(x,invoiceMoney))},{title:'Recibos — liquidações, não vendas',columns:CORRECTION_COLUMNS,rows:rows.filter(x=>x.type==='RC').map(x=>correctionRow(x,invoiceMoney))}]};
 }
 
 export function invoiceRegisterDocumentData(r){
  if(r?.kind==='correction_register')return correctionRegisterDocumentData(r);
  validateInvoiceRegister(r);
- return {title:'Registo de facturas emitidas — preparação',period:r.from+' a '+r.to,summary:[['Âmbito',INVOICE_NOTICE],['Filial',r.branch_name],['Série',r.series_name],['Tipo',r.type],['Documentos',r.row_count],['Base tributável / líquida',glExactMoney(r.net_cents)],['IVA',glExactMoney(r.vat_cents)],['Total',glExactMoney(r.total_cents)],['Consulta gerada em',r.generated_at]],sections:[{title:'Facturas emitidas',columns:INVOICE_COLUMNS,rows:r.rows.map(x=>invoiceRow(x,invoiceMoney))},...(r.settlement_version===1?[{title:'Reconciliação — '+settlementNotice,columns:['Número',...settlementColumns],rows:r.rows.map(x=>[x.number,...settlementRow(x,glExactMoney)])}]:[])]};
+ return {title:'Registo de facturas emitidas',period:r.from+' a '+r.to,summary:[['Âmbito',INVOICE_NOTICE],['Filial',r.branch_name],['Série',r.series_name],['Tipo',r.type],['Documentos',r.row_count],['Base tributável / líquida',glExactMoney(r.net_cents)],['IVA',glExactMoney(r.vat_cents)],['Total',glExactMoney(r.total_cents)],['Consulta gerada em',r.generated_at]],sections:[{title:'Facturas emitidas',columns:INVOICE_COLUMNS,rows:r.rows.map(x=>invoiceRow(x,invoiceMoney))},...(r.settlement_version===1?[{title:'Reconciliação — '+settlementNotice,columns:['Número',...settlementColumns],rows:r.rows.map(x=>[x.number,...settlementRow(x,glExactMoney)])}]:[])]};
 }
 export function invoiceRegisterCSV(r){
  const correction=r?.kind==='correction_register';if(correction)validateCorrectionRegister(r);else validateInvoiceRegister(r);
@@ -524,7 +524,7 @@ export function monthlyFiscalMapData(r){
  if(r.vat){const v=vatDocumentData(r.vat);sections.push({title:'Mapa de IVA — controlo',columns:['Rubrica','Valor'],rows:v.summary},...v.sections);
   if(r.vat.closed)sections.push({title:'Encerramento contabilístico',columns:['Rubrica','Valor'],rows:[['Crédito anterior utilizado',m(r.vat.prior_credit_cents)],['IVA a pagar',m(r.vat.closed_payable)],['Crédito a reportar',m(r.vat.closed_credit)],['Lançamento',r.vat.closing_entry_id],['Encerrado em',r.vat.closed_at]]});
  }else sections.push({title:'Mapa de IVA',columns:['Estado'],rows:[['Apuramento indisponível para este período/regime. Não equivale a IVA zero.']]});
- return {title:'Mapas mensais de vendas, compras e IVA — preparação',period:r.from+' a '+r.to,summary,sections};
+ return {title:'Mapas mensais de vendas, compras e IVA',period:r.from+' a '+r.to,summary,sections};
 }
 export function monthlyFiscalMapCSV(r,index){
  const p=monthlyFiscalMapData(r),s=p.sections[index];
@@ -553,7 +553,7 @@ export function glReportDocumentData(r){
  if(r?.kind==='trial_balance')return trialBalanceDocumentData(r);
  if(!r||r.complete!==true||!Array.isArray(r.rows)||r.rows.length!==r.row_count)throw Error('Relatório incompleto. Reduza o período ou seleccione uma filial/conta.');
  validateJournalLedger(r);
- const ledger=r.kind==='ledger',title=ledger?'Razão Geral — preparação':'Diário Contabilístico — preparação';
+ const ledger=r.kind==='ledger',title=ledger?'Razão Geral':'Diário Contabilístico';
  const summary=[['Estado',GL_REPORT_NOTICE],['Filial',r.branch_name||'Filiais autorizadas'],['Conta',r.account?[r.account,r.account_name].filter(Boolean).join(' — '):'Todas'],['Lançamentos',r.entry_count],['Linhas',r.row_count],['Total a débito',glExactMoney(r.debit_cents)],['Total a crédito',glExactMoney(r.credit_cents)]];
  if(ledger)summary.push(['Saldo inicial',glBalance(r.opening_cents)],['Saldo final',glBalance(r.closing_cents)]);
  // Exact decimal strings avoid losing cents to spreadsheet floating-point limits.
@@ -615,7 +615,7 @@ export function validateFiscalInterchangeSource(r){
 export function renderFiscalInterchange(fiscal,role='owner'){
  if(role!=='owner')return '';
  const r=fiscal?.interchangeSource,parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Maputo',year:'numeric',month:'2-digit'}).formatToParts(new Date()),month=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value;
- let html='<section class="shop-box fiscal-workspace-panel" id="fiscal-interchange"><h3 tabindex="-1">SAF-T — modelo de referência PT</h3><p class="shop-help">XML de referência 1.04_01 adaptado a Moçambique. Validação e homologação pela AT pendentes. Não é um ficheiro oficial para submissão.</p><p class="shop-help">Extracção interna de dados originais para futura conversão ao formato oficial. Inclui documentos, compras, despesas, contas, diário e apuramento disponível.</p><form id="shop-fiscal-interchange" class="shop-form"><label>Mês<input name="month" type="month" required value="'+esc(r?.from?.slice(0,7)||month)+'"></label><button type="submit" class="shop-submit">Preparar dados de origem</button></form>';
+ let html='<section class="shop-box fiscal-workspace-panel" id="fiscal-interchange"><h3 tabindex="-1">SAF-T — modelo de referência PT</h3><p class="shop-help">O XML de referência 1.04_01 destina-se à conferência interna. Não o submeta à AT como SAF-T (Moz).</p><p class="shop-help">A exportação inclui documentos, compras, despesas, contas, diário e apuramento disponível.</p><form id="shop-fiscal-interchange" class="shop-form"><label>Mês<input name="month" type="month" required value="'+esc(r?.from?.slice(0,7)||month)+'"></label><button type="submit" class="shop-submit">Preparar dados de origem</button></form>';
  if(!r)return html+'</section>';
  try{validateFiscalInterchangeSource(r);}catch(e){return html+'<p role="alert">'+esc(e.message)+'</p></section>';}
  const c=r.counts,q=r.quality;
@@ -647,7 +647,7 @@ export function renderFiscalExportHistory(fiscal,role='owner'){
 export function renderFiscalSettings({fiscal,role='owner'}={}){
  const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
- return (role==='owner'?'<section class="shop-box fiscal-workspace-index"><h3>Centro fiscal e contabilístico</h3><p class="shop-help">Acesso rápido às secções de preparação, gestão e consulta. A autorização de emissão permanece sob controlo central.</p><nav class="fiscal-workspace-nav" aria-label="Secções financeiras e fiscais"><button type="button" data-finance-jump="fiscal-overview">Enquadramento</button><button type="button" data-finance-jump="fiscal-series">Séries fiscais</button><button type="button" data-finance-jump="fiscal-documents">Documentos</button><button type="button" data-finance-jump="fiscal-pgc">Plano de contas</button><button type="button" data-finance-jump="fiscal-ledger">Diário e balancete</button><button type="button" data-finance-jump="fiscal-vat">IVA</button><button type="button" data-finance-jump="fiscal-register">Registo fiscal</button><button type="button" data-finance-jump="fiscal-maps">Mapas mensais</button><button type="button" data-finance-jump="fiscal-interchange">SAF-T de referência</button><button type="button" data-finance-jump="fiscal-integrity">Integridade</button><button type="button" data-finance-jump="fiscal-exports">Histórico de exportações</button></nav></section>':'')+'<section class="shop-box fiscal-workspace-panel" id="fiscal-overview"><h3 tabindex="-1">Enquadramento fiscal da empresa</h3>'+
+ return (role==='owner'?'<section class="shop-box fiscal-workspace-index"><h3>Centro fiscal e contabilístico</h3><p class="shop-help">Consulte os registos da empresa e faça a gestão dos documentos, do IVA e da contabilidade.</p><nav class="fiscal-workspace-nav" aria-label="Secções financeiras e fiscais"><button type="button" data-finance-jump="fiscal-overview">Enquadramento</button><button type="button" data-finance-jump="fiscal-series">Séries fiscais</button><button type="button" data-finance-jump="fiscal-documents">Documentos</button><button type="button" data-finance-jump="fiscal-pgc">Plano de contas</button><button type="button" data-finance-jump="fiscal-ledger">Diário e balancete</button><button type="button" data-finance-jump="fiscal-vat">IVA</button><button type="button" data-finance-jump="fiscal-register">Registo fiscal</button><button type="button" data-finance-jump="fiscal-maps">Mapas mensais</button><button type="button" data-finance-jump="fiscal-interchange">SAF-T de referência</button><button type="button" data-finance-jump="fiscal-integrity">Integridade</button><button type="button" data-finance-jump="fiscal-exports">Histórico de exportações</button></nav></section>':'')+'<section class="shop-box fiscal-workspace-panel" id="fiscal-overview"><h3 tabindex="-1">Enquadramento fiscal da empresa</h3>'+
   '<p class="shop-help">Estas definições são independentes por empresa e aplicam-se às vendas futuras. Confirme o enquadramento e as taxas com o contabilista antes de activar o cálculo fiscal.</p>'+
   '<form id="shop-fiscal-settings-form" class="shop-form">'+
   '<label>Enquadramento<select name="tax_regime">'+regimes.map(([v,l])=>'<option value="'+v+'"'+(s.taxRegime===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
@@ -659,10 +659,10 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   esc(rules.map(r=>[r.category,r.treatment,r.exemptionReason].join(' | ')).join('\n'))+'</textarea>'+
   '<p class="shop-help">Tratamentos: standard, reduced, exempt e out_of_scope. Indique fundamento legal específico para isenção e não sujeição. Taxa personalizada não permitida. O tratamento individual do produto terá prioridade sobre a categoria.</p>'+
   '<button type="submit" class="shop-submit"'+(role==='owner'&&fiscal?.catalog?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
-  '<section class="shop-box"><h3>Identificação da versão do software</h3><p>'+esc(softwareVersionLabel())+'</p><p>Revisão Git: '+esc(SOFTWARE_BUILD.revision||'Não confirmada')+'</p><p>Compilação UTC: '+esc(SOFTWARE_BUILD.built_at||'Não identificada')+'</p><p>SHA-256 dos conteúdos antes da identificação da compilação: <code style="overflow-wrap:anywhere">'+esc(SOFTWARE_BUILD.source_sha256||'Não disponível')+'</code></p><p class="shop-help">Versão do cliente web; não comprova versão da base de dados nem homologação pela AT.</p></section>'+
+  '<section class="shop-box"><h3>Identificação da versão do software</h3><p>'+esc(softwareVersionLabel())+'</p><p>Revisão Git: '+esc(SOFTWARE_BUILD.revision||'Não confirmada')+'</p><p>Compilação UTC: '+esc(SOFTWARE_BUILD.built_at||'Não identificada')+'</p><p>SHA-256 dos conteúdos antes da identificação da compilação: <code style="overflow-wrap:anywhere">'+esc(SOFTWARE_BUILD.source_sha256||'Não disponível')+'</code></p><p class="shop-help">Indique esta versão quando contactar o suporte.</p></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
-  '<p class="shop-help">A configuração fiscal não transforma o comprovativo actual numa factura fiscal certificada. A emissão de documentos fiscais depende de validação legal e integração própria.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role)+renderFiscalIntegrity(fiscal,role)+renderFiscalExportHistory(fiscal,role);
+  '<p class="shop-help">O comprovativo de venda não substitui a factura. A emissão fiscal requer autorização para a empresa e uma série activa para o documento.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role)+renderFiscalIntegrity(fiscal,role)+renderFiscalExportHistory(fiscal,role);
 }
 export function parseFiscalSettingsForm(form,catalog){
  const f=new FormData(form),rules=[],effective=String(f.get('effective_from')||'');

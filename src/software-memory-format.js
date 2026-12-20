@@ -2,23 +2,28 @@
 import {normalizeSoftwareMemory} from './software-memory.js';
 const TABLES=new Map([
  ['Componente — Função',['Componente','Função']],
- ['Tipo documental — Finalidade prevista',['Tipo documental','Finalidade prevista']],
+ ['Tipo documental — Finalidade',['Tipo documental','Finalidade']],
+ ['Tipo documental — Finalidade prevista',['Tipo documental','Finalidade']],
  ['Relatório — Conteúdo',['Relatório','Conteúdo']],
  ['Saída — Natureza e controlo',['Saída','Natureza e controlo']]
 ]);
-const heading=s=>/^(?:\d+(?:\.\d+)*\.\s+|\d+\.\d+\s+|\d+\s+[A-Z])/.test(s)||s==='IDENTIFICAÇÃO'||s==='Responsabilidade pela apresentação';
+const heading=s=>/^(?:\d+(?:\.\d+)*\.\s+|\d+\.\d+\s+|\d+\s+[A-Z])/.test(s)||s==='IDENTIFICAÇÃO';
 export function memoryDocument(raw){
  const r=normalizeSoftwareMemory(raw);
  const lines=r.body.replace(/\r\n?/g,'\n').split('\n');
  const index=lines.filter(s=>/^\d+\.\s+\S/.test(s.trim())).map(s=>s.trim());
- const paragraphs=[
-  {text:'UBUNTU SERVICE, LDA.',bold:true},
-  'Documentação técnica do Pronto POS — Moçambique',
-  'Revisão publicada: '+r.revision,
-  'Data da publicação: '+new Date(r.created_at).toISOString().slice(0,10),
-  'Documento para apreciação. Não constitui certificação ou autorização fiscal.',
-  {pageBreak:true}
- ];
+ const revision='Revisão '+r.revision+' · '+new Date(r.created_at).toLocaleDateString('pt-PT',{timeZone:'Africa/Maputo'});
+ const paragraphs=[];
+ // Only promote a complete identification block. Preserve free-form revisions verbatim.
+ const end=lines.findIndex(s=>!s.trim());
+ const details=lines[0]==='IDENTIFICAÇÃO'&&end>1?lines.slice(1,end):[];
+ if(details.length&&details.every(s=>/^[^:]+:\s*\S/.test(s))){
+  const rows=details.map(s=>[s.slice(0,s.indexOf(':')).trim(),s.slice(s.indexOf(':')+1).trim()]);
+  paragraphs.push({table:{columns:['Identificação','Dados do produto'],rows,widths:[.4,.6]}});
+  lines.splice(0,end+1);
+ }else{
+  paragraphs.push({text:'Ubuntu Service, Lda.',bold:true},'Moçambique',{pageBreak:true});
+ }
  if(index.length)paragraphs.push({text:'ÍNDICE GERAL',bold:true},...index,{pageBreak:true});
  for(let i=0;i<lines.length;i++){
   const s=lines[i].trim();
@@ -27,7 +32,7 @@ export function memoryDocument(raw){
    const rows=[];let k=i+1;
    while(k<lines.length&&lines[k].trim()){
     const value=lines[k].trim();
-    const cut=s.startsWith('Tipo documental')?value.indexOf(':'):value.indexOf(':');
+    const cut=value.indexOf(':');
     if(cut<=0||heading(value))break;
     rows.push([value.slice(0,cut).trim(),value.slice(cut+1).trim()]);k++;
    }
@@ -35,5 +40,5 @@ export function memoryDocument(raw){
   }
   paragraphs.push(heading(s)?{text:s,bold:true}:s);
  }
- return {title:r.title,subtitle:'Pronto POS | Memória descritiva',paragraphs};
+ return {title:r.title,subtitle:'Pronto POS · '+revision,compact:true,paragraphs};
 }

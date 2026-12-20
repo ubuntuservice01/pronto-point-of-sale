@@ -12,48 +12,41 @@ revoke all on pronto_private.software_memory_revisions from public,anon,authenti
 revoke all on sequence pronto_private.software_memory_revisions_revision_seq from public,anon,authenticated,service_role;
 create trigger software_memory_immutable before update or delete on pronto_private.software_memory_revisions for each row execute function pronto_private.guard_gl_posted();
 create trigger software_memory_no_truncate before truncate on pronto_private.software_memory_revisions for each statement execute function pronto_private.guard_gl_posted();
-insert into pronto_private.software_memory_revisions(state,title,body) values('published','Memória descritiva do Pronto POS',$memory$MEMÓRIA DESCRITIVA DO SOFTWARE PRONTO POS
-Apresentação à Autoridade Tributária de Moçambique
-Sistema informático de gestão comercial, facturação, contabilidade e controlo fiscal.
-
-IDENTIFICAÇÃO
-Entidade desenvolvedora: Ubuntu Service, Lda.
+insert into pronto_private.software_memory_revisions(state,title,body) values('published','Memória descritiva',$memory$IDENTIFICAÇÃO
 Produto: Pronto POS
-Versão de referência: 0.13.0 — versão de desenvolvimento
-Documento: MD-PPOS-001 • Revisão 1.0
-Data: 02 de Dezembro de 2026
-Destinatário: Autoridade Tributária de Moçambique — Direcção Geral de Impostos
-Situação fiscal: Em preparação para avaliação; emissão fiscal oficial bloqueada.
-NUIT, sede e representante: A preencher pela entidade antes da assinatura.
+Entidade desenvolvedora: Ubuntu Service, Lda.
+Documento: MD-PPOS-001
+Versão de referência do software: 0.13.0
+País: Moçambique
 
 1. Finalidade e âmbito
-A presente memória descreve o funcionamento, a arquitectura e os controlos técnicos do Pronto POS, para apreciação da Autoridade Tributária. O sistema foi concebido para apoiar a gestão de estabelecimentos comerciais de diferentes sectores, com controlo de vendas, inventário, caixa, colaboradores, contabilidade e informação fiscal.
-A documentação identifica os mecanismos disponíveis no código e na base de dados, a evidência técnica recolhida e as condições ainda necessárias para a homologação. Não constitui certificado, licença de facturação ou declaração de conformidade emitida pela AT.
+O Pronto POS permite gerir vendas, caixa, compras, inventário, clientes e colaboradores. Reúne os dados comerciais, fiscais e contabilísticos de cada empresa e das respectivas filiais.
+Esta memória descreve a arquitectura do sistema, as operações disponíveis e os controlos de acesso, numeração e conservação dos registos.
 
-Responsabilidade pela apresentação
-Ubuntu Service, Lda. deverá confirmar os dados legais, a versão efectivamente instalada, o âmbito de utilização e os anexos técnicos antes de assinar e submeter este documento.
+1.1. Utilização por estabelecimento
+A empresa selecciona o tipo de estabelecimento, configura os dados fiscais e atribui os perfis de acesso. O operador trabalha na filial seleccionada e identifica a sessão de caixa antes de registar as vendas.
 
 2. Arquitectura e funcionamento
-O Pronto POS é uma aplicação web responsiva, com funcionalidades de aplicação web progressiva (PWA). A arquitectura comercial em avaliação utiliza autenticação Supabase, API de dados e funções PostgreSQL. O código é mantido em repositório Git; a distribuição estática é gerada por processo de compilação Node.js. O modo local de demonstração é distinto do ambiente comercial e não integra o âmbito de homologação.
+O Pronto POS funciona no navegador e como aplicação web progressiva (PWA). O serviço utiliza autenticação Supabase, uma API de dados e funções PostgreSQL. O repositório Git conserva o histórico do código. O processo de compilação em Node.js gera os ficheiros da aplicação. O modo de demonstração local utiliza dados separados dos registos comerciais.
 
 Componente — Função
-Cliente web / PWA: Interface de operação em computador, tablet e telemóvel; apresentação de dados, formulários, relatórios e impressão.
-Autenticação e API: Identificação de sessão, verificação de vínculo à empresa, perfil e autorização de operações.
-PostgreSQL / Supabase: Registo central de operações, transacções, validações, numeração, controlo fiscal, contabilidade e auditoria.
-Storage privado: Conservação de imagens de produtos e logótipos; acesso condicionado por políticas e âmbito da empresa.
-Git e distribuição: Histórico de código, migrações, identificação de versão e manifesto de compilação.
+Cliente web / PWA: Consulta de dados e registo de operações em computador, tablet e telemóvel.
+Autenticação e API: Verificação da sessão, do vínculo à empresa, do perfil e das permissões de acesso.
+PostgreSQL / Supabase: Gestão de transacções, validações, numeração, integridade dos dados e auditoria.
+Armazenamento privado: Acesso às imagens dos produtos e aos logótipos de acordo com as permissões do utilizador.
+Git e distribuição: Histórico do código, identificação da versão e manifesto de cada compilação.
 
 2.1. Organização multiempresa
 Uma empresa pode possuir uma ou várias filiais, balcões e armazéns. Os dados operacionais são associados à empresa por identificador próprio (business_id) e, quando aplicável, à filial. O servidor valida as relações entre registos, incluindo referências de vendas, compras, produtos e transferências.
 2.2. Módulos de gestão
-A plataforma contempla cadastro de produtos e categorias, inventário e lotes, vendas, sessões de caixa, despesas, compras e fornecedores, dívidas e cobranças, devoluções, transferências, colaboradores, relatórios e configurações. Para restauração e farmácia existem fluxos específicos, sujeitos a permissões e validações próprias.
+A loja gere produtos, categorias, lotes, vendas, sessões de caixa, compras, fornecedores, despesas, cobranças, devoluções e transferências. Na restauração, o operador dispõe de mesas, comandas e pedidos à cozinha. Na farmácia, consulta os dados dos medicamentos, lotes, validades e receitas, de acordo com o seu perfil.
 2.3. Continuidade da operação
-O cliente dispõe de mecanismos locais e de cache para funções específicas. A operação offline deve ser limitada a fluxos previamente validados, com sincronização e reconciliação de pedidos pendentes. A emissão fiscal oficial não deve ser disponibilizada offline sem validação específica pela AT.
+Quando a ligação falha, o operador pode guardar o carrinho como rascunho nas funções que admitem trabalho local. Ao recuperar a ligação, consulta as vendas recentes e sincroniza os movimentos pendentes antes de repetir um pedido. A emissão fiscal requer ligação ao servidor.
 
 3. Gestão e emissão de documentos fiscais
-A estrutura de facturação separa a operação comercial do documento fiscal. O servidor é responsável pela autorização de emissão, validação dos dados e atribuição da numeração. A emissão fiscal oficial mantém-se bloqueada; os comprovativos comerciais existentes não devem ser apresentados como facturas certificadas.
+A venda e a emissão fiscal têm registos distintos. O comprovativo comercial identifica a venda. Para emitir um documento fiscal, o servidor verifica a autorização de emissão da empresa, as permissões do utilizador, a série activa e os dados da operação. A numeração é atribuída pelo servidor.
 
-Tipo documental — Finalidade prevista
+Tipo documental — Finalidade
 FT — Factura: Documentação de venda a crédito, com referência à operação comercial.
 FR — Factura-recibo: Documentação de venda liquidada, com registo dos valores e pagamento.
 RC — Recibo: Liquidação de factura anterior, sem duplicação do IVA da factura.
@@ -63,14 +56,14 @@ ND — Nota de débito: Regularização que aumenta o valor do documento origina
 3.1. Numeração e conservação
 As séries são identificadas por empresa, tipo documental e exercício fiscal, podendo estar associadas a uma filial. A numeração sequencial é gerida no servidor e protegida por restrições de unicidade e transacções. A chave de idempotência impede repetição da mesma emissão quando o pedido é reutilizado correctamente. Os documentos emitidos conservam o número, série, data, autor, valores e dados originais.
 3.2. Elementos de identificação e validação
-O modelo inclui identificação do emitente e do adquirente, NUIT, endereço, descrição, quantidade, preço unitário, desconto, base tributável, taxa, IVA e total, além de referências e motivos quando aplicáveis. O servidor verifica a coerência dos totais e os campos obrigatórios da implementação. As regras de identificação, isenções e situações especiais devem ser confrontadas com os requisitos oficiais aplicáveis.
+O modelo inclui os dados do emitente e do adquirente, NUIT, endereço, descrição, quantidade, preço unitário, desconto, base tributável, taxa, IVA e total. O servidor verifica os campos obrigatórios e a coerência dos totais. O documento indica o motivo de isenção ou de não aplicação do imposto quando aplicável.
 3.3. Correcções e imutabilidade
-Não se prevê a edição ou eliminação directa do documento fiscal emitido pelos utilizadores. As rectificações são registadas por documentos de regularização ligados ao original. A nota de crédito ou débito não substitui, por si só, os movimentos operacionais de stock, caixa ou dívida; estes devem ser reconciliados.
+Os utilizadores não podem editar nem eliminar documentos fiscais emitidos. As notas de crédito e de débito identificam o documento original e o motivo da rectificação. O operador reconcilia separadamente os movimentos de stock, caixa e dívida associados.
 
 4. Contabilidade e apuramento do IVA
 4.1. Plano de contas e lançamentos
 A implementação contempla um plano de contas de referência PGC-PE, associado individualmente à empresa, com contas hierárquicas, distinção de contas movimentáveis e subcontas. A referência normativa é o Sistema de Contabilidade para o Sector Empresarial aprovado pelo Decreto n.º 70/2009, de 22 de Dezembro. A adequação do plano à categoria de cada empresa deve ser confirmada pelo contabilista. O PGC-NIRF não integra o âmbito desta implementação.
-Os lançamentos utilizam partidas dobradas e valores expressos em centavos de metical. Cada lançamento conserva origem, data, conta, débito e crédito; os totais e número de linhas são sujeitos a verificações. O lançamento contabilístico efectivo está condicionado à autorização fiscal privilegiada. As operações não lançadas são identificadas como pendências; não são inventados saldos ou movimentos.
+Os lançamentos seguem o método das partidas dobradas. O sistema guarda os valores em centavos de metical e conserva a origem, a data, a conta, o débito e o crédito. O servidor verifica o equilíbrio dos totais, o número de linhas e a autorização da empresa. As operações por contabilizar aparecem como pendências.
 
 Relatório — Conteúdo
 Diário contabilístico: Lançamentos por período e origem, com contas, valores a débito e crédito.
@@ -84,7 +77,7 @@ O apuramento mensal considera FT/FR e ND, deduz NC e exclui o recibo de nova liq
 O fecho mensal exige reconciliação, sequência de períodos e autorização activa. Importações, ajustamentos externos, pedidos de reembolso, saldos iniciais e declaração oficial carecem de tratamento complementar. A ferramenta não substitui o contabilista nem a declaração à AT.
 
 5. Exportações e comunicação fiscal
-Os relatórios internos podem ser gerados por período, empresa e, consoante o relatório, filial ou série. O proprietário dispõe de consultas e exportações com verificações de escopo, contagens, valores e consistência. O sistema bloqueia exportações detectadas como incompletas ou inválidas.
+O proprietário consulta e exporta relatórios por empresa e período. Alguns relatórios permitem filtrar por filial ou série. O sistema verifica o âmbito da consulta, as contagens e os valores e bloqueia exportações incompletas ou inválidas.
 
 Saída — Natureza e controlo
 PDF / impressão: Relatórios e mapas de gestão. O hash identifica os dados de origem, não os bytes finais produzidos pelo navegador.
@@ -93,54 +86,40 @@ JSON interno: Dados fiscais de origem, serializados no servidor; não é ficheir
 XML de referência: Estrutura inspirada no SAF-T português 1.04_01, adaptada ao NUIT, MZN e dados do sistema; namespace próprio. Não é o SAF-T (Moz) oficial.
 
 5.1. SAF-T (Moz) e comunicação à AT
-O Aviso n.º 40/AT/DGI/2025, de 27 de Março de 2025, enquadra a comunicação electrónica de dados de facturação e orienta os produtores de software a obter junto da AT os requisitos de estrutura e certificação. O modelo português é apenas referência técnica, não substitui as especificações moçambicanas. A versão aplicável do XSD, as taxonomias, os formatos de comunicação e os requisitos de assinatura e certificação devem ser obtidos e confirmados com a AT.
-A exportação de referência tem limites de volume explícitos e validações de totais, linhas, séries, referências e lançamentos. Não está validada contra o XSD oficial de Moçambique. Não existe autorização de submissão, assinatura fiscal oficial ou número de certificação atribuído no sistema em avaliação.
+O responsável pela comunicação fiscal confere os dados do período, utiliza o formato e o canal indicados pela Autoridade Tributária de Moçambique (AT) e conserva o comprovativo de entrega. O Aviso n.º 40/AT/DGI/2025, de 27 de Março, enquadra a comunicação electrónica dos dados de facturação.
+O XML de referência permite conferir totais, linhas, séries, referências e lançamentos. A sua estrutura destina-se à análise interna. O ficheiro não deve ser submetido como SAF-T (Moz). A geração do ficheiro e a entrega à AT são operações distintas.
 5.2. Integridade e rastreabilidade
 Os ficheiros fiscais XML, JSON, CSV e Excel podem ser acompanhados por comprovativo SHA-256 dos bytes gerados. O histórico de preparação conserva empresa, utilizador, instante do servidor, período, formato, nome, hash e tamanho quando aplicável. O hash é calculado no cliente e não prova a conclusão da descarga ou a entrega à AT. O comprovativo deve ser conservado separadamente.
 
 6. Segurança, auditoria e conservação
 6.1. Acesso e isolamento
 A autorização no servidor combina identidade autenticada, vínculo activo, disponibilidade da empresa, perfil, horários e filiais permitidas. Proprietários acedem à própria empresa; gerentes, caixas, stock e financeiros operam dentro das competências autorizadas. Cozinha e comanda utilizam fluxos específicos. A administração da plataforma dispõe de funções próprias, distintas das permissões de comerciante.
-A protecção por RLS (Row Level Security) restringe linhas acessíveis na API; chaves estrangeiras compostas reforçam a pertença dos registos à empresa. Os depósitos de ficheiros são privados. As credenciais privilegiadas não devem ser distribuídas ao cliente. A verificação das funções privilegiadas e os testes de isolamento autenticado continuam necessários.
+As políticas de segurança ao nível das linhas (RLS) limitam o acesso aos registos. As chaves estrangeiras compostas associam cada registo à respectiva empresa. Os ficheiros ficam em armazenamento privado e as credenciais privilegiadas permanecem no servidor.
 6.2. Registo de auditoria
 As alterações críticas abrangidas geram eventos transaccionais de criação, alteração ou eliminação, com empresa, operador, data, entidade, referência e campos alterados. Os valores anteriores e posteriores são limitados a campos autorizados; não se registam palavras-passe, PIN ou conteúdo arbitrário de dados sensíveis. O histórico está protegido contra alteração e eliminação pelos utilizadores normais.
 Cada empresa dispõe de cadeia SHA-256 própria, com sequência, hash anterior e referência final. A verificação confronta os eventos de origem e os selos; os eventos anteriores foram selados na instalação, não na data histórica da operação. O comprovativo externo permite comparação independente. O mecanismo não substitui assinatura digital oficial nem impede, sozinho, reescrita integral por administrador privilegiado.
 6.3. Cópias de segurança e recuperação
-Foi preparada uma rotina de cópia lógica da base PostgreSQL e dos objectos de armazenamento, com inventário SHA-256 e cifragem para destino independente. A programação proposta é diária às 02h00 de Moçambique, com conservação de 30 cópias diárias e 12 mensais, sujeita a validação legal e operacional. O objectivo proposto de perda máxima de dados é 24 horas e o de recuperação é quatro horas, ambos condicionados a testes.
-O plano de recuperação exige destino autorizado, credenciais protegidas, chave de descifragem conservada separadamente, restauração em ambiente isolado, verificação de dados, auditoria e acessos. A rotina e o temporizador estão preparados, mas o servidor de backups, primeiro arquivo externo verificado e exercício de restauração ainda não estão confirmados.
+A rotina de cópia de segurança abrange a base PostgreSQL e os objectos armazenados. Inclui um inventário SHA-256 e a cifragem da cópia destinada ao arquivo independente. A equipa técnica confere as execuções, os prazos de conservação e a disponibilidade dos ficheiros no destino configurado.
+O procedimento de recuperação prevê a conservação separada da chave de descifragem e a reposição dos dados em ambiente isolado. Antes da retoma, o responsável confere os registos, a auditoria, as permissões e a integridade das cópias.
 
-7. Versão, evidências e aprovação
-7.1. Identificação da versão
-A versão de desenvolvimento declarada é 0.13.0. O processo de compilação gera identificador por conteúdo, referência Git quando verificável, data UTC e manifesto dos ficheiros distribuídos. A identificação aparece na área fiscal, no suporte, nos relatórios PDF/Excel e em novos comprovativos. A publicação efectiva e a versão do servidor devem ser confirmadas separadamente.
-Revisão de referência do repositório: 261fd36127173090ffdda8b8a8b727918496f266.
-7.2. Evidência técnica registada em 02/12/2026
-Auditoria: 55 tabelas abrangidas; 629 eventos selados; 14/14 cadeias verificadas; 8 verificações criptográficas aprovadas.
-Isolamento: 81/81 tabelas públicas/privadas com RLS; 29/29 novas chaves compostas validadas; acesso sem sessão rejeitado em 16/16 filiais.
-Exportação e versão: 5 testes unitários de integridade fiscal e 4 de identificação de compilação aprovados; verificação de manifesto em árvore mínima.
-Bloqueio de emissão: Zero empresas com autorização fiscal activa nas verificações efectuadas.
-7.3. Condições antes da entrada em produção fiscal
-Obter e implementar as especificações oficiais SAF-T (Moz), regras de certificação, assinatura e comunicação; validar amostras com a AT.
-Executar a bateria integral de testes, incluindo navegador, concorrência, permissões entre empresas, dispositivos, relatórios e fluxos de emissão em ambiente autorizado.
-Activar e testar os backups externos, recuperação e conservação legal; rever funções privilegiadas, segurança de palavras-passe e operações não abrangidas pela auditoria.
-Confirmar a compilação instalada, arquivar manifesto e anexos, formalizar autorização da AT e só depois permitir emissão fiscal oficial.
-A emissão fiscal oficial permanecerá bloqueada até à decisão da autoridade competente e à conclusão dos requisitos aplicáveis.
+7. Versões e documentação
+7.1. Identificação da instalação
+O processo de compilação gera um identificador com base no conteúdo, a data em UTC, o manifesto dos ficheiros e, quando disponível, a revisão Git. A área fiscal e o suporte mostram a versão da aplicação. A equipa técnica confere separadamente a versão do servidor e as alterações da base de dados.
 
-8. Referências e formalização
-8.1. Referências normativas e de enquadramento
+7.2. Documentação do produto
+Em «Documentos», na área «Autoridade Tributária», e no suporte, o utilizador consulta a memória descritiva e os manuais técnico e fiscal. Cada documento indica a revisão publicada.
+O dossier inclui o requerimento do contribuinte e seis exemplares com dados fictícios. Os exemplares ilustram a factura, a factura-recibo, o recibo, a nota de crédito, a nota de débito e o documento de compra. Não têm validade fiscal.
+
+7.3. Processo fiscal da empresa
+Em «Meu Processo Fiscal», o responsável acompanha o requerimento da empresa, o comprovativo de entrega e a resposta da AT. O arquivo conserva o histórico de revisões. O utilizador pode comparar o seu original com a referência de integridade registada.
+O arquivo dos comprovativos preserva a autorização de emissão da empresa, as séries e a numeração dos documentos.
+
+8. Referências
 • Decreto n.º 70/2009, de 22 de Dezembro — Sistema de Contabilidade para o Sector Empresarial em Moçambique (PGC-PE e PGC-NIRF).
-• Aviso n.º 40/AT/DGI/2025, de 27 de Março de 2025 — comunicação electrónica de dados de facturação. Despacho Ministerial de 29 de Fevereiro de 2012, referido no aviso.
-• OCAM, Perguntas frequentes sobre a Facturação electrónica, Junho de 2025: https://ocam.org.mz/2025/06/perguntas-frequentes-sobre-a-facturacao-electronica/
-• Cegid, Obrigatoriedade de comunicação de faturas e Ficheiro SAF-T (Moz) à AT, 29 de Julho de 2026: https://help.ila.cegid.com/primavera/docs/1744041274
-• SAF-T (PT) 1.04_01 — Portaria n.º 302/2016, utilizada exclusivamente como referência de estrutura técnica.
-8.2. Anexos técnicos a disponibilizar à AT
-Repositório Pronto POS — documentação de referência (docs/fiscal e docs/sql), histórico de versões (CHANGELOG.md) e migrações. Referência de acesso: github.com/ubuntuservice01/pronto-point-of-sale. Fornecer os anexos por meio autorizado, sem credenciais, segredos ou dados de clientes.
-Anexar manual do utilizador, diagramas e fluxos de operação, amostras não fiscais de documentos e mapas, relatório de testes, manifesto de compilação da entrega, evidência de recuperação, matriz de permissões e especificações oficiais recebidas da AT. Os anexos devem corresponder à versão submetida.
-8.3. Declaração da entidade desenvolvedora
-A Ubuntu Service, Lda., por intermédio do seu representante autorizado, apresenta a presente memória descritiva para apreciação técnica da Autoridade Tributária de Moçambique e compromete-se a prestar os esclarecimentos, demonstrações e elementos complementares necessários ao processo de avaliação.
-Local e data: ____________________________________________________
-Nome e cargo do representante: _____________________________________
-Assinatura e carimbo: ______________________________________________
-NUIT e sede: ______________________________________________________$memory$);
+• Despacho de 22 de Dezembro de 2011, publicado no Boletim da República de 29 de Fevereiro de 2012, I Série, n.º 9.
+• Aviso n.º 40/AT/DGI/2025, de 27 de Março de 2025 — comunicação electrónica de dados de facturação.
+• OCAM, Perguntas frequentes sobre a facturação electrónica, Junho de 2025.
+• SAF-T (PT) 1.04_01 — Portaria n.º 302/2016, utilizada exclusivamente como referência de estrutura técnica.$memory$);
 create function pronto_private.software_memory_read(p_admin boolean default false) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare r pronto_private.software_memory_revisions%rowtype; pub bigint;

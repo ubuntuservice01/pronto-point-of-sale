@@ -2,11 +2,11 @@
 lock table pronto_private.software_manual_revisions in share row exclusive mode;
 do $$begin if exists(select 1 from pronto_private.software_manual_revisions where chapter_key like 'pf\_%' escape '\' or position between 21 and 32) then raise exception 'fiscal_manual_already_exists';end if;end $$;
 insert into pronto_private.software_manual_revisions(chapter_key,position,state,title,audience,body) values
-('pf_ambito',21,'published','Âmbito, autorização e responsabilidades','Proprietário, contabilista e responsáveis autorizados','Documento: MPFC-PPOS-001 | Revisão inicial: 02/12/2026 | Versão de referência: 0.13.0.
-Este manual descreve procedimentos internos de preparação fiscal e contabilística. Não constitui aprovação pela AT, parecer fiscal ou autorização para emissão. Todos os exemplos são fictícios e destinam-se a formação; não devem ser introduzidos no ambiente de clientes.
+('pf_ambito',21,'published','Âmbito, autorização e responsabilidades','Proprietário, contabilista e responsáveis autorizados','MPFC-PPOS-001 · Pronto POS · Ubuntu Service, Lda.
+Este manual orienta o registo, a conferência e o arquivo das operações fiscais e contabilísticas. Os exemplos utilizam dados fictícios e destinam-se à formação. Utilize o ambiente de demonstração para os exercícios.
 Responsáveis: proprietário confirma a empresa e autoriza operações internas; contabilista valida enquadramento, contas, imposto e reconciliação; caixa regista a operação e o recebimento real; Super Admin mantém a documentação e controla a publicação. O perfil de contabilista não constitui automaticamente uma conta separada com acesso fiscal: as funções fiscais são actualmente reservadas ao proprietário autorizado.
-Antes de utilizar: verificar empresa e filial, período, identificação da versão e estado de autorização em Definições → Fiscal e IVA. A emissão fiscal e os lançamentos efectivos permanecem bloqueados por controlo privilegiado. Não usar os comprovativos comerciais como facturas certificadas, nem alterar configurações para contornar o bloqueio. O contribuinte deve cumprir as suas obrigações por meios legalmente autorizados enquanto o software aguarda avaliação.
-Evidência: memória descritiva, versão instalada, autorização da AT quando concedida e identificação do responsável. A publicação deste manual não altera a autorização.'),
+Confirme a empresa, a filial e o período. Consulte a versão da aplicação e o estado da emissão em «Definições → Fiscal e IVA». Os lançamentos e a emissão seguem as permissões e a configuração da empresa. O comprovativo comercial não substitui a factura.
+Conserve a memória descritiva, a identificação da versão utilizada, os documentos de autorização da empresa e a identificação do responsável.'),
 ('pf_identidade',22,'published','Configuração fiscal, identificação e séries','Proprietário, contabilista e responsáveis autorizados','1. Em Definições → Personalização, conferir denominação legal/comercial, NUIT, sede, endereço e contactos. Em Definições → Fiscal e IVA, confirmar os dados exigidos pelo modelo fiscal, incluindo NIB quando aplicável a compras do Estado.
 2. No enquadramento fiscal, seleccionar o regime aplicável, data de vigência e taxa padrão. Confirmar com o contabilista o enquadramento legal, as taxas e isenções. As regras por categoria e produto devem refletir a legislação vigente; a regra individual tem prioridade. Para taxa zero, isenção ou fora do âmbito, registar a justificação exigida pelo modelo. Não aplicar taxa zero sem fundamento.
 3. Conferir o Histórico das regras fiscais: alterações têm efeito nas operações futuras e não reescrevem os dados de vendas anteriores.
@@ -23,9 +23,9 @@ FT — venda a crédito: confirmar venda original, dados do cliente e valor a re
 FR — venda liquidada: confirmar venda, identificação e recebimento efectivo de 1 160,00 MT. A FR reúne venda e pagamento; não emitir FT e FR duplicadas para a mesma operação.
 RC — liquidação de FT: localizar pagamento registado e FT original, conferir montante recebido. Exemplo: recebimento parcial de 400,00 MT de FT de 1 160,00 MT; saldo 760,00 MT. RC é liquidação, não nova venda; IVA do RC = 0,00 MT no modelo.
 Antes de confirmar qualquer documento autorizado: conferir série activa, data, identificação, linhas, base, IVA, total e referência original quando necessária. Pré-visualizar. O servidor atribui número e preserva o documento. Em caso de falha de resposta, consultar histórico antes de repetir; reutilizar o pedido original quando suportado.
-Não imprimir número inventado, não editar/eliminar documento emitido, não emitir novo documento apenas para obter segunda via. Reimprimir a mesma referência. Confirmar requisitos de impressão/assinatura com a AT.
+Conservar o número e os dados originais. Para obter uma segunda via, reimprimir o mesmo documento. Aplicar os requisitos de impressão e assinatura correspondentes ao documento.
 Evidência: documento original, venda ou pagamento de origem, numeração e histórico.'),
-('pf_regularizacoes',25,'published','Notas de crédito, débito e devoluções','Proprietário, contabilista e responsáveis autorizados','Procedimento previsto após autorização fiscal:
+('pf_regularizacoes',25,'published','Notas de crédito, débito e devoluções','Proprietário, contabilista e responsáveis autorizados','Para regularizar um documento emitido, usar a série activa da empresa e manter a ligação ao original.
 1. Localizar a FT/FR original no histórico fiscal. Identificar motivo, linhas e valor a rectificar. A NC reduz o valor original; a ND aumenta-o.
 2. Seleccionar a nota adequada e introduzir os montantes brutos por linha no formulário de rectificação. O servidor calcula os valores associados e aplica as validações de referência, motivo e limite de crédito.
 3. Conferir a pré-visualização, motivo e montantes. A emissão é definitiva; não usar a nota para substituir ou apagar a factura.
@@ -39,7 +39,7 @@ Evidência: documento original, nota, motivo, movimento operacional, comprovativ
 3. Para compras, despesas, custo de inventário e reembolsos, conferir as contas aplicáveis e documentos de origem com o contabilista. Não contabilizar automaticamente custo de mercadoria sem informação de custo validada. O sistema contempla registo de operações específicas, não um ERP contabilístico integral.
 4. Assegurar que cada lançamento tem débito igual a crédito e referência única à origem; conferir contas activas e movimentáveis. Não criar lançamentos fictícios para preencher balancetes vazios. Saldos iniciais, importações e outros ajustamentos não suportados exigem solução validada separadamente.
 Evidência: plano da empresa, configuração aprovada, mapeamento de contas e registo de alterações.'),
-('pf_partidas',27,'published','Lançamentos contabilísticos e exemplos de partidas dobradas','Proprietário, contabilista e responsáveis autorizados','Todos os exemplos são didácticos, em MT, com taxa ilustrativa de 16%. Usar as contas exactas do plano aprovado da empresa e verificar os movimentos gerados. Os lançamentos efectivos no Pronto POS estão bloqueados até autorização.
+('pf_partidas',27,'published','Lançamentos contabilísticos e exemplos de partidas dobradas','Proprietário, contabilista e responsáveis autorizados','Os exemplos utilizam meticais e uma taxa ilustrativa de 16%. Conferir as contas do plano da empresa e os movimentos gerados. A contabilização depende das permissões e da configuração em vigor.
 Venda a crédito FT de 1 160,00: débito Clientes 1 160,00; crédito Proveitos 1 000,00 e IVA liquidado 160,00. Débitos = créditos = 1 160,00.
 Venda liquidada FR de 1 160,00: o modelo pode combinar reconhecimento da venda em Clientes e sua liquidação no mesmo lançamento. Efeito líquido: débito Caixa/Banco 1 160,00; crédito Proveitos 1 000,00 e IVA liquidado 160,00. Conferir as linhas de liquidação; não repetir a receita.
 Recebimento RC parcial de 400,00: débito Caixa/Banco 400,00; crédito Clientes 400,00. Não lançar novamente receita ou IVA.
@@ -72,12 +72,12 @@ Exemplo: IVA FT/FR 1 600,00 + ND 160,00 - NC 320,00 = 1 440,00 MT. IVA dedutíve
 Evidência: mapa do IVA, reconciliação, fecho autorizado quando aplicável, declaração e comprovativo de entrega/pagamento obtidos pelos meios oficiais.'),
 ('pf_exportacao',31,'published','Mapas fiscais, SAF-T e comunicação à AT','Proprietário, contabilista e responsáveis autorizados','1. Em Exportação de documentos fiscais, escolher intervalo, série/filial e tipo documental conforme opções. Conferir documentos de vendas, notas e recibos, total de linhas, valores e referências. Em Mapas de vendas, compras e IVA, seleccionar o mês e verificar pendências.
 2. Exportar CSV/Excel/PDF apenas quando os controlos de consistência aprovarem o relatório. Os limites explícitos de volume impedem exportação truncada; se o relatório exceder a capacidade, solicitar solução validada, não somar ficheiros sobrepostos.
-3. Em SAF-T — modelo de referência PT, gerar JSON de origem ou XML de referência para avaliação interna. O XML possui estrutura própria inspirada no SAF-T PT; NÃO é um ficheiro SAF-T (Moz) validado. Não entregar como ficheiro oficial.
-4. O Aviso n.º 40/AT/DGI/2025, de 27/03/2025, enquadra a comunicação mensal de dados de facturas por software certificado e a obtenção de especificações junto da AT. Confirmar directamente com a AT os formatos transitórios, versão oficial, campos, prazos, limites, procedimento de certificação e recepção. A implementação actual não assegura conformidade com o modelo transitório nem com o XSD oficial.
+3. Em «SAF-T — modelo de referência PT», gerar o JSON de origem ou o XML de referência para conferência interna. Não enviar o XML de referência como ficheiro oficial SAF-T (Moz).
+4. Para a comunicação de dados de facturação, conferir o período, os campos obrigatórios e os limites do formato indicado pela AT. Consultar as instruções aplicáveis ao Aviso n.º 40/AT/DGI/2025, de 27 de Março.
 5. Em Validação de integridade dos ficheiros, guardar comprovativo SHA-256 e testar o ficheiro. O PDF de impressão tem hash dos dados de origem, não dos bytes finais. Consultar Histórico de exportações fiscais para referência de preparação e recuperar comprovativo disponível. Hash não é assinatura oficial nem prova de submissão.
-6. Conservar ficheiros originais e comprovativos em arquivo independente; depois de aprovação e geração de formato oficialmente aceite, o responsável submete pelos canais autorizados e guarda comprovativo de recepção. Não confundir geração com entrega.
+6. O responsável pela entrega utiliza o canal autorizado e conserva o comprovativo de recepção da AT com os ficheiros enviados. O histórico de exportações regista apenas a preparação dos ficheiros.
 Referência: OCAM, comunicação electrónica de dados de facturação, 27/06/2025 — https://ocam.org.mz/2025/06/ocam-e-at-debatem-implementacao-do-aviso-n-o-40-at-dgi-2025-sobre-comunicacao-eletronica-de-dados-de-faturacao/ . A aplicação não substitui consulta das normas em vigor.'),
-('pf_checklist',32,'published','Conferência diária, fecho mensal, arquivo e avaliação AT','Proprietário, contabilista e responsáveis autorizados','DIARIAMENTE — caixa e responsável:
+('pf_checklist',32,'published','Conferência diária, fecho mensal, arquivo e continuidade','Proprietário, contabilista e responsáveis autorizados','DIARIAMENTE — caixa e responsável:
 [ ] Confirmar empresa, filial, operador e sessão.
 [ ] Conferir vendas, pagamentos reais, devoluções e movimentos de caixa; investigar duplicações, diferenças e pedidos pendentes.
 [ ] Conferir expedição/recepção e entradas/saídas de stock. Sincronizar pendências antes de fechar caixa.
@@ -88,9 +88,9 @@ MENSALMENTE — proprietário e contabilista:
 [ ] Conferir diário, razão, balancete e mapas fiscais; validar totais e âmbito de empresa/período.
 [ ] Rever apuramento e créditos anteriores, submeter declaração pelos meios legais aplicáveis, quando autorizado; arquivar comprovativos oficiais separados dos relatórios internos.
 [ ] Verificar integridade da auditoria; guardar checkpoint e comprovativos de exportação fora da base. A retenção documental deve ser confirmada legalmente, não se limitar à política técnica de backup.
-ANTES DA HOMOLOGAÇÃO — Ubuntu Service:
-[ ] Confirmar versão realmente publicada, manifesto, migrações e testes integrados em ambiente autorizado.
-[ ] Obter especificações AT e validar ficheiros, assinatura/certificação, modelo transitório e requisitos legais.
-[ ] Demonstrar permissões entre empresas, recuperação de backups externos, numeração e integridade, e resolver pendências.
-[ ] Obter aprovação formal da AT e autorização interna documentada antes de activar emissão fiscal; não alterar o bloqueio através deste manual.
+CONTROLO DE VERSÕES E CONTINUIDADE — Ubuntu Service
+[ ] Conferir a versão em utilização e arquivar o manifesto da compilação e o histórico de alterações.
+[ ] Conferir o formato, os campos e os totais dos ficheiros. Manter as exportações internas separadas dos documentos de entrega.
+[ ] Verificar o isolamento dos dados das empresas, os acessos, a sequência dos documentos e a recuperação das cópias de segurança.
+[ ] Conferir as referências da autorização de cada empresa, as séries activas e os registos de auditoria.
 Em incidente: suspender fluxo afectado, guardar referência e evidências, informar responsável e suporte. Não apagar histórico, não usar credenciais privilegiadas no cliente, não restaurar ambiente activo sem autorização. Registar decisão, responsável, data e evidência da resolução.');

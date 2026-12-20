@@ -20,7 +20,7 @@ function show(r,data){
  report.append(element('h2',INSPECTION_SECTIONS[r.section]),element('p',$('company').textContent+' · '+r.from+' a '+r.to+' · MZN · Consulta de registos existentes'));
  const summary=Object.fromEntries(Object.entries(data).filter(([k])=>k!=='rows'));
  if(Object.keys(summary).length){const details=element('details');details.append(element('summary','Resumo e condições da consulta'),element('pre',JSON.stringify(summary,null,2)));details.open=true;report.append(details);}
- if(!data.rows.length){report.append(element('p','Nenhum registo neste âmbito. A ausência de movimentos não comprova homologação.'));return;}
+ if(!data.rows.length){report.append(element('p','Não há registos para os filtros seleccionados.'));return;}
  const columns=[...new Set(data.rows.flatMap(row=>Object.keys(row)))];
  const table=element('table'),head=element('thead'),hr=element('tr'),body=element('tbody');columns.forEach(k=>hr.append(element('th',k)));head.append(hr);table.append(head);
  for(const row of data.rows){const tr=element('tr');for(const k of columns){const td=element('td'),v=row[k];if(v&&typeof v==='object'){const d=element('details');d.append(element('summary','Ver detalhe'),element('pre',inspectionCell(v,k)));td.append(d);}else td.textContent=inspectionCell(v,k);tr.append(td);}body.append(tr);}

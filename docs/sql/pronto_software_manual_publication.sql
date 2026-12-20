@@ -44,9 +44,9 @@ Não use o fecho de caixa para apagar vendas ou corrigir valores sem justificaç
 2. Confira quantidades, preço, desconto permitido e total no carrinho.
 3. Escolha o meio de pagamento. Em dinheiro, indique o montante recebido e confira o troco. Em M-Pesa, e-Mola ou outro meio digital, confirme o recebimento efectivo antes de registar. O registo do operador não comprova confirmação automática do prestador.
 4. Para pagamento repartido, confirme que as parcelas perfazem o total. Conclua a venda uma única vez e aguarde a resposta.
-5. Imprima o comprovativo ou reimprima em «Vendas recentes». A referência da venda identifica a operação; não é número de factura fiscal certificada.
+5. Use «Imprimir recibo» depois de concluir a venda. Para obter outra via, abra «Vendas recentes» e seleccione a venda pela referência.
 6. Para interromper o atendimento, use «Pôr em espera» e retome em «Vendas em espera». Se falhar a resposta, consulte «Vendas recentes» e use «Repetir o mesmo pedido» quando disponível. Não volte a cobrar sem verificar.
-A emissão oficial de documentos fiscais está bloqueada até aprovação e conclusão dos requisitos da AT. Os comprovativos comerciais não substituem factura fiscal.'),
+O comprovativo comercial identifica a venda. O proprietário consulta a factura no histórico em «Fiscal e IVA».'),
 ('clientes',5,'published','Clientes, vendas a crédito e cobranças','Proprietário, gerente, caixa e financeiro autorizados','1. Identifique o cliente e confirme os seus dados em «Clientes».
 2. Na venda, seleccione «Vender a crédito», indique o cliente e a data de vencimento quando solicitada. O sistema verifica as restrições e limite de crédito configurados.
 3. Consulte «Gestão de dívidas», identifique a dívida e confirme o saldo antes da cobrança.
@@ -109,13 +109,13 @@ A plataforma não substitui a avaliação do profissional habilitado nem os requ
 3. Na aplicação Windows, quando disponível, escolha a impressora térmica instalada e guarde a configuração no computador. Faça uma impressão de teste. No navegador, a impressão utiliza a janela do sistema.
 4. Se o talão estiver cortado, confira o formato (por exemplo, 80 mm), alinhamento, driver e preferências da fila da impressora.
 5. Depois de vender, use «Imprimir recibo» ou reimprima a mesma operação em «Vendas recentes».
-Uma reimpressão não deve criar outra venda nem nova numeração fiscal. O comprovativo comercial não é factura certificada.'),
-('fiscal',15,'published','Fiscalidade, facturação e IVA','Proprietário / contabilista responsável','ATENÇÃO: A emissão fiscal oficial permanece bloqueada até avaliação e autorização da AT. Os menus de preparação não constituem autorização de emissão.
+Ao reimprimir, confira a referência original. A reimpressão conserva o número do documento e não cria outra venda.'),
+('fiscal',15,'published','Fiscalidade, facturação e IVA','Proprietário / contabilista responsável','Consulte o estado da emissão fiscal da empresa em «Definições → Fiscal e IVA». A emissão requer autorização para a empresa e uma série activa para o tipo de documento.
 1. Em «Definições → Fiscal e IVA», confirme enquadramento fiscal, data de vigência, taxa padrão e regras por categoria/produto com o contabilista.
-2. Prepare a identificação do emitente e adquirente, NUIT, endereço e elementos das linhas. As séries documentais são geridas por tipo e exercício; não invente numeração nem certificado.
+2. Confira os dados do emitente e do adquirente, o NUIT, o endereço e as linhas do documento. Seleccione a série do exercício. O servidor atribui o número.
 3. FT corresponde à factura; FR à factura-recibo; RC à liquidação de factura anterior; NC e ND à regularização com referência original e motivo. O servidor valida valores e referências e conserva os dados do documento emitido.
 4. Consulte mapas mensais, IVA liquidado e dedutível, notas de regularização e pendências de lançamento. O apuramento exclui RC de nova liquidação. O fecho exige autorização, reconciliação e períodos consistentes.
-5. Não submeta a exportação de referência XML à AT como SAF-T oficial. As especificações moçambicanas, assinatura, certificação e homologação têm de ser confirmadas. O modelo de referência PT não é substituto.'),
+5. Utilize o XML de referência para conferir os dados internos. Para comunicar à AT, siga o formato e o canal indicados para a empresa. O XML de referência não é um ficheiro oficial SAF-T (Moz).'),
 ('contabilidade',16,'published','Contabilidade, balancete e exportações','Proprietário / contabilista responsável','1. Na área fiscal, consulte o plano de contas PGC-PE de referência e configure as contas de movimentação com o contabilista. A contabilização efectiva permanece condicionada à autorização privilegiada.
 2. Consulte diário, razão geral e balancete por período e, quando aplicável, filial e conta. Confira débitos, créditos, saldos iniciais e finais; não considere ausência de movimentos como prova de inexistência de obrigações.
 3. Consulte registos de facturas, notas e recibos, mapas de vendas e entradas e apuramento de IVA. Reveja pendências e divergências.
@@ -128,26 +128,26 @@ Uma reimpressão não deve criar outra venda nem nova numeração fiscal. O comp
 4. Em caso de acesso bloqueado, verifique a conta, a ligação, a filial e o horário junto do responsável.
 5. Utilize o botão «Suporte» para contactar a equipa ou consultar este manual. Informe módulo, hora, referência e mensagem de erro sem enviar senhas, PIN, códigos, tokens ou dados desnecessários de clientes.
 6. Não altere directamente a base de dados nem restaure dados por conta própria. Em incidente grave, interrompa a operação afectada, preserve as evidências e contacte o responsável.'),
-('tecnico',18,'published','Manual técnico — arquitectura e segurança','Equipa técnica e administração','1. O ambiente comercial utiliza cliente web/PWA, autenticação Supabase, funções de API e PostgreSQL. O modo de demonstração local não integra a avaliação fiscal.
+('tecnico',18,'published','Manual técnico — arquitectura e segurança','Equipa técnica e administração','1. A aplicação web e a PWA utilizam autenticação Supabase, funções de API e PostgreSQL. O ambiente local de demonstração utiliza dados separados dos registos comerciais.
 2. Os registos são associados a business_id e, quando aplicável, filial. O servidor valida vínculo activo, perfil, disponibilidade do negócio e âmbito de filial. Políticas RLS e chaves compostas reforçam o isolamento. Os depósitos de ficheiros são privados. Não distribua credenciais privilegiadas ao cliente.
 3. A auditoria transaccional regista operações abrangidas com utilizador, instante, entidade, referência e campos autorizados. Os selos SHA-256 são encadeados por empresa. Preserve comprovativos externos; o mecanismo não impede a reescrita integral por administrador privilegiado.
 4. A facturação usa séries, unicidade, idempotência, snapshots e documentos imutáveis. O lançamento contabilístico usa partidas dobradas; os registos fiscais e contabilísticos efectivos dependem de autorização privilegiada.
 5. Para alterações de esquema, reveja migrações, permissões, compatibilidade, transacções e validação. Execute testes de acesso entre duas empresas fictícias, por perfil, filial e estado de sessão. Não simule a identidade de clientes reais.
-6. Consulte a memória descritiva e a documentação técnica controlada para limites, evidências e requisitos pendentes. Não publique segredos, configuração privada, chaves, dados pessoais ou procedimentos de acesso privilegiado nesta área de consulta geral.'),
+6. Consulte a memória descritiva para identificar os módulos e os controlos técnicos. Mantenha as chaves, as credenciais, os dados pessoais e os procedimentos de acesso privilegiado fora da documentação de consulta geral.'),
 ('continuidade',19,'published','Manual técnico — versões, backups e recuperação','Equipa técnica e Super Admin','VERSÕES
 1. Registe alterações no histórico e atribua versão à entrega formal. Execute verificações de código, testes, compilação e verificação do manifesto. Registe a revisão Git, data, identificador e SHA-256 da distribuição.
-2. Valide a versão efectivamente publicada e a compatibilidade das migrações. Arquive o artefacto e manifesto num local controlado. A versão do cliente não comprova a versão do servidor nem homologação.
+2. Confira a versão da aplicação e a compatibilidade das alterações da base de dados. Guarde os ficheiros da versão e o respectivo manifesto em arquivo controlado.
 BACKUP E RECUPERAÇÃO
-3. A rotina externa prevê cópia lógica da base e dos objectos de armazenamento, inventário e cifragem; programação diária proposta às 02h00 de Moçambique. A activação, primeiro arquivo externo e restauração integral continuam pendentes. Não declare backups automáticos operacionais sem evidência.
+3. Confira a última execução da cópia de segurança, o inventário, a cifragem e o arquivo independente da base de dados e dos ficheiros. Registe a data e o resultado de cada teste de recuperação.
 4. Em recuperação, utilize ambiente novo e isolado, valide contagens, integridade, auditoria, permissões e fluxos fictícios; preserve chaves em local independente. Nunca restaure automaticamente sobre o ambiente activo.
 5. O objectivo proposto é RPO até 24 horas e RTO de quatro horas, condicionado a testes. A retenção deve respeitar as obrigações legais.
 6. Em incidente, preserve logs e checkpoints, identifique o ponto de recuperação e obtenha autorização antes da retoma. Não duplique numeração fiscal.
-A certificação, a validação XSD moçambicana, os testes integrados, a publicação efectiva e os requisitos de recuperação permanecem condições de avaliação.'),
+Guarde o relatório de recuperação com a versão utilizada, a data do ensaio, as verificações realizadas e as medidas correctivas.'),
 ('administracao',20,'published','Super Admin e publicação de documentação','Super Administrador','1. No painel Ubuntu, use as áreas de comerciantes, utilizadores, licenças, planos, auditoria e segurança de acordo com a autorização administrativa.
 2. Em «Documentação», consulte e edite a memória descritiva e os capítulos deste manual. Escolha o capítulo, actualize título, público-alvo e conteúdo e guarde como rascunho.
 3. Reveja o texto antes de seleccionar «Publicar». A versão publicada torna-se visível aos utilizadores autenticados. O rascunho não substitui a publicação anterior.
 4. As revisões registam autor e instante. Em conflito com outra sessão, copie a sua edição e actualize antes de reaplicar; não sobreponha alterações sem revisão.
-5. Não inclua dados de clientes, credenciais ou segredos. Não altere a informação fiscal para declarar homologação inexistente. A publicação de documentação não activa emissão fiscal.');
+5. Preserve a confidencialidade das credenciais e dos dados dos clientes. O registo de versões e a publicação de documentação são independentes da emissão fiscal por empresa.');
 
 create function pronto_private.software_manual_read(p_admin boolean default false) returns jsonb
 language plpgsql stable security definer set search_path='' as $$

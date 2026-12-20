@@ -2946,7 +2946,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
       const field=k=>rootNode.getElementsByTagNameNS(r.namespace,k)[0]?.textContent;
       if(parsed.getElementsByTagName('parsererror').length||rootNode.localName!=='AuditFile'||rootNode.namespaceURI!==r.namespace||rootNode.getAttribute('experimental')!=='true'||rootNode.getAttribute('submissionAllowed')!=='false'||field('InternalCompanyID')!==b||field('StartDate')!==r.from||field('EndDate')!==r.to)throw Error('fiscal_xml_invalid');
       await fiscalDownloadBlob(new Blob([r.xml_text],{type:'application/xml;charset=utf-8'}),'pronto-saft-referencia-pt-mz-'+r.from.slice(0,7)+'.xml',r);
-      showMessage('XML de referência preparado. Homologação AT pendente.');
+      showMessage('XML de referência preparado para conferência interna.');
      }catch(e){showMessage('Não foi possível gerar XML: '+String(e.message||e),true);}
      finally{finishBusy();}return;
     }
