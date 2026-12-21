@@ -2,7 +2,7 @@ import {A4_MARGIN,PAPER_CSS,PRINT_BUTTON} from './pronto-document-format.js';
 import {brandedDocumentHTML} from './supabase-document-branding.js';
 import {displayDay} from './ui/workspace.js';
 import {vatCatalogSummary,vatCatalogRate} from './central-vat.js';
-import {SOFTWARE_BUILD,softwareVersionLabel} from './software-version.js';
+import {SOFTWARE_BUILD,shortSoftwareVersion,softwareVersionLabel} from './software-version.js';
 import {validateJournalLedger} from './fiscal-export-integrity.js';
 import {esc,MONEY} from './supabase-shop-core.js';
 import {financeSummary} from './supabase-reports-ui.js';
@@ -659,8 +659,8 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   esc(rules.map(r=>[r.category,r.treatment,r.exemptionReason].join(' | ')).join('\n'))+'</textarea>'+
   '<p class="shop-help">Tratamentos: standard, reduced, exempt e out_of_scope. Indique fundamento legal específico para isenção e não sujeição. Taxa personalizada não permitida. O tratamento individual do produto terá prioridade sobre a categoria.</p>'+
   '<button type="submit" class="shop-submit"'+(role==='owner'&&fiscal?.catalog?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
-  '<section class="shop-box"><h3>Identificação da versão do software</h3><p>'+esc(softwareVersionLabel())+'</p><p>Revisão Git: '+esc(SOFTWARE_BUILD.revision||'Não confirmada')+'</p><p>Compilação UTC: '+esc(SOFTWARE_BUILD.built_at||'Não identificada')+'</p><p>SHA-256 dos conteúdos antes da identificação da compilação: <code style="overflow-wrap:anywhere">'+esc(SOFTWARE_BUILD.source_sha256||'Não disponível')+'</code></p><p class="shop-help">Indique esta versão quando contactar o suporte.</p></section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
+  '<p class="shop-help">'+esc(shortSoftwareVersion())+'</p>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+
   '<p class="shop-help">O comprovativo de venda não substitui a factura. A emissão fiscal requer autorização para a empresa e uma série activa para o documento.</p></section>'+renderFiscalSeries(fiscal,role)+renderFiscalWorkbench(fiscal,role)+renderPGC(fiscal,role)+renderGLConfig(fiscal,role)+renderGLReports(fiscal,role)+renderVATAssessment(fiscal,role)+renderFiscalRuleHistory(fiscal,role)+renderInvoiceRegister(fiscal,role)+renderMonthlyFiscalMaps(fiscal,role)+renderFiscalInterchange(fiscal,role)+renderFiscalIntegrity(fiscal,role)+renderFiscalExportHistory(fiscal,role);
 }

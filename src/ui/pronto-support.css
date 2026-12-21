@@ -70,6 +70,11 @@
  .pronto-support-chat footer>div{margin-top:8px}
  body dialog.support-reader{width:min(816px,100vw - 24px);padding:24px}
  body dialog.support-reader>*+*{margin-top:12px!important}
+ .support-reader .software-details summary{min-height:44px;padding:12px 0;cursor:pointer;color:var(--acento);font-weight:500}
+ .support-reader .software-details dl{margin:0;padding:12px;background:var(--suave);border-radius:var(--raio);font-size:13px}
+ .support-reader .software-details dt{font-weight:600}
+ .support-reader .software-details dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ .support-reader .software-details dd+dt{margin-top:8px}
  body dialog.support-reader button[aria-pressed=true]{background:var(--activo);color:var(--acento)}
  body dialog.support-reader input{cursor:text;font-size:16px;border-color:var(--campo)}
 }

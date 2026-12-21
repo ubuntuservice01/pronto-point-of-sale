@@ -1,4 +1,5 @@
 import {FORMAL_PRINT_CSS} from './pronto-document-format.js';
+import {SOFTWARE_BUILD,shortSoftwareVersion} from './software-version.js';
 // Plain text only: no executable markup from administrator-controlled content.
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 export function normalizeSoftwareMemory(r,admin=false){
@@ -9,6 +10,27 @@ const fmt=d=>new Date(d).toLocaleString('pt-PT',{timeZone:'Africa/Maputo'});
 export function renderMemoryEditor(memory){
  if(!memory)return '<section class="pronto-admin-panel"><h2>Memória descritiva</h2><p>Não foi possível carregar o documento. Utilize Actualizar.</p></section>';
  return '<section class="pronto-admin-panel"><h2>Memória descritiva</h2><p>Revisão publicada: '+esc(memory.published_revision)+' · Revisão em edição: '+esc(memory.revision)+' · '+esc(memory.state==='draft'?'Rascunho':'Publicada')+' · '+esc(fmt(memory.created_at))+'</p><p>O documento publicado é visível aos utilizadores autenticados em Sobre o Pronto POS. Guardar rascunho não altera a publicação. Não inclua dados de clientes, palavras-passe ou segredos.</p><form data-memory-editor><label>Título<input name="title" required maxlength="200" value="'+esc(memory.title)+'"></label><label>Conteúdo da memória<textarea name="body" required maxlength="100000" rows="26" style="display:block;width:100%;box-sizing:border-box;line-height:1.55;white-space:pre-wrap">'+esc(memory.body)+'</textarea></label><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"><button type="submit" name="action" value="draft">Guardar rascunho</button><button type="submit" name="action" value="publish" class="primary">Publicar para os utilizadores</button></div></form></section>';
+}
+function buildDetails(root){
+ const details=root.createElement('details');
+ details.className='software-details';
+ const summary=root.createElement('summary');
+ summary.textContent='Informações técnicas';
+ const list=root.createElement('dl');
+ for(const [label,value] of [
+  ['Versão',shortSoftwareVersion()],
+  ['Compilação',SOFTWARE_BUILD.build_id],
+  ['Data da compilação (UTC)',SOFTWARE_BUILD.built_at],
+  ['Revisão Git',SOFTWARE_BUILD.revision],
+  ['SHA-256 dos ficheiros de origem',SOFTWARE_BUILD.source_sha256]
+ ]){
+  const term=root.createElement('dt'),description=root.createElement('dd');
+  term.textContent=label;
+  description.textContent=value||'Não disponível';
+  list.append(term,description);
+ }
+ details.append(summary,list);
+ return details;
 }
 export function mountSoftwareAbout(client,root=document){
  const button=root.querySelector('#pronto-about-button');
@@ -26,7 +48,7 @@ export function mountSoftwareAbout(client,root=document){
   const heading=root.createElement('h2');heading.textContent='Sobre o Pronto POS';
   const close=root.createElement('button');close.type='button';close.textContent='Fechar';close.onclick=()=>dialog.close();
   const status=root.createElement('p');status.setAttribute('role','status');status.textContent='A carregar a memória descritiva…';
-  dialog.append(heading,close,status);dialog.showModal();
+  dialog.append(heading,close,buildDetails(root),status);dialog.showModal();
   try{
    const r=await client.softwareMemory();
    if(!dialog.open)return;

@@ -1,5 +1,9 @@
 import {SOFTWARE_BUILD} from './software-build.js';
 export {SOFTWARE_BUILD};
+export function shortSoftwareVersion(b=SOFTWARE_BUILD){
+ return b.product+' v'+b.version;
+}
+// Keep the full build reference on accounting reports and exports.
 export function softwareVersionLabel(b=SOFTWARE_BUILD){
  return b.product+' '+b.version+(b.build_id?' · '+b.build_id:' · compilação não identificada');
 }
@@ -9,6 +13,5 @@ export function softwareVersionEvidence(b=SOFTWARE_BUILD){
 export function mountSoftwareVersion(root=document,b=SOFTWARE_BUILD){
  const el=root.querySelector('#pronto-software-version');
  if(!el)return;
- el.textContent=softwareVersionLabel(b);
- el.title='Revisão Git: '+(b.revision||'não confirmada')+' | Compilação UTC: '+(b.built_at||'não identificada')+' | Aplicação web';
+ el.textContent=shortSoftwareVersion(b);
 }
