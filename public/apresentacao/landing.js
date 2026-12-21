@@ -14,6 +14,14 @@
     if(menu?.classList.contains('open')&&!menu.contains(event.target)&&!toggle?.contains(event.target))closeMenu();
   });
   const year=document.querySelector('#year');if(year)year.textContent=String(new Date().getFullYear());
+  // The prices already link to WhatsApp. Keep the floating shortcut off the table.
+  const plans=document.querySelector('#precos');
+  const shortcut=document.querySelector('.whatsapp-fab');
+  if(plans&&shortcut&&'IntersectionObserver' in window){
+    new IntersectionObserver(([entry])=>{
+      shortcut.classList.toggle('plans-visible',entry.isIntersecting);
+    }).observe(plans);
+  }
   // Accessible FAQ: only one expanded at a time, without external libraries.
   const faq=[...document.querySelectorAll('.faq-items details')];
   faq.forEach(details=>details.addEventListener('toggle',()=>{

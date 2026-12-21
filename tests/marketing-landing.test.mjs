@@ -19,13 +19,49 @@ test('Visitors can reach login, self-service registration and WhatsApp',()=>{
  assert.match(html,/href="\/\?mode=supabase"/);
  assert.match(html,/wa\.me\/258877893631/);
  assert.match(app,/new URLSearchParams\(location.search\)\.get\('register'\)==='1'/);
- assert.match(app,/pronto-learn-more/);
+ assert.ok(app.includes('class="pronto-learn-more" href="/apresentacao/index.html#precos">Consultar planos'));
+ assert.ok(html.includes('<section id="precos"'));
 });
 test('Landing conveys the Pronto POS offer without fictional performance metrics',()=>{
- for(const item of ['10 dias grátis','600 MT','1.000 MT','Mercearias','Farmácias','M-Pesa','e-Mola','Ubuntu Service'])assert.ok(html.includes(item),item);
+ for(const item of ['10 dias grátis','Mercearias','Farmácias','M-Pesa','e-Mola','Ubuntu Service'])assert.ok(html.includes(item),item);
  assert.match(html,/Simulação visual, sem dados de clientes/);
  assert.match(html,/Planos e funcionalidades sujeitos a confirmação comercial/);
  assert.doesNotMatch(html,/milhares de clientes|[0-9]+% de satisfação/i);
+});
+test('Each advertised price opens WhatsApp for the correct plan, period and terminal count',()=>{
+ const plans=html.split('<section id="precos"')[1].split('</section>')[0];
+ assert.doesNotMatch(plans,/Essencial|Profissional|600 MT|1\.000 MT/i);
+ const columns=[...plans.matchAll(/<th scope="col">([^<]+) <small>(\d+) terminais<\/small>/g)];
+ assert.deepEqual(columns.map(m=>m.slice(1)),[['Básico','2'],['Comercial','5']]);
+ const prices=[
+  ['Mensal','700',null],
+  ['Trimestral','4.400','8.900'],
+  ['Semestral','8.150','17.400'],
+  ['Anual','14.900','34.900']
+ ];
+ const rows=[...plans.matchAll(/<th scope="row">([^<]+)<\/th>([\s\S]*?)<\/tr>/g)];
+ assert.equal(rows.length,prices.length);
+ rows.forEach(([,period,cells],i)=>{
+  assert.equal(period,prices[i][0]);
+  const values=[...cells.matchAll(/<td>(.*?)<\/td>/g)];
+  assert.equal(values.length,2);
+  values.forEach(([,cell],j)=>{
+   const price=prices[i][j+1];
+   if(price===null){
+    assert.doesNotMatch(cell,/href=|\d+ MT/);
+    assert.match(cell,/Indisponível/);
+    return;
+   }
+   const [,name,count]=columns[j];
+   const [,href,label]=cell.match(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/);
+   assert.equal(label,price+' MT');
+   const url=new URL(href);
+   assert.equal(url.origin+url.pathname,'https://wa.me/258877893631');
+   const message=url.searchParams.get('text');
+   for(const part of [name,period.toLowerCase(),count+' terminais',label])assert.ok(message.includes(part),part);
+  });
+ });
+ for(const tel of ['877893631','845693631'])assert.ok(plans.includes('href="tel:+258'+tel+'"'));
 });
 test('Marketing screen is mobile-friendly and has navigation accessibility',()=>{
  assert.match(html,/class="skip"/);

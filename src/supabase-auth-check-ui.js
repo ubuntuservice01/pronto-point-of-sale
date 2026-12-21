@@ -213,7 +213,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    '<button class="primary full pronto-login-submit" type="submit">Entrar</button>'+
   '</form>'+
   '<button type="button" class="secondary full" id="pronto-show-register">Registar o meu negócio · 10 dias grátis</button>'+
-  '<a class="pronto-learn-more" href="/apresentacao/index.html">Consultar planos</a>');
+  '<a class="pronto-learn-more" href="/apresentacao/index.html#precos">Consultar planos</a>');
   root.querySelector('#pronto-show-register').onclick=()=>registration(false);
   root.querySelector('#recovery-request').onclick=()=>beginRecovery(null);
   root.querySelector('#pronto-toggle-password').onclick=()=>{
