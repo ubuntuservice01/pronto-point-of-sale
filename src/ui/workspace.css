@@ -610,3 +610,9 @@ body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);col
 #app .fiscal-next h3{font-size:16px;margin:0}
 #app .fiscal-next p{font-size:14px;margin:4px 0 0;color:var(--secundario)}
 #app .fiscal-next button{min-height:44px}
+
+#app .term-heading,#app .term-device{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+#app .term-device{border-top:1px solid var(--borda,#d9e1de);padding:12px 0}
+#app .term-device small{display:block;margin-top:4px;color:var(--secundario,#52625c)}
+#app .term-contact{display:inline-flex;align-items:center;color:var(--acento,#08715c);text-decoration:underline;text-underline-offset:3px}
+#app .term-contact,#app [data-terminals] button{min-height:44px}

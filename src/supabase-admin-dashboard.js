@@ -35,7 +35,10 @@ export function prepareAdminProvisioning(form,FormDataImpl=FormData){
   const cents=Math.round(Number(normalized)*100);
   const duration=Number(value('duration_days'));
   if(!Number.isSafeInteger(cents)||cents<0||!Number.isSafeInteger(duration)||duration<1||duration>3660)throw Error('invalid_price');
-  return {action,data:{name:value('name'),price_cents:cents,duration_days:duration}};
+  const limit=value('terminal_limit'),seats=Number(limit);
+  if(limit&&(!Number.isInteger(seats)||seats<1||seats>2147483647||!value('name')))throw Error('invalid_plan');
+  const name=limit?'Personalizado · '+value('name')+' · '+seats+(seats===1?' terminal':' terminais'):value('name');
+  return {action,data:{name,price_cents:cents,duration_days:duration}};
  }
  if(action==='license_manage'){
   const selected=value('license_action');

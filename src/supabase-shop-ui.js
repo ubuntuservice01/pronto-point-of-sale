@@ -1,3 +1,4 @@
+import {terminalPanel} from './pos-terminals.js';
 import {supportButton,appearanceButton,searchButton} from './ui/workspace.js';
 import {businessPreset,presetCategories} from './business-presets.js';
 import {cashDialog,saleMoney,saleHeader,saleProfileTools,saleCatalog,saleProduct,saleLine,salePanel} from './sale-workspace.js';
@@ -144,6 +145,7 @@ export const OWNER_SETTINGS_TABS=Object.freeze([
  ['navegacao','Ecrã inicial e atalhos','Preferências por perfil'],
  ['catalogo','Catálogo de venda','Favoritos e categorias'],
  ['caixa','Caixa e pagamentos','Regras da filial'],
+ ['terminais','Terminais','Dispositivos de venda'],
  ['fiscal','Fiscal e IVA','Enquadramento e taxas'],
  ['equipa','Equipa e acessos','Utilizadores'],
  ['filiais','Filiais','Estabelecimentos'],
@@ -221,6 +223,8 @@ export function renderOwnerSettings({selected='personalizacao',branding=null,log
    linked('Relatórios e históricos','Escolha o mês, ano ou intervalo pretendido. Os registos existentes não são substituídos ao mudar de período.','reports','Abrir relatórios')+'</section>';
  }else if(active==='fiscal'){
   body=renderFiscalSettings({fiscal,role:'owner'});
+ }else if(active==='terminais'){
+  body=terminalPanel();
  }else if(active==='caixa'){
   body='<section class="shop-box"><h3>Configuração do caixa</h3><p class="shop-help">Estas regras aplicam-se à filial '+esc(branchName||'seleccionada')+'. Outros operadores só podem gerir as sessões permitidas pelo seu perfil.</p>'+
    (cashState?.policy?'<form data-shop-form="cash_configure" class="shop-form">'+

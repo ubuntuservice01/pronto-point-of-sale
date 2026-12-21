@@ -1,3 +1,4 @@
+import {terminalErrors} from './pos-terminals.js';
 import {esc,MONEY,toCents} from './supabase-shop-core.js';
 import {showConfirmModal,closeModal} from './ui/pronto-modal.js';
 
@@ -5,7 +6,7 @@ const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-
 const methods={cash:'Dinheiro',mpesa:'M-Pesa',emola:'e-Mola',transfer:'Transferência'};
 const blockers={restaurant_empty:'A comanda não tem artigos para cobrar.',restaurant_kitchen_pending:'Ainda há artigos em preparação.',
  restaurant_counter_pending:'Ainda há entregas ou decisões de cancelamento por concluir.',restaurant_guest_orders_pending:'Existem pedidos digitais por confirmar ou rejeitar. Resolva-os antes de cobrar.'};
-const errors={...blockers,restaurant_quote_changed:'A composição ou os valores da conta mudaram. Confira novamente antes de cobrar.',
+const errors={...blockers,...terminalErrors,restaurant_quote_changed:'A composição ou os valores da conta mudaram. Confira novamente antes de cobrar.',
  restaurant_total_changed:'O total mudou. Confira novamente a conta.',restaurant_fiscal_changed:'A configuração fiscal mudou. Peça ao responsável para a verificar.',
  restaurant_product_changed:'A configuração de um artigo mudou. Peça ao responsável para a verificar.',insufficient_stock:'O stock disponível não permite fechar esta comanda.',
  cash_session_unavailable:'A sessão de caixa já não está disponível. Abra ou confirme a sua sessão em Caixa antes de conferir novamente a conta.',
@@ -13,7 +14,7 @@ const errors={...blockers,restaurant_quote_changed:'A composição ou os valores
  payment_mismatch:'O pagamento não corresponde ao total. Confira novamente a conta.',cash_short:'O dinheiro recebido é inferior ao total.',
  restaurant_quote_required:'Actualize a aplicação antes de confirmar o pagamento.',idempotency_conflict:'Esta referência já foi usada. Consulte o resultado antes de continuar.',
  restaurant_tab_closed:'A comanda já foi encerrada. Consulte o resultado do pagamento.',restaurant_payment_unavailable:'Não foi possível confirmar o pagamento guardado. Consulte o balcão e as vendas recentes.'};
-const definitive=new Set(['restaurant_quote_changed','restaurant_total_changed','restaurant_fiscal_changed','restaurant_product_changed','insufficient_stock',
+const definitive=new Set([...Object.keys(terminalErrors),'restaurant_quote_changed','restaurant_total_changed','restaurant_fiscal_changed','restaurant_product_changed','insufficient_stock',
  'cash_session_unavailable','restaurant_payment_required','invalid_payment','payment_mismatch','cash_short',...Object.keys(blockers)]);
 export const restaurantCheckoutStorageKey=({userId,businessId,branchId})=>{
  if(![userId,businessId,branchId].every(uuid))throw Error('restaurant_payment_scope');

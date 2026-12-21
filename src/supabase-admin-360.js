@@ -150,7 +150,7 @@ export function renderAdmin360Plans(data){
  badge(p.active?'Disponível':'Inactivo',p.active?'good':'warn')+'</summary>'+
  '<div class="admin360-shop-actions">'+button('plan_toggle',p.id,p.active?'Desactivar plano':'Activar plano',p.active?'danger':'positive')+'</div>'+
  form('plan_edit',hidden('plan_id',p.id)+
- '<label>Nome'+input('name',p.name,'required minlength="2" maxlength="100"')+'</label>'+
+ '<label>Nome'+input('name',p.name,/^(Básico|Comercial|Personalizado) /.test(p.name)?'readonly':'required minlength="2" maxlength="100"')+'</label>'+
  '<label>Preço (MT)'+input('price_mzn',(p.priceCents/100).toFixed(2),'type="number" step="0.01" min="0" required')+'</label>'+
  '<label>Duração (dias)'+input('duration_days',p.durationDays,'type="number" step="1" min="1" max="3660" required')+'</label>','Guardar plano')+
  '<p class="admin360-muted">A alteração não modifica licenças e cobranças anteriores.</p></details>').join(''));

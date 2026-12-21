@@ -28,12 +28,13 @@ export function renderProvisioningForms(tab,data){
    'business_create','Registar empresa')+'</div>'+help;
  }
  if(tab==='plans'){
-  return '<div class="pronto-admin-form-sections">'+block('Criar plano comercial',
-   'Defina o valor em meticais e o prazo da subscrição. Nenhuma cobrança automática é efectuada.',
-   field('Nome do plano','name','text','minlength="2" maxlength="100"')+
+  return '<div class="pronto-admin-form-sections">'+block('Criar plano personalizado',
+   'Básico permite 2 terminais e Comercial permite 5. Defina as condições do Personalizado e atribua-o em Licenças. Para mudar o limite, crie uma nova variante.',
+   field('Nome da variante','name','text','minlength="2" maxlength="55" placeholder="Ex. Rede de lojas"')+
+   field('Número de terminais','terminal_limit','number','min="1" max="2147483647" step="1" inputmode="numeric"')+
    field('Preço (MT)','price_mzn','number','min="0" max="9999999999" step="0.01" inputmode="decimal"')+
    field('Duração (dias)','duration_days','number','min="1" max="3660" step="1"'),
-   'plan_create','Criar plano')+'</div>'+help;
+   'plan_create','Criar plano personalizado')+'</div>'+help;
  }
  if(tab==='licenses'){
   if(!businesses.length||!plans.some(p=>p.active))return '<div class="pronto-admin-form-sections"><p class="pronto-admin-note">Registe um comerciante e crie um plano activo antes de atribuir licenças.</p></div>';

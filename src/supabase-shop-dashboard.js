@@ -1,3 +1,4 @@
+import {mountTerminals,terminalMessage} from './pos-terminals.js';
 import {bindTraining,openTraining,closeTraining} from './training-entry.js';
 import {cartQuotationHTML} from './cart-quotation.js';
 import {bindSearch} from './ui/workspace.js';
@@ -373,6 +374,10 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
    restockNotices:branchNotices.restock.head,restockNoticePage:branchNotices.restock.page,selectedRestock:branchNotices.restock.selected,staffManagement,audit,auditSearch,staffCash,pharmacy,pharmacyTrace,traceFrom,traceTo,stockConference,stockConferencePeriod,stockConferenceFrom,stockConferenceTo,counterSummary,counterSummaryFilters,operations,today:maputoDate(),cashState,shiftHandover,pendingOffline:pendingCashOffline,menuOpen,sidebarCollapsed,notificationsOpen,cashierMode,branding,logoUrl:brandLogoUrl,settingsSection,enabledModules,navigationPreferences,navigationRole,catalogPreferences,catalogDraft,favoriteSearch,saleFilter,receiptPreferences,fiscal,aiHistory:prontoAIHistory,aiBusy:prontoAIBusy,aiError:prontoAIError,
    canGoBack:routeHistory.canMove(-1,accessibleRoute),canGoForward:routeHistory.canMove(1,accessibleRoute)});
   restoreSale?.({pending,quantity:cart.length});
+  if(view==='settings'&&settingsSection==='terminais'&&grant.role==='owner'){
+   const business=grant.id;
+   mountTerminals(root,{client,business,confirm:confirmShop,current:()=>!signal.aborted&&!accessBlocked&&grant.id===business&&grant.role==='owner'&&view==='settings'&&settingsSection==='terminais'});
+  }
   if(view==='tax_authority'){
    const business=grant.id,branch=branchId;
    mountTaxAuthority(root,{client,business,isCurrent:()=>!signal.aborted&&!accessBlocked&&grant.id===business&&branchId===branch&&view==='tax_authority'&&authorizedView('tax_authority')});
@@ -1403,6 +1408,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     await refresh();
     view='inventory';render();
     showMessage('O artigo foi criado, mas permanece INACTIVO porque a fotografia não foi guardada. Abra Inventário, escolha o produto e envie a foto. NÃO volte a cadastrá-lo. Código: '+e.message.split(':').slice(1).join(':'),true);
+    return;
+   }
+   if(terminalMessage(e)){
+    showMessage(terminalMessage(e),true);
+    void showInfoModal({title:'Terminal indisponível',message:terminalMessage(e),confirmText:'OK'});
     return;
    }
    const duplicate=action==='product_create'&&['23505','duplicate_key','unique_violation'].some(key=>String(e.message||'').includes(key));
@@ -2680,8 +2690,8 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
     await refresh();
     if(!session())return showMessage('A abertura ainda não foi confirmada. Actualize o caixa antes de voltar a tentar.',true);
     showMessage('Caixa aberto. A venda foi mantida.');
-   }catch{
-    if(!signal.aborted&&!accessBlocked)showMessage('Abertura não confirmada. Verifique a ligação e se o terminal está disponível. O carrinho foi mantido.',true);
+   }catch(error){
+    if(!signal.aborted&&!accessBlocked)showMessage(terminalMessage(error)||'Abertura não confirmada. Verifique a ligação e se o terminal está disponível. O carrinho foi mantido.',true);
     return;
    }finally{dialog.removeEventListener('cancel',cancel);finishBusy();form.querySelector('[type=submit]').disabled=false;}
    if(goPay&&!cancelled&&view==='sell'&&cart.length)await beginPayment();

@@ -1,3 +1,4 @@
+import {terminalErrors} from './pos-terminals.js';
 // Supabase merchant pilot domain helpers. No floating-point money is sent to the DB.
 import {allowsFractionalSale,validateSaleQuantity,quantityFromValueCents,saleQuantityLabel} from './sale-by-value.js';
 export {allowsFractionalSale,quantityFromValueCents,saleQuantityLabel};
@@ -80,6 +81,7 @@ export function cartTotal(cart,products,discountCents=0){
  return {subtotal,total:subtotal-discountCents};
 }
 const checkoutRejections=new Map(Object.entries({
+ ...terminalErrors,
  insufficient_stock:'O stock mudou. Confira os artigos e ajuste as quantidades no carrinho.',
  insufficient_unexpired_lots:'Os lotes válidos não têm stock suficiente para esta venda. Confira os lotes em Inventário.',
  product_unavailable:'Um artigo deixou de estar disponível nesta filial. Confira o carrinho.',
