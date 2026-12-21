@@ -6,11 +6,10 @@ Procedimentos de facturação, conferência e arquivo. Os exemplos utilizam dado
 
 ## 1. Âmbito, autorização e responsabilidades
 
-MPFC-PPOS-001 · Pronto POS · Ubuntu Service, Lda.
-Este manual orienta o registo, a conferência e o arquivo das operações fiscais e contabilísticas. Os exemplos utilizam dados fictícios e destinam-se à formação. Utilize o ambiente de demonstração para os exercícios.
-Responsáveis: proprietário confirma a empresa e autoriza operações internas; contabilista valida enquadramento, contas, imposto e reconciliação; caixa regista a operação e o recebimento real; Super Admin mantém a documentação e controla a publicação. O perfil de contabilista não constitui automaticamente uma conta separada com acesso fiscal: as funções fiscais são actualmente reservadas ao proprietário autorizado.
+Este manual orienta o registo, a conferência e o arquivo das operações fiscais e contabilísticas. Os exemplos utilizam dados fictícios e destinam-se à formação. Para praticar, abra «Treinamento». Os exercícios não registam vendas nem emitem documentos fiscais.
+Responsáveis: proprietário confirma a empresa e autoriza operações internas. Contabilista valida enquadramento, contas, imposto e reconciliação. Caixa regista a operação e o recebimento real. Super Admin mantém a documentação e controla a publicação. O perfil de contabilista não constitui automaticamente uma conta separada com acesso fiscal: as funções fiscais são actualmente reservadas ao proprietário autorizado.
 Confirme a empresa, a filial e o período. Consulte a versão da aplicação e o estado da emissão em «Definições → Fiscal e IVA». Os lançamentos e a emissão seguem as permissões e a configuração da empresa. O comprovativo comercial não substitui a factura.
-Conserve a memória descritiva, a identificação da versão utilizada, os documentos de autorização da empresa e a identificação do responsável.
+Conserve a memória descritiva e a identificação da versão utilizada. Em «Meu Processo Fiscal», confira o requerimento da empresa, o comprovativo de entrega e a resposta. Compare os originais com os registos do arquivo. A consulta do processo mantém os controlos de autorização e de numeração.
 
 ## 2. Configuração fiscal, identificação e séries
 
@@ -105,30 +104,30 @@ Evidência: mapa do IVA, reconciliação, fecho autorizado quando aplicável, de
 ## 11. Mapas fiscais, SAF-T e comunicação à AT
 
 1. Em Exportação de documentos fiscais, escolher intervalo, série/filial e tipo documental conforme opções. Conferir documentos de vendas, notas e recibos, total de linhas, valores e referências. Em Mapas de vendas, compras e IVA, seleccionar o mês e verificar pendências.
-2. Exportar CSV/Excel/PDF apenas quando os controlos de consistência aprovarem o relatório. Os limites explícitos de volume impedem exportação truncada; se o relatório exceder a capacidade, solicitar solução validada, não somar ficheiros sobrepostos.
+2. Exportar CSV/Excel/PDF apenas quando os controlos de consistência aprovarem o relatório. Os limites explícitos de volume impedem exportação truncada. Se o relatório exceder a capacidade, solicitar solução validada, não somar ficheiros sobrepostos.
 3. Em «SAF-T — modelo de referência PT», gerar o JSON de origem ou o XML de referência para conferência interna. Não enviar o XML de referência como ficheiro oficial SAF-T (Moz).
 4. Para a comunicação de dados de facturação, conferir o período, os campos obrigatórios e os limites do formato indicado pela AT. Consultar as instruções aplicáveis ao Aviso n.º 40/AT/DGI/2025, de 27 de Março.
 5. Em Validação de integridade dos ficheiros, guardar comprovativo SHA-256 e testar o ficheiro. O PDF de impressão tem hash dos dados de origem, não dos bytes finais. Consultar Histórico de exportações fiscais para referência de preparação e recuperar comprovativo disponível. Hash não é assinatura oficial nem prova de submissão.
 6. O responsável pela entrega utiliza o canal autorizado e conserva o comprovativo de recepção da AT com os ficheiros enviados. O histórico de exportações regista apenas a preparação dos ficheiros.
-7. Nos documentos institucionais, utilize o PDF A4 descarregado ou a impressão com margens de 25,4 mm. Confira capa, índice, paginação, tabelas e campos de assinatura. Não imprima apenas uma página parcial nem use o enquadramento visual como prova de certificação. Se uma tabela ou um título ficar cortado, volte a gerar o documento e verifique todas as páginas antes da entrega.
+7. Em «Autoridade Tributária», abra «Documentos». Descarregue o PDF A4, confira a versão e a revisão e verifique o índice, a paginação e as tabelas. Na memória descritiva, reserve a folha de assinatura para o representante da entidade desenvolvedora.
 Referência: OCAM, comunicação electrónica de dados de facturação, 27/06/2025 — https://ocam.org.mz/2025/06/ocam-e-at-debatem-implementacao-do-aviso-n-o-40-at-dgi-2025-sobre-comunicacao-eletronica-de-dados-de-faturacao/ . A aplicação não substitui consulta das normas em vigor.
 
 ## 12. Conferência diária, fecho mensal, arquivo e continuidade
 
-DIARIAMENTE — caixa e responsável:
-[ ] Confirmar empresa, filial, operador e sessão.
-[ ] Conferir vendas, pagamentos reais, devoluções e movimentos de caixa; investigar duplicações, diferenças e pedidos pendentes.
-[ ] Conferir expedição/recepção e entradas/saídas de stock. Sincronizar pendências antes de fechar caixa.
-[ ] Conservar comprovativos e motivos de regularização; consultar histórico de vendas e caixa.
-MENSALMENTE — proprietário e contabilista:
-[ ] Conferir sequência documental e referências originais nos documentos autorizados; investigar lacunas, não preenchê-las artificialmente.
-[ ] Conciliar compras, despesas, clientes, fornecedores, caixa/bancos, inventário e lançamentos; rever pendências e IVA dedutível.
-[ ] Conferir diário, razão, balancete e mapas fiscais; validar totais e âmbito de empresa/período.
-[ ] Rever apuramento e créditos anteriores, submeter declaração pelos meios legais aplicáveis, quando autorizado; arquivar comprovativos oficiais separados dos relatórios internos.
-[ ] Verificar integridade da auditoria; guardar checkpoint e comprovativos de exportação fora da base. A retenção documental deve ser confirmada legalmente, não se limitar à política técnica de backup.
+DIARIAMENTE — operador de caixa e responsável
+[ ] Confirmar a empresa, a filial, o operador e a sessão de caixa.
+[ ] Comparar vendas, pagamentos, devoluções e movimentos de caixa. Investigar diferenças, duplicações e pedidos pendentes.
+[ ] Verificar entradas, saídas e transferências de stock. Sincronizar antes do fecho.
+[ ] Guardar os comprovativos e o motivo de cada regularização no histórico da operação.
+MENSALMENTE — proprietário e contabilista
+[ ] Verificar a sequência e as referências dos documentos. Investigar cada lacuna sem a preencher artificialmente.
+[ ] Conciliar compras, despesas, saldos de clientes e fornecedores, caixa, bancos, inventário e lançamentos. Rever pendências e o IVA dedutível.
+[ ] Conferir a empresa, o período e os totais no diário, razão, balancete e mapas fiscais.
+[ ] Rever o apuramento e os créditos anteriores. Entregar a declaração pelo canal autorizado e arquivar os comprovativos oficiais em separado dos relatórios internos.
+[ ] Verificar a auditoria. Conservar o ponto de controlo e os comprovativos de exportação fora da base de dados. Confirmar o prazo de arquivo aplicável aos documentos.
 CONTROLO DE VERSÕES E CONTINUIDADE — Ubuntu Service
-[ ] Conferir a versão em utilização e arquivar o manifesto da compilação e o histórico de alterações.
-[ ] Conferir o formato, os campos e os totais dos ficheiros. Manter as exportações internas separadas dos documentos de entrega.
-[ ] Verificar o isolamento dos dados das empresas, os acessos, a sequência dos documentos e a recuperação das cópias de segurança.
-[ ] Conferir as referências da autorização de cada empresa, as séries activas e os registos de auditoria.
-Em incidente: suspender fluxo afectado, guardar referência e evidências, informar responsável e suporte. Não apagar histórico, não usar credenciais privilegiadas no cliente, não restaurar ambiente activo sem autorização. Registar decisão, responsável, data e evidência da resolução.
+[ ] Confirmar a versão e arquivar o manifesto da compilação e o histórico de alterações.
+[ ] Conferir campos, formato e totais dos ficheiros. Separar os de uso interno dos de entrega.
+[ ] Testar o isolamento por empresa, as permissões e a recuperação das cópias de segurança.
+[ ] Verificar autorizações, séries activas, sequência documental e registos de auditoria.
+Em caso de incidente, suspender a operação afectada, preservar o histórico e avisar o responsável e o suporte. Evitar o uso de credenciais privilegiadas no dispositivo. A reposição em produção exige autorização. Registar a decisão, o responsável, a data e a prova da resolução.

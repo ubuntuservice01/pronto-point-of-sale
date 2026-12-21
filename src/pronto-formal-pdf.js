@@ -1,3 +1,4 @@
+import {paginatePublication} from './pronto-institutional.js';
 // Offline text PDF with standard Times fonts, WinAnsi, A4 and explicit page margins.
 import {A4_MARGIN} from './pronto-document-format.js';
 const W=595.28,H=841.89,M=parseFloat(A4_MARGIN)*72/25.4;
@@ -29,7 +30,25 @@ function wrap(text,width,size=12,bold=false){
  }
  return result;
 }
-export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false,compact=false,watermark='',cover=null}){
+export const publicationSheets=doc=>paginatePublication(doc,{W,H,M,wrap,textWidth});
+function publicationCommands(items){
+ const num=n=>n.toFixed(2);
+ return items.map(item=>{
+  const {kind,x,y,colour}=item;
+  const rgb=colour.slice(1).match(/../g).map(v=>(parseInt(v,16)/255).toFixed(4)).join(' ');
+  const at=num(x)+' '+num(H-y);
+  if(kind==='rule')return rgb+' RG '+item.weight+' w '+at+' m '+num(item.to)+' '+num(H-y)+' l S';
+  if(kind==='strip')return rgb+' rg '+num(x)+' '+num(H-y-item.h)+' '+num(item.width)+' '+num(item.h)+' re f';
+  if(kind==='box')return rgb+' RG 0.75 w '+num(x)+' '+num(H-y-9)+' 9 9 re S';
+  if(kind==='mark')return 'q '+rgb+' rg 0.86 0 0 -0.86 '+at+' cm 3 2 m 23 2 l 38.33 2 38.33 25 23 25 c 13 25 l 3 35 l h 13 10 m 13 17 l 22 17 l 26.67 17 26.67 10 22 10 c h f* Q';
+  return rgb+' rg BT /'+(item.italic?'F3':item.bold?'F2':'F1')+' '+item.size+' Tf 1 0 0 1 '+at+' Tm '+hex(item.text)+' Tj ET';
+ });
+}
+export function textDocumentPDF(doc){
+ if(doc.cover)return encodePDF(publicationSheets(doc).map(publicationCommands),true);
+ return standardPDF(doc);
+}
+function standardPDF({title,subtitle='',paragraphs=[],signature=false,compact=false,watermark=''}){
  const pages=[];let page=[],y=H-M-36;
  const ink='0.09 0.16 0.14 rg',green='0.00 0.35 0.27 rg',muted='0.26 0.34 0.31 rg';
  const leftEdge=M+13,rightEdge=W-M-13;
@@ -79,22 +98,6 @@ export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false
   };
   if(y<M+105)next();draw(columns,true);rows.forEach(row=>draw(row));y-=compact?15:18;
  };
- if(cover){
-  const centred=(value,size=12,bold=false,color=ink,space=size+7)=>{
-   for(const s of wrap(value,W-2*M-40,size,bold))line(s,{size,bold,color,center:true,space});
-  };
-  line(cover.organisation||'Ubuntu Service, Lda.',{size:16,bold:true,color:green,space:24});
-  if(cover.product)line(cover.product,{size:12,color:muted,space:20});
-  page.push(rule(y+2,1.4,'0 0.41 0.32'));y-=105;
-  centred(cover.title||title,24,true,green,31);
-  if(cover.subtitle||subtitle)centred(cover.subtitle||subtitle,12,false,muted,19);
-  if(cover.recipient){y-=16;centred(cover.recipient,12,true,ink,20);}
-  y-=42;
-  for(const value of [cover.reference,cover.revision,cover.date].filter(Boolean))centred(value,11,false,muted,18);
-  y=M+76;
-  if(cover.notice)centred(cover.notice,9,false,muted,13);
-  next();
- }
  wrap(title,W-2*M-26,18,true).forEach(s=>line(s,{size:18,bold:true,space:23}));
  if(subtitle)wrap(subtitle,W-2*M-26,10,!!watermark).forEach(s=>line(s,{size:10,bold:!!watermark,color:watermark?green:muted,space:15}));
  page.push(rule(y+4,.6,'0.72 0.79 0.76'));y-=14;
@@ -107,9 +110,7 @@ export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false
  }
  if(signature){if(y<M+105)next();y-=20;line('________________________________',{center:true});line('Assinatura e carimbo',{center:true});}
  if(page.length||!pages.length)next();
- const objs=[null,'<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>'],kids=[];
- pages.forEach((commands,i)=>{
-  const id=objs.length,streamId=id+1;kids.push(id+' 0 R');
+ const streams=pages.map((commands,i)=>{
   const frame='0.45 w 0.67 0.74 0.71 RG '+M.toFixed(2)+' '+M.toFixed(2)+' '+(W-2*M).toFixed(2)+' '+(H-2*M).toFixed(2)+' re S';
   const folio='Página '+(i+1)+' de '+pages.length;
   const footer=muted+' BT /F1 9 Tf 1 0 0 1 '+(rightEdge-textWidth(folio,9)).toFixed(2)+' '+(M+12).toFixed(2)+' Tm '+hex(folio)+' Tj ET';
@@ -119,8 +120,17 @@ export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false
   const markWidth=watermark?textWidth(watermark,markSize,true):0;
   const mark=watermark?'q 0.83 0.86 0.84 rg BT /F2 '+markSize.toFixed(2)+' Tf 0.866 0.5 -0.5 0.866 '+((W-markWidth*.866)/2).toFixed(2)+' '+((H-markWidth*.5)/2).toFixed(2)+' Tm '+hex(watermark)+' Tj ET Q':'';
   const notice=green+' BT /F2 9 Tf 1 0 0 1 '+leftEdge+' '+(M+12).toFixed(2)+' Tm '+hex(watermark||'Pronto POS')+' Tj ET';
-  const stream=[frame,bar,running,mark,ink,...commands,rule(M+26,.45,'0.67 0.74 0.71'),notice,footer].join('\n');
-  objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+streamId+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
+  return [frame,bar,running,mark,ink,...commands,rule(M+26,.45,'0.67 0.74 0.71'),notice,footer].join('\n');
+ });
+ return encodePDF(streams,false);
+}
+function encodePDF(streams,publication){
+ const objs=[null,'<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>'],kids=[];
+ if(publication)objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>');
+ streams.forEach(data=>{
+  const stream=publication?data.join('\n'):data;
+  const id=objs.length,streamId=id+1;kids.push(id+' 0 R');
+  objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R '+(publication?'/F3 5 0 R ':'')+'>> >> /Contents '+streamId+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
  });
  objs[2]='<< /Type /Pages /Count '+kids.length+' /Kids ['+kids.join(' ')+'] >>';
  let output='%PDF-1.4\n',offsets=[0];

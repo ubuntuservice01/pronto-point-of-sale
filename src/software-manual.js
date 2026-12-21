@@ -1,3 +1,4 @@
+import {SOFTWARE_BUILD} from './software-version.js';
 import {formalDocumentHTML} from './pronto-formal-html.js';
 // Published manual is plain text. Never execute administrator-supplied markup.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -29,13 +30,15 @@ export function manualDocument(chapters,kind='general'){
  const title=collectionTitle(kind);
  const paragraphs=[{text:'ÍNDICE GERAL',bold:true},...collection.map(c=>chapterNumber(c,kind)+'. '+c.title),{pageBreak:true}];
  collection.forEach((c,index)=>{
-  paragraphs.push({text:chapterNumber(c,kind)+'. '+c.title,bold:true},'Público-alvo: '+c.audience,'Revisão '+c.revision,c.body);
+  paragraphs.push({text:chapterNumber(c,kind)+'. '+c.title,bold:true},{text:c.audience+'   ·   Revisão '+c.revision,meta:true},c.body);
   if(index<collection.length-1)paragraphs.push({pageBreak:true});
  });
  return {title,subtitle:'Pronto POS · Ubuntu Service, Lda.',paragraphs,
-  cover:{organisation:'Ubuntu Service, Lda.',product:'Pronto POS',title,subtitle:'Documentação operacional do software',
-   recipient:'Moçambique',reference:kind==='fiscal'?'MPFC-PPOS-001':'Manual técnico e funcional',revision:'Revisões publicadas por capítulo',
-   notice:'Guia institucional de utilização. Não constitui certificação nem altera autorizações fiscais.'}};
+  cover:{manual:true,organisation:'Ubuntu Service, Lda.',product:'Pronto POS',title,
+   subtitle:kind==='fiscal'?'Facturação, reconciliação e arquivo':'Operação, administração e suporte',
+   running:kind==='fiscal'?'PROCEDIMENTOS FISCAIS E CONTABILÍSTICOS':'MANUAL TÉCNICO E FUNCIONAL DO PRONTO POS',
+   version:SOFTWARE_BUILD.version,reference:kind==='fiscal'?'MPFC-PPOS-001':'',
+   revision:collection.length+' capítulos',date:new Date(Math.max(...collection.map(c=>Date.parse(c.created_at)))).toLocaleDateString('pt-PT',{timeZone:'Africa/Maputo'})}};
 }
 export function renderManualEditor(chapters=[],key='',kind='general'){
  chapters=manualCollection(chapters,kind);

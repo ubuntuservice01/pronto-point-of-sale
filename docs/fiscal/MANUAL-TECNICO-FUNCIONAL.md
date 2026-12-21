@@ -13,8 +13,9 @@ Guia de utilização por perfil, estabelecimento e filial.
 3. Seleccione o negócio e, quando disponível, a filial onde vai trabalhar. Os menus dependem do perfil e dos módulos activos.
 4. Para recuperação de acesso, use «Esqueceu-se da palavra-passe?» no ecrã de entrada. Para recuperar o PIN, utilize a opção do ecrã bloqueado.
 5. Proprietários sem negócio podem usar o registo de negócio e o período de teste disponível. Colaboradores devem entrar com a conta que lhes foi atribuída, sem criar outro negócio.
-6. Abra «Treinamento» para praticar com dados fictícios, sem registar vendas, movimentos de stock ou documentos fiscais. O visitante pode conhecer os exercícios sem guardar progresso. Com uma conta, o percurso depende do perfil e do estabelecimento; o certificado só fica disponível depois de o servidor confirmar todos os exercícios e a avaliação atribuídos.
-Se o servidor não confirmar o progresso, utilize «Tentar novamente» e não apresente a simulação como conclusão certificada. O proprietário pode consultar o progresso da equipa activa dentro das permissões previstas.
+6. No ecrã de entrada, use «Conhecer o sistema» para praticar sem conta. «Consultar planos» apresenta o Básico para dois terminais e o Comercial para cinco.
+7. Depois de entrar, abra «Treinamento» no menu ou no Suporte. Escolha um exercício e consulte «Como fazer no Pronto POS». A simulação não regista vendas, movimentos de stock ou documentos fiscais. O servidor guarda o progresso por utilizador e empresa e confirma o percurso e a avaliação antes de disponibilizar o certificado.
+8. Se a ligação falhar, use «Tentar novamente» antes de sair. As respostas por guardar ficam disponíveis enquanto a simulação estiver aberta. O proprietário pode abrir «Progresso da equipa».
 Se o acesso estiver suspenso ou fora de horário, contacte o responsável. Não utilize credenciais de outra pessoa.
 
 ## 2. Empresa, filiais e colaboradores
@@ -48,11 +49,11 @@ Não use o fecho de caixa para apagar vendas ou corrigir valores sem justificaç
 
 **Destinatários:** Proprietário, gerente e caixa autorizados
 
-1. Abra «Vender» e confirme a filial/sessão. Pesquise o produto ou leia o código de barras.
-2. Confira quantidades, preço, desconto permitido e total no carrinho.
+1. Confirme a filial e a sessão de caixa. Na loja, «Vender» abre o catálogo e o carrinho em ecrã dedicado. Escolha a categoria, pesquise o produto ou leia o código de barras. Na restauração, consulte o capítulo 11.
+2. Confira quantidades, preço, desconto permitido e total no carrinho. Para apresentar um orçamento sem cobrar, escolha «Cotação». Para receber o pagamento, toque em «Pagar».
 3. Escolha o meio de pagamento. Em dinheiro, indique o montante recebido e confira o troco. Em M-Pesa, e-Mola ou outro meio digital, confirme o recebimento efectivo antes de registar. O registo do operador não comprova confirmação automática do prestador.
 4. Para pagamento repartido, confirme que as parcelas perfazem o total. Conclua a venda uma única vez e aguarde a resposta.
-5. Use «Imprimir recibo» depois de concluir a venda. Para obter outra via, abra «Vendas recentes» e seleccione a venda pela referência.
+5. Confira a referência e o troco no ecrã de confirmação. Enquanto o recibo é preparado, pode iniciar uma nova venda. Para uma segunda via, abra «Vendas recentes» e seleccione a referência original.
 6. Para interromper o atendimento, use «Pôr em espera» e retome em «Vendas em espera». Se falhar a resposta, consulte «Vendas recentes» e use «Repetir o mesmo pedido» quando disponível. Não volte a cobrar sem verificar.
 O comprovativo comercial identifica a venda. O proprietário consulta a factura no histórico em «Fiscal e IVA».
 
@@ -162,11 +163,12 @@ A plataforma não substitui a avaliação do profissional habilitado nem os requ
 
 **Destinatários:** Proprietário e operadores de impressão autorizados
 
-1. Em «Definições → Personalização», configure nome, NUIT, endereço, contactos e logótipo; confirme os dados antes de guardar.
-2. Em «Talões e impressão», seleccione formato de papel, logótipo, rodapé e posição conforme o equipamento.
+1. Em «Definições → Personalização», configure nome, NUIT, endereço, contactos e logótipo. Confirme os dados antes de guardar.
+2. Em «Talões e impressão», seleccione a largura de 58 ou 80 mm e o modelo, incluindo «Supermercado» quando adequado. Ajuste o logótipo e o rodapé ao equipamento.
 3. Na aplicação Windows, quando disponível, escolha a impressora térmica instalada e guarde a configuração no computador. Faça uma impressão de teste. No navegador, a impressão utiliza a janela do sistema.
 4. Se o talão estiver cortado, confira o formato (por exemplo, 80 mm), alinhamento, driver e preferências da fila da impressora.
 5. Depois de vender, use «Imprimir recibo» ou reimprima a mesma operação em «Vendas recentes».
+6. Em «Suporte», abra «Sobre o Pronto POS» ou um dos manuais para imprimir em A4. Em «Autoridade Tributária», a área «Documentos» disponibiliza os PDFs e o dossier completo.
 Ao reimprimir, confira a referência original. A reimpressão conserva o número do documento e não cria outra venda.
 
 ## 15. Fiscalidade, facturação e IVA
@@ -197,9 +199,9 @@ Consulte o estado da emissão fiscal da empresa em «Definições → Fiscal e I
 
 1. Se perder a Internet antes de confirmar a venda, preserve o carrinho como rascunho protegido quando a função estiver disponível. Guarde a frase de recuperação em privado.
 2. Se a confirmação se perder após o envio, consulte «Vendas recentes» antes de repetir o mesmo pedido. Nunca cobre de novo sem conferir.
-3. Sincronize os movimentos de caixa pendentes antes do fecho. O funcionamento offline limita-se às funções suportadas e validadas; não autoriza emissão fiscal oficial.
+3. Sincronize os movimentos de caixa pendentes antes do fecho. O funcionamento offline limita-se às funções suportadas e validadas. Não autoriza emissão fiscal oficial.
 4. Em caso de acesso bloqueado, verifique a conta, a ligação, a filial e o horário junto do responsável.
-5. Utilize o botão «Suporte» para contactar a equipa ou consultar este manual. Informe módulo, hora, referência e mensagem de erro sem enviar senhas, PIN, códigos, tokens ou dados desnecessários de clientes.
+5. Em «Suporte», escolha o chat, um dos contactos ou o manual. Pode ainda consultar «Treinamento» para simular operações. Informe módulo, hora, referência e mensagem de erro sem enviar senhas, PIN, códigos, tokens ou dados desnecessários de clientes.
 6. Não altere directamente a base de dados nem restaure dados por conta própria. Em incidente grave, interrompa a operação afectada, preserve as evidências e contacte o responsável.
 
 ## 18. Manual técnico — arquitectura e segurança
@@ -219,10 +221,10 @@ Consulte o estado da emissão fiscal da empresa em «Definições → Fiscal e I
 
 VERSÕES
 1. Registe alterações no histórico e atribua versão à entrega formal. Execute verificações de código, testes, compilação e verificação do manifesto. Registe a revisão Git, data, identificador e SHA-256 da distribuição.
-2. Confira a versão da aplicação e a compatibilidade das alterações da base de dados. Guarde os ficheiros da versão e o respectivo manifesto em arquivo controlado.
+2. O rodapé do Suporte indica a versão comercial. Para identificar a compilação, abra «Suporte» > «Sobre o Pronto POS» > «Informações técnicas». Confira a compatibilidade das alterações da base de dados. Guarde os ficheiros da versão e o respectivo manifesto em arquivo controlado.
 BACKUP E RECUPERAÇÃO
 3. Confira a última execução da cópia de segurança, o inventário, a cifragem e o arquivo independente da base de dados e dos ficheiros. Registe a data e o resultado de cada teste de recuperação.
-4. Em recuperação, utilize ambiente novo e isolado, valide contagens, integridade, auditoria, permissões e fluxos fictícios; preserve chaves em local independente. Nunca restaure automaticamente sobre o ambiente activo.
+4. Em recuperação, utilize ambiente novo e isolado, valide contagens, integridade, auditoria, permissões e fluxos fictícios. Preserve chaves em local independente. Nunca restaure automaticamente sobre o ambiente activo.
 5. O objectivo proposto é RPO até 24 horas e RTO de quatro horas, condicionado a testes. A retenção deve respeitar as obrigações legais.
 6. Em incidente, preserve logs e checkpoints, identifique o ponto de recuperação e obtenha autorização antes da retoma. Não duplique numeração fiscal.
 Guarde o relatório de recuperação com a versão utilizada, a data do ensaio, as verificações realizadas e as medidas correctivas.
