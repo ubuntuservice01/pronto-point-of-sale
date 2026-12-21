@@ -15,5 +15,13 @@
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.x",
+    "drizzle-orm": "0.x",
+    "postgres": "^4.3.0"
   }
 }
