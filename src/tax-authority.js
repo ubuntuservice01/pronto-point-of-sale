@@ -76,16 +76,35 @@ function documentsPanel(){
  </section>${renderLicenseTerms()}`;
 }
 
-export function renderTaxAuthority({grant,branding,today}){
+export function fiscalGuide({grant,branding,fiscal,today,branchId},compact=false){
+ if(grant.role!=='owner')return '';
+ const identity=/^(?!000000000)[0-9]{9}$/.test(branding?.nuit||'')&&branding?.address?.trim();
+ const configured=fiscal?.settings?.taxRegime;
+ const active=fiscal?.workbench?.issuance_enabled===true&&fiscal?.series?.some(s=>
+  s.status==='active'&&['FT','FR'].includes(s.document_type)&&Number(s.fiscal_year)===Number(today?.slice(0,4))&&(!s.branch_id||s.branch_id===branchId));
+ if(compact&&identity&&configured&&active)return '';
+ const action=(title,help,button,attr)=>'<section class="tax-heading fiscal-next"><div><h3>'+title+'</h3><p>'+help+'</p></div>'+
+  '<button type="button" '+attr+'>'+button+'</button></section>';
+ if(!identity)return action('Identificação fiscal pendente','Confirme o nome, o NUIT e a sede da empresa.','Completar dados','data-fiscal-step="personalizacao"');
+ if(!configured)return action('Configuração fiscal pendente','Escolha o enquadramento e a data de início das regras.','Configurar regime','data-fiscal-step="fiscal"');
+ if(compact)return action('Processo fiscal','Consulte o pedido da empresa e a situação da emissão.','Ver processo','data-shop-view="tax_authority"');
+ if(active)return action('Emissão fiscal activa','Existe uma série de factura ou factura-recibo activa para esta filial e exercício. Confirme a série de cada documento.','Ver séries','data-fiscal-step="fiscal"');
+ return action('Regime configurado',fiscal?.workbench&&!fiscal.seriesError?'A emissão de facturas requer autorização e uma série activa para esta filial e exercício.':'Não foi possível confirmar o estado da emissão.','Consultar séries','data-fiscal-step="fiscal"');
+}
+
+export function renderTaxAuthority({grant,branding,today,fiscal,branchId}){
  if(!TAX_ROLES.includes(grant?.role))return '';
- const values={company:grant.name||'',nuit:branding?.nuit||'',address:branding?.address||'',date:today||''};
+ const values={company:branding?.displayName||grant.name||'',nuit:branding?.nuit||'',address:branding?.address||'',date:today||''};
  const summary=`<div class="shop-box tax-summary">
+  ${fiscalGuide({grant,branding,today,fiscal,branchId})}
   ${grant.id?renderTaxProcessShell(grant.id):''}
   <section class="tax-guide">
+   <p data-prepared hidden role="status"></p>
    <div class="tax-heading"><h3>Autorização de utilização pela empresa</h3>
     <button type="button" data-tax-open="request">Preparar requerimento ${icon('forward')}</button></div>
    <ol>
     <li><strong>Confirme os dados fiscais</strong><span>Confira a denominação da empresa, o NUIT e a sede fiscal.</span></li>
+    <li><strong>Confirme se precisa de requerimento</strong><span>Verifique com a repartição competente se o pedido se aplica à sua empresa.</span></li>
     <li><strong>Prepare o dossier</strong><span>Imprima, assine e carimbe o requerimento. Junte a memória descritiva publicada.</span></li>
     <li><strong>Entregue na repartição competente</strong><span>Guarde o comprovativo de entrega e a resposta da AT no processo fiscal da empresa.</span></li>
    </ol>
@@ -129,7 +148,7 @@ function mountTaxTabs(panel,current){
 }
 export function mountTaxAuthority(root,{client,isCurrent,business}){
  const panel=root.querySelector('[data-tax-authority]');if(!panel)return;
- mountTaxProcess(panel.querySelector('[data-tax-process]'),{client,business,isCurrent});
+ mountTaxProcess(panel.querySelector('[data-tax-process]'),{client,business,isCurrent,auto:typeof client.taxProcessRead==='function'});
  mountInspectionOwner(panel.querySelector('[data-inspection-owner]'),{client,business,isCurrent});
  mountLicenseTerms(panel,{isCurrent:()=>isCurrent()&&!client.isScreenLocked?.()});
  const form=panel.querySelector('[data-tax-request]'),status=panel.querySelector('[data-tax-status]'),preview=panel.querySelector('[data-tax-preview]');
@@ -140,10 +159,15 @@ export function mountTaxAuthority(root,{client,isCurrent,business}){
  const dossierStatus=panel.querySelector('[data-tax-dossier-status]');
  const dossierMessage=s=>{if(current())dossierStatus.textContent=s;};
  const message=s=>{if(current())status.textContent=s;};
+ const prepared=()=>{
+  const note=panel.querySelector('[data-prepared]');
+  note.hidden=false;
+  note.textContent='Requerimento preparado nesta sessão. Confirme os dados, assine e guarde o comprovativo se fizer a entrega.';
+ };
  const exportPDF=(doc,name)=>{if(current()){downloadDocumentPDF(textDocumentPDF(doc),name);message('PDF preparado.');}};
  const fail=e=>message(e?.message==='pdf_unsupported_character'?'O documento contém caracteres não suportados. Contacte o apoio.':'Não foi possível preparar o documento. Confirme os dados e a ligação.');
- form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();if(!current()||!form.reportValidity())return;try{exportPDF(taxRequestDocument(read()),'pronto-pos-requerimento.pdf');}catch(err){fail(err);}});
- form.addEventListener('input',()=>{formRevision++;preview.hidden=true;preview.textContent='';});
+ form.addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();if(!current()||!form.reportValidity())return;try{exportPDF(taxRequestDocument(read()),'pronto-pos-requerimento.pdf');prepared();}catch(err){fail(err);}});
+ form.addEventListener('input',()=>{formRevision++;panel.querySelector('[data-prepared]').hidden=true;preview.hidden=true;preview.textContent='';});
  panel.addEventListener('click',async e=>{
   const button=e.target.closest('[data-tax-action]');if(!button||!current()||button.disabled)return;
   e.stopPropagation();const action=button.dataset.taxAction;
@@ -163,7 +187,7 @@ export function mountTaxAuthority(root,{client,isCurrent,business}){
      if(!blank&&formRevision!==revision){dossierMessage('Os dados do requerimento foram alterados. Inicie novamente a preparação.');return;}
      const bytes=buildTaxDossier({requestDocument,memory,manuals,blank});
      if(!current())return;
-     downloadTaxDossier(bytes,blank);
+     downloadTaxDossier(bytes,blank);if(!blank)prepared();
      dossierMessage('Dossier preparado: 10 PDFs. Verifique os documentos antes da entrega.');
     }catch(err){
      dossierMessage(err?.message==='pdf_unsupported_character'?'O dossier contém caracteres não suportados. Contacte o apoio. Nenhum ficheiro parcial foi descarregado.':'Não foi possível preparar todos os documentos. Confirme a ligação e as revisões publicadas. Nenhum dossier parcial foi descarregado.');

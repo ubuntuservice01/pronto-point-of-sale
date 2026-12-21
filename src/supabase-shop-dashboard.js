@@ -2269,6 +2269,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   if(el.hasAttribute('data-qty'))return void add(el.dataset.id,Number(el.dataset.qty));
   if(el.hasAttribute('data-shop-held-tab')){if(!authorizedView('held'))return;view='held';render();return;}
   if(el.hasAttribute('data-shop-sell-tab'))return openShopView('sell');
+  if(el.hasAttribute('data-fiscal-step')){
+   const step=el.dataset.fiscalStep;
+   if(grant.role==='owner'&&['personalizacao','fiscal'].includes(step))openShopView('settings',step);
+   return;
+  }
   if(el.hasAttribute('data-shop-settings-section')){
    if(grant.role!=='owner'||view!=='settings')return;
    settingsSection=el.dataset.shopSettingsSection;catalogDraft=undefined;favoriteSearch='';render();

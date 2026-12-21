@@ -490,7 +490,7 @@ body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);col
  #app .shop-selling .sale-low{background:var(--fundo-aviso);color:var(--aviso);font:500 12px var(--fonte)}
  #app .shop-layout .pronto-crud-caption{color:var(--secundario)}
  #app .shop-layout .shop-main .shop-toolbar button svg,#app .shop-header .shop-cashier-toggle svg{width:18px;height:18px}
- #app .login-shell .login-panel .pronto-register-form>:is(label,fieldset,button){margin:0}
+ #app .login-shell .login-panel .pronto-register-form :is(label,fieldset,button){margin:0}
  #app .login-shell.pronto-auth-test:has(.pronto-register-form){padding-top:24px}
  #app .login-shell .login-panel .establishment-cards button{display:grid;padding:8px 12px;gap:4px;min-height:60px;font-size:14px;align-content:center;text-align:left}
  #app .login-shell .login-panel .establishment-cards button[aria-pressed=true]{color:var(--acento);border-color:var(--acento);background:var(--activo)}
@@ -605,3 +605,8 @@ body .pronto-feedback-success .pronto-feedback-icon{background:var(--activo);col
   #app .tax-workspace .tax-guide li{column-gap:8px}
  }
 }
+#app .fiscal-next{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:16px;margin-bottom:16px;background:var(--superficie,#f6f9f7);border:1px solid var(--borda);border-radius:8px}
+#app .fiscal-next>div{flex:1 1 260px}
+#app .fiscal-next h3{font-size:16px;margin:0}
+#app .fiscal-next p{font-size:14px;margin:4px 0 0;color:var(--secundario)}
+#app .fiscal-next button{min-height:44px}

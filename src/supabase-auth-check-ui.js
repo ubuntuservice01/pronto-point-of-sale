@@ -1,3 +1,4 @@
+import {bindRegistrationSteps,fiscalRegistrationFields,initialiseFiscalProfile} from './fiscal-onboarding.js';
 import {supportButton,appearanceButton} from './ui/workspace.js';
 import {establishmentFields,bindEstablishment,establishmentType} from './establishment.js';
 import {mountSoftwareManual} from './software-manual.js';
@@ -49,7 +50,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   if(emailInput&&email)emailInput.value=email;
   root.querySelector(email?'#pronto-login-password':'#pronto-login-email')?.focus();
  };
- const activated=({businessName,expiresAt,trialDays})=>{
+ const activated=({businessName,expiresAt,trialDays,fiscalNote})=>{
   const until=new Date(expiresAt).toLocaleDateString('pt-PT',{day:'2-digit',month:'long',year:'numeric',timeZone:'Africa/Maputo'});
   shell('<div class="pronto-activation-success" role="status" aria-live="polite">'+
    '<span class="pronto-activation-check" aria-hidden="true">✓</span>'+
@@ -57,6 +58,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    '<h2 tabindex="-1">A sua loja está pronta</h2>'+
    '<p><strong>'+escape(businessName)+'</strong> foi criada e o teste gratuito de '+trialDays+' dias está activo.</p>'+
    '<p class="pronto-activation-until">Teste válido até <strong>'+escape(until)+'</strong></p>'+
+   '<p class="activation-fiscal">'+escape(fiscalNote)+'</p>'+
    '<p id="pronto-activation-error" role="alert"></p>'+
    '<button type="button" class="primary full" id="pronto-activation-continue">Continuar · criar o meu PIN</button></div>');
   root.querySelector('.pronto-activation-success h2')?.focus();
@@ -75,17 +77,27 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
   let identityReady=resuming;
   shell('<div class="pronto-login-heading"><span class="pronto-login-eyebrow">10 dias grátis</span><h2>Registar o meu negócio</h2><p>Crie a sua loja gratuitamente. Sem cartão bancário.</p></div>'+
    '<form id="pronto-self-register" class="pronto-register-form">'+
+   '<p data-progress tabindex="-1" aria-live="polite"></p>'+
+   '<div data-step="Dados do proprietário">'+
    '<label>O seu nome<input name="owner_name" required minlength="2" maxlength="120" autocomplete="name"></label>'+
-   '<label>Nome do negócio<input name="business_name" required minlength="2" maxlength="120" placeholder="Mercearia da Ana"></label>'+
-   establishmentFields()+
    '<label>Telemóvel (também serve para iniciar sessão)<input name="phone" required minlength="9" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="84 123 4567"></label>'+
    '<label>WhatsApp<input name="whatsapp" required minlength="7" maxlength="30" inputmode="tel"></label>'+
-   '<label>Localização<input name="address" maxlength="160" placeholder="Distrito, província"></label>'+
    '<label>Email<input name="email" required type="email" maxlength="254" autocomplete="email"></label>'+
    '<label>Palavra-passe<input name="password" required type="password" minlength="12" maxlength="128" autocomplete="new-password"></label>'+
    '<label>Confirmar palavra-passe<input name="confirm" required type="password" minlength="12" maxlength="128" autocomplete="new-password"></label>'+
+   '</div>'+
+   '<div data-step="Dados da empresa">'+
+   '<label>Nome do negócio<input name="business_name" required minlength="2" maxlength="120" placeholder="Mercearia da Ana"></label>'+
+   '<label>Sede fiscal ou localização<input name="address" maxlength="160" placeholder="Bairro, distrito, província"></label>'+
+   '<label>NUIT da empresa (opcional)<input name="nuit" inputmode="numeric" maxlength="9" pattern="(?!000000000)[0-9]{9}" title="Indique os 9 dígitos do NUIT da empresa."></label></div>'+
+   '<div data-step="Estabelecimento">'+
+   establishmentFields()+
+   '</div>'+
+   '<div data-step="Enquadramento fiscal">'+fiscalRegistrationFields()+'</div>'+
+   '<div data-step="Confirmar registo"><dl data-review></dl>'+
    '<label class="pronto-register-consent"><input name="accept_terms" type="checkbox" required> Aceito os termos de utilização e a política de privacidade.</label>'+
    '<label class="pronto-register-consent"><input name="marketing_consent" type="checkbox"> Autorizo receber novidades e ofertas no WhatsApp.</label>'+
+   '</div><button type="button" class="secondary" data-previous>Anterior</button>'+
    '<p id="pronto-register-error" role="alert" aria-live="polite"></p>'+
    '<button class="primary full" type="submit">Criar negócio e iniciar teste</button></form>'+
    '<button class="secondary full" type="button" id="pronto-register-back">Já tenho conta · Entrar</button>');
@@ -106,6 +118,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    }
   }
   bindEstablishment(node);
+  bindRegistrationSteps(node);
   if(resuming)node.elements.industry.dispatchEvent(new Event('change',{bubbles:true}));
   node.addEventListener('submit',async event=>{
    event.preventDefault();const f=new FormData(node),button=node.querySelector('[type="submit"]'),error=root.querySelector('#pronto-register-error');
@@ -117,7 +130,8 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
     marketing_consent:f.get('marketing_consent')==='on'};
    if(!normalizeMozambiquePhone(profile.phone)){error.textContent='Introduza um número de telemóvel moçambicano válido (por exemplo, 84 123 4567).';return;}
    button.disabled=true;error.textContent='';
-   pendingProfile=profile;if(email)pendingEmail=email;
+   const choice={nuit:f.get('nuit'),tax_regime:f.get('tax_regime'),effective_from:f.get('effective_from')};
+   pendingProfile={...profile,...choice};if(email)pendingEmail=email;
    let stage='identidade',alreadyRegistered=false;
    try{
     // Auth-first flow supports verified-email projects. Retry on login is safe.
@@ -143,6 +157,9 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
     }
     stage='confirmação';
     const confirmed=await confirmSelfServiceActivation(client,{expectedType:establishmentType(profile.industry),expectedBusinessId:alreadyRegistered?null:String(created?.business_id||'')});
+    error.textContent='A confirmar os dados da empresa…';
+    confirmed.fiscalNote=alreadyRegistered?'Confirme os dados fiscais da empresa nas Definições.':
+     await initialiseFiscalProfile(client,confirmed.businessId,choice);
     forgetPending();
     activated(confirmed);
    }catch(e){
@@ -237,6 +254,7 @@ export function startSupabaseIdentityCheck(root=document.querySelector('#app')) 
    const loading=startProntoLoading({title:'A iniciar sessão'});
    try{
     const account=await client.signIn(String(data.get('email')||'').trim(),String(data.get('password')||''));
+    if(pendingEmail&&String(account.email||'').toLowerCase()!==pendingEmail)forgetPending();
     node.reset();await ready(account,false);
     await loading.finish();
    }catch(e){

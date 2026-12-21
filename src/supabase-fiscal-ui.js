@@ -6,7 +6,7 @@ import {SOFTWARE_BUILD,shortSoftwareVersion,softwareVersionLabel} from './softwa
 import {validateJournalLedger} from './fiscal-export-integrity.js';
 import {esc,MONEY} from './supabase-shop-core.js';
 import {financeSummary} from './supabase-reports-ui.js';
-const regimes=[['vat_registered','Regime normal de IVA'],['small_taxpayer','Pequeno contribuinte'],['exempt','Isento'],['not_registered','Não registado para IVA']];
+import {fiscalRegimes as regimes} from './fiscal-onboarding.js';
 export function normalizeFiscalSnapshot(raw){
  const settings=Array.isArray(raw?.settings)?raw.settings[0]:raw?.settings;
  const rules=Array.isArray(raw?.rules)?raw.rules:[];
@@ -645,12 +645,12 @@ export function renderFiscalExportHistory(fiscal,role='owner'){
  return html+'</section>';
 }
 export function renderFiscalSettings({fiscal,role='owner'}={}){
- const s=fiscal?.settings||{taxRegime:'not_registered',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
+ const s=fiscal?.settings||{taxRegime:'',pricesIncludeVat:true,effectiveFrom:new Date().toISOString().slice(0,10),defaultRateBps:1600};
  const rules=fiscal?.rules||[];
  return (role==='owner'?'<section class="shop-box fiscal-workspace-index"><h3>Centro fiscal e contabilístico</h3><p class="shop-help">Consulte os registos da empresa e faça a gestão dos documentos, do IVA e da contabilidade.</p><nav class="fiscal-workspace-nav" aria-label="Secções financeiras e fiscais"><button type="button" data-finance-jump="fiscal-overview">Enquadramento</button><button type="button" data-finance-jump="fiscal-series">Séries fiscais</button><button type="button" data-finance-jump="fiscal-documents">Documentos</button><button type="button" data-finance-jump="fiscal-pgc">Plano de contas</button><button type="button" data-finance-jump="fiscal-ledger">Diário e balancete</button><button type="button" data-finance-jump="fiscal-vat">IVA</button><button type="button" data-finance-jump="fiscal-register">Registo fiscal</button><button type="button" data-finance-jump="fiscal-maps">Mapas mensais</button><button type="button" data-finance-jump="fiscal-interchange">SAF-T de referência</button><button type="button" data-finance-jump="fiscal-integrity">Integridade</button><button type="button" data-finance-jump="fiscal-exports">Histórico de exportações</button></nav></section>':'')+'<section class="shop-box fiscal-workspace-panel" id="fiscal-overview"><h3 tabindex="-1">Enquadramento fiscal da empresa</h3>'+
   '<p class="shop-help">Estas definições são independentes por empresa e aplicam-se às vendas futuras. Confirme o enquadramento e as taxas com o contabilista antes de activar o cálculo fiscal.</p>'+
   '<form id="shop-fiscal-settings-form" class="shop-form">'+
-  '<label>Enquadramento<select name="tax_regime">'+regimes.map(([v,l])=>'<option value="'+v+'"'+(s.taxRegime===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+  '<label>Enquadramento<select name="tax_regime" required><option value="" disabled'+(s.taxRegime?'':' selected')+'>Seleccione o regime</option>'+regimes.map(([v,l])=>'<option value="'+v+'"'+(s.taxRegime===v?' selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
   '<label>Data de início das regras<input type="date" name="effective_from" required value="'+esc(s.effectiveFrom)+'"></label>'+
   vatCatalogSummary(fiscal?.catalog)+
   '<label class="shop-check-label"><input type="checkbox" checked disabled> O preço final do catálogo inclui IVA. No inventário pode introduzir um preço sem IVA; o servidor calcula o preço final.</label>'+
@@ -658,7 +658,8 @@ export function renderFiscalSettings({fiscal,role='owner'}={}){
   '<textarea name="category_rules" rows="5" maxlength="12000" placeholder="Mercadorias | standard |&#10;Serviços elegíveis | reduced |&#10;Operação isenta | exempt | Artigo legal aplicável">'+
   esc(rules.map(r=>[r.category,r.treatment,r.exemptionReason].join(' | ')).join('\n'))+'</textarea>'+
   '<p class="shop-help">Tratamentos: standard, reduced, exempt e out_of_scope. Indique fundamento legal específico para isenção e não sujeição. Taxa personalizada não permitida. O tratamento individual do produto terá prioridade sobre a categoria.</p>'+
-  '<button type="submit" class="shop-submit"'+(role==='owner'&&fiscal?.catalog?'':' disabled')+'>Guardar configuração fiscal</button></form></section>'+
+  '<button type="submit" class="shop-submit"'+(role==='owner'&&fiscal?.catalog?'':' disabled')+'>Guardar configuração fiscal</button></form>'+
+  (role==='owner'&&fiscal?.settings?'<button type="button" data-shop-view="tax_authority">Consultar processo e preparar requerimento</button>':'')+'</section>'+
   '<section class="shop-box"><h3>Estado do módulo fiscal</h3>'+
   '<p class="shop-help">'+esc(shortSoftwareVersion())+'</p>'+
   '<p class="shop-help">'+(fiscal?.settings?'Configuração fiscal carregada. As alterações serão aplicadas apenas às novas vendas.':'Ainda não existe configuração fiscal guardada para esta empresa.')+'</p>'+

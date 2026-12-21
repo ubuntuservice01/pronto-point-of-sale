@@ -62,6 +62,18 @@ function simulatedSupabase(state){
    if(failure){if(failure[2]==='committed')state.shopCreated=true;return reply(failure[0],{code:'P0001',message:failure[1],details:null,hint:null});}
    state.shopCreated=true;return reply(200,{business_id:SHOP,branch_id:'44444444-4444-4444-8444-444444444444',expires_at:new Date(Date.now()+10*864e5).toISOString(),trial_days:10});
   }
+  if(path.startsWith('/rest/v1/pronto_document_settings?')){
+   if(method==='POST')s.document=payload;
+   return reply(200,s.document?[s.document]:[]);
+  }
+  if(path.startsWith('/rest/v1/pronto_fiscal_settings?'))return reply(200,s.fiscal?[s.fiscal]:[]);
+  if(path.startsWith('/rest/v1/pronto_fiscal_category_rules?'))return reply(200,[]);
+  if(path==='/rest/v1/rpc/pronto_vat_catalog_read')return reply(200,{
+   as_of:'2026-12-21',revision:4,history:[],active:['standard','reduced','exempt','out_of_scope'].map((t,i)=>({
+    treatment:t,revision:i+1,rate_bps:[1600,500,0,0][i],effective_from:'2026-01-01',legal_reference:'Teste',scope_note:'Teste'
+   }))
+  });
+  if(path==='/rest/v1/rpc/pronto_fiscal_settings_save'){s.fiscal=payload.p_data;return reply(200,{ok:true});}
   if(path==='/rest/v1/rpc/pronto_my_trial_status'){
    if(!(state.shopCreated||s.hasShop))return reply(403,{code:'42501',message:'not_authorized'});
    if(s.trialStatus!==undefined)return reply(200,s.trialStatus);
@@ -166,6 +178,10 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   const fill=(selector,values)=>js('(()=>{const f=document.querySelector('+JSON.stringify(selector)+');'+
    'for(const [k,v] of Object.entries('+JSON.stringify(values)+')){const el=f.elements[k];'+
    'if(el.type==="checkbox")el.checked=v;else{el.focus();el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));}}'+
+   'if(f.id==="pronto-self-register"){for(let i=0;i<4;i++){'+
+   'if(f.querySelectorAll("[data-step]:not([hidden])").length!==1)throw Error("registration step");'+
+   'f.querySelector("[type=submit]").click();}'+
+   'if(!f.querySelector("[data-review]").innerText.includes(f.elements.business_name.value))throw Error("registration review");}'+
    'f.querySelector("[type=submit]").click();return true;})()');
   const pinScreen='!!document.querySelector("#pronto-pin-form")&&!!document.querySelector("#pronto-pin-title")';
   const successScreen='!!document.querySelector(".pronto-activation-success #pronto-activation-continue")';
@@ -202,7 +218,7 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   await until('!!document.querySelector("#pronto-self-register")','registration form');
   const signupData={industry:'Mercearia',owner_name:'Ana Macuácua',business_name:'Mercearia da Ana',phone:'84 123 4567',whatsapp:'84 123 4567',address:'KaMpfumo, Maputo',
    email:'Nova@Loja.test',password:'senha-forte-12345',confirm:'senha-forte-12345',accept_terms:true};
-  await fill('#pronto-self-register',signupData);
+  await fill('#pronto-self-register',{...signupData,nuit:'123456789',tax_regime:'vat_registered',effective_from:'2026-12-21'});
   const signup=await waitForCall('/auth/v1/signup','signup request from registration form');
   await waitForCall('/rest/v1/rpc/pronto_self_service_register','shop registration request');
   await until(successScreen,'green success screen after confirmed signup');
@@ -216,6 +232,13 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   const register=state.calls.find(c=>c.path==='/rest/v1/rpc/pronto_self_service_register'&&c.method==='POST');
   assert.equal(register.payload.p_data.phone,'84 123 4567');
   assert.equal(register.payload.p_data.accept_terms,true);
+  assert.equal(register.payload.p_data.tax_regime,undefined);
+  assert.equal(state.scenario.document.nuit,'123456789');
+  assert.equal(state.scenario.document.business_id,SHOP);
+  assert.equal(state.scenario.fiscal.business_id,SHOP);
+  assert.equal(state.scenario.fiscal.tax_regime,'vat_registered');
+  assert.equal(state.scenario.fiscal.default_rate_bps,1600);
+  assert.ok(state.calls.findIndex(c=>c.path.endsWith('pronto_my_trial_status'))<state.calls.findIndex(c=>c.path.endsWith('pronto_fiscal_settings_save')));
   assert.ok(state.calls.indexOf(signup)<state.calls.indexOf(register),'signup must happen before the shop RPC');
   assert.ok(!state.calls.some(c=>c.path.startsWith('/auth/v1/token')),'signup session must be adopted, not re-authenticated');
 
@@ -278,6 +301,7 @@ test('Chrome: phone login, wrong password, instant signup and duplicate phone wi
   const {email:_e,password:_p,confirm:_c,...business}=signupData;
   await fill('#pronto-self-register',business);
   await until(successScreen,'success after activation from login');
+  assert.equal(count('/rest/v1/rpc/pronto_fiscal_settings_save'),0,'a deferred choice must not save a regime');
   assert.equal(count('/auth/v1/signup'),0,'logged-in activation never signs up');
   await js('document.querySelector("#pronto-activation-continue").click(),true');
   await until(pinScreen,'PIN screen after activation from login');

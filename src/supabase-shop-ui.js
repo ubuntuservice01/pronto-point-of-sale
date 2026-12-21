@@ -1,7 +1,7 @@
 import {supportButton,appearanceButton,searchButton} from './ui/workspace.js';
 import {businessPreset,presetCategories} from './business-presets.js';
 import {cashDialog,saleMoney,saleHeader,saleProfileTools,saleCatalog,saleProduct,saleLine,salePanel} from './sale-workspace.js';
-import {renderTaxAuthority} from './tax-authority.js';
+import {renderTaxAuthority,fiscalGuide} from './tax-authority.js';
 import {renderRestaurantReportSlot} from './restaurant-reports-ui.js';
 import {renderRestaurantEtaAdmin} from './restaurant-eta-admin.js';
 import {renderRestaurantLoyaltyAdmin} from './restaurant-loyalty-admin.js';
@@ -458,7 +458,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
    shopPaymentPanel({method,cart,products,discount,session,role:grant.role,credit,selectedCustomerId,creditDue,valueModeProducts,pending,rxRequested,creditEnabled:showBusinessMenuItem('customers',enabledModules),businessType:grant.businessType,allowNoSession:cashState?.policy.openingRequired===false,fiscal,compact:cashierMode})+'</div>';
 
  }else if(view==='tax_authority'){
-   body=renderTaxAuthority({grant,branding,today});
+   body=renderTaxAuthority({grant,branding,today,fiscal,branchId});
   }else if(view==='assistant'){
   body=renderProntoAI({history:aiHistory,busy:aiBusy,error:aiError,branchName:branch?.name,role:grant.role});
  }else if(view==='customers'||view==='debts'){
@@ -491,7 +491,7 @@ export function renderShopScreen({restaurantEta=null,serviceNotices=null,orderNo
  }else if(view==='operations'&&operations&&['owner','manager'].includes(grant.role)){
   const shortcutHTML=restaurantEnabled?'<button type="button" data-shop-view="restaurant">Ver atendimentos</button>':
     canViewAlerts?'<button type="button" data-shop-view="alerts">'+(grant.businessType==='pharmacy'?'Ver validades':'Alertas de stock')+' · '+stockNotifications.total+'</button>':'';
-  body=renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,shortcutHTML,
+  body=fiscalGuide({grant,branding,today,fiscal,branchId},true)+renderOperationsDashboard({state:operations,branches,activeBranchId:branchId,role:grant.role,today,modules:enabledModules,shortcutHTML,
    restaurantEnabled});
  }else if(view==='counter_summary'&&grant.role==='owner'){
   body=renderCounterShiftSummary({snapshot:counterSummary,filters:counterSummaryFilters,branches,today});

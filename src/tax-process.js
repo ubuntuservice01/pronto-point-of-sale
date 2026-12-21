@@ -6,7 +6,7 @@ const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 export const TAX_PROCESS_MAX_BYTES=2097152;
 export const TAX_EVIDENCE=Object.freeze({signed_request:'Requerimento assinado e carimbado',submission_receipt:'Comprovativo de submissão à AT',at_authorization:'Resposta/autorização recebida da AT'});
 const decisions=Object.freeze({under_review:'Em avaliação administrativa',reviewed:'Documentação conferida pelo Super Admin',corrections_required:'Correcções solicitadas'});
-const stages={preparation:'Em preparação',signed:'Requerimento anexado',submitted:'Comprovativo de submissão anexado',response_received:'Resposta recebida — por verificar',...decisions};
+const stages={preparation:'Em preparação',signed:'Requerimento anexado',submitted:'Aguarda resposta da AT · Comprovativo de submissão anexado',response_received:'Resposta recebida — por verificar',...decisions};
 const txt=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max;
 export function normalizeTaxProcess(r,business){
  if(!uuid(business)||r?.business_id!==business||!uint(r.revision)||!Object.hasOwn(stages,r.stage)||
