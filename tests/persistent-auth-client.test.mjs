@@ -76,3 +76,20 @@ test('A forbidden merchant action does not silently terminate valid authenticati
  assert.equal((await auth.account()).userId,USER);
  assert.equal(storage.data.size,1);
 });
+
+test('A venda conserva a instalação entre sessões sem guardar as credenciais do operador',async()=>{
+ const p=provider(),storage=new Storage(),headers=[];
+ const api={fetchImpl:(url,opts)=>{
+  if(url.endsWith('/rpc/pronto_merchant_action'))headers.push(opts.headers['X-Client-Info']);
+  return p.fetchImpl(url,opts);
+ }};
+ for(const action of ['cash_open','sale_complete']){
+  const client=create(api,storage);
+  await client.signIn('merchant@example.org','user-password');
+  await client.merchantAction(action,{});
+  await client.signOut();
+  assert.deepEqual([...storage.data.keys()],['pronto.pos.installation.v1']);
+ }
+ assert.match(headers[0],/^pronto-pos\/[a-f0-9-]{36}$/);
+ assert.equal(headers[0],headers[1]);
+});

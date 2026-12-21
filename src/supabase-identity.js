@@ -119,7 +119,9 @@ export function createProntoIdentity({ url, publishableKey, fetchImpl = fetch, s
   if(authenticated&&sessionLocked&&!allowLocked)throw Error('pin_screen_locked');
   if(authenticated)await ensureFresh();
   const headers={apikey:publishableKey,Accept:'application/json'};
-  if(authenticated&&/^\/rest\/v1\/rpc\/pronto_(terminal_manage|merchant_action|cash_control|restaurant_checkout|restaurant_action)$/.test(endpoint)){
+  const saleRequest=endpoint==='/rest/v1/rpc/pronto_merchant_action'&&['cash_open','sale_complete','credit_sale'].includes(payload?.p_action);
+  const cashOpening=endpoint==='/rest/v1/rpc/pronto_cash_control'&&payload?.p_action==='open';
+  if(authenticated&&(saleRequest||cashOpening||/^\/rest\/v1\/rpc\/pronto_(terminal_manage|restaurant_checkout|restaurant_action)$/.test(endpoint))){
    const device=installation(persistent);
    if(device)headers['X-Client-Info']=device;
   }
