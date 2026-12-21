@@ -17,6 +17,8 @@ export function mountSupportChat(support,doc=document){
  addIcon(close,'close');
  close.onclick=()=>panel.close();
  addIcon(opener,'chat');
+ const training=panel.querySelector('[data-open-training]');
+ if(training)addIcon(training,'training');
  opener.insertAdjacentHTML('beforeend',icon('forward'));
  for(const phone of panel.querySelectorAll('a[href^="tel:"]'))addIcon(phone,'phone');
  for(const button of panel.querySelectorAll('.support-docs button')){

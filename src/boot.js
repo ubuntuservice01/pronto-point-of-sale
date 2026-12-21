@@ -1,3 +1,4 @@
+import {setupTraining} from './training-entry.js';
 import {mountProntoOfflineNotice} from './ui/pronto-feedback.js';
 import {mountSoftwareVersion} from './software-version.js';
 import {mountScreenView} from './ui/pronto-screen-view.js';
@@ -7,6 +8,7 @@ import {startProntoLoading} from './ui/pronto-loading.js';
 import {selectProntoEntry} from './entry-mode.js';
 import {mountWorkspaceTools} from './ui/workspace.js';
 mountWorkspaceTools(document);
+setupTraining(document);
 mountSoftwareVersion();
 mountNumberPad();
 mountScreenView();

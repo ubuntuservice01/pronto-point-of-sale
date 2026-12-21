@@ -1,3 +1,4 @@
+import {bindTraining} from './training-entry.js';
 import {esc} from './supabase-shop-core.js';
 import {renderKitchenStatus,startPreparationTimers,renderOrderAge,renderOrderBoard,isDigitalRestaurantItem,renderServiceDetails} from './kitchen-timing.js';
 import {mergeRestaurantEtaSnapshot,restaurantPreparationOrder} from './restaurant-eta-admin.js';
@@ -39,6 +40,7 @@ export function renderKitchenQueue({snapshot,grants,businessId,branchId,page,bus
   '<label>Balcão<select id="kitchen-branch"><option value="">Todos os balcões autorizados</option>'+
   options+'</select></label></div>'+
   '<div class="credit-debt-actions"><button type="button" data-kitchen-refresh'+disabled+'>Actualizar</button>'+
+  '<button type="button" data-open-training aria-haspopup="dialog">Treinamento</button>'+
   '<button type="button" data-kitchen-logout>Terminar sessão</button></div>'+
   (notice?'<p role="status">'+esc(notice)+'</p>':'')+'</section>'+
   '<section class="shop-box"><nav class="kitchen-sections" aria-label="Pedidos da cozinha">'+
@@ -57,6 +59,7 @@ export function mountKitchenDashboard({root,client,account,onLogout}){
  const grants=account.grants.filter(g=>g.role==='kitchen');
  let businessId=grants[0].id,branchId='',snapshot=null,notice='',busy=false,today=false;
  let pageHistory=[null],loaded=0,polling=false;
+ bindTraining(root,client,()=>account.grants.find(g=>g.id===businessId),signal,account.displayName||account.email);
  const render=()=>{
   if(signal.aborted)return;
   const active=root.contains(document.activeElement)?document.activeElement:null;

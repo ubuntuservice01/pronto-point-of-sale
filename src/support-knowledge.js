@@ -1,6 +1,8 @@
 // Public product guidance. Keep answers aligned with the menu labels and the
 // permissions enforced by the application. Never include customer records here.
 export const supportTopics=[
+ ['treinamento','Treinamento do Pronto POS','treinamento|treino|treinar|formação|aprender a vender|simular uma venda|conhecer o sistema|certificado de conclusão',
+  'Abra «Treinamento» no menu ou no Suporte. Escolha um exercício para praticar sem alterar o caixa ou o stock. Com a sessão iniciada, conclua o percurso e a avaliação para descarregar o certificado. Para experimentar sem conta, toque em «Conhecer o sistema» no ecrã de entrada. O progresso da visita termina ao sair.'],
  ['conta','Abrir uma conta','abrir conta|criar conta|registar negócio|abrir negócio|cadastro|cadastrar loja|teste grátis',
   'No ecrã de entrada, toque em «Registar o meu negócio · 10 dias grátis». Preencha o nome, dados da loja, telefone, WhatsApp e e-mail. Crie uma palavra-passe de pelo menos 12 caracteres e aceite os termos. Toque em «Criar negócio e iniciar teste». Se a conta já existe e falta activar a loja, entre e escolha «Activar o meu negócio». Se é colaborador, entre com as credenciais fornecidas pelo proprietário.'],
  ['entrar','Entrar na conta','entrar|login|iniciar sessão|credenciais|aceder à conta',

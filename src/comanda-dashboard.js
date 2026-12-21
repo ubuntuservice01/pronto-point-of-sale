@@ -1,3 +1,4 @@
+import {bindTraining} from './training-entry.js';
 import {refreshKitchenStatuses,startPreparationTimers} from './kitchen-timing.js';
 import {esc} from './supabase-shop-core.js';
 import {renderRestaurantTabs,restaurantServicePayload} from './restaurant-tabs-ui.js';
@@ -17,6 +18,7 @@ export function mountComandaDashboard({root,client,account,onLogout}){
  let businessId=account.grants[0].id,branchId='',branches=[],activeTabId='',snapshot=null;
  let notice='',busy=false,polling=false,sequence=0,pending=null,serviceAdmin=null;
  const updateServiceCount=()=>{const count=restaurantServiceNoticeCount(serviceAdmin?.getQueue());root.querySelectorAll('[data-comanda-service-count]').forEach(node=>{node.textContent=String(count);});};
+ bindTraining(root,client,()=>account.grants.find(g=>g.id===businessId),signal,account.displayName||account.email);
  const render=()=>{
   if(signal.aborted)return;
   const focused=root.contains(document.activeElement)?document.activeElement?.id:null;
@@ -27,6 +29,7 @@ export function mountComandaDashboard({root,client,account,onLogout}){
    options(account.grants,businessId)+'</select></label>':'<p>'+esc(account.grants[0].name)+'</p>')+
    '<label>Balcão<select id="comanda-branch">'+options(branches,branchId)+'</select></label>'+
    (typeof client.restaurantServiceQueue==='function'?'<button type="button" data-comanda-service-notice>Solicitações de atendimento <span data-comanda-service-count>'+restaurantServiceNoticeCount(serviceAdmin?.getQueue())+'</span></button>':'')+
+   '<button type="button" data-open-training aria-haspopup="dialog">Treinamento</button>'+
    '<button type="button" data-comanda-logout>Terminar sessão</button>'+
    '<p role="status">'+esc(notice)+'</p></div></section>'+
    '<div data-restaurant-service-admin></div>'+

@@ -5,6 +5,7 @@ export const SHOP_NAVIGATION_ROLES = [
 ];
 
 const viewRoles = {
+ training:SHOP_NAVIGATION_ROLES.map(([role])=>role),
  sell:['owner','manager','cashier'],
  products:['owner','manager','stock'],
  cash:['owner','manager','cashier'],
@@ -61,6 +62,7 @@ const menuItems = [
  ['shopping_list','Lista de compras'],
  ['reports','Relatórios'],
  ['assistant','Pronto AI'],
+ ['training','Treinamento'],
  ['team','Colaboradores'],
  ['settings','Definições'],
  ['tax_authority','Autoridade Tributária'],
@@ -76,7 +78,8 @@ const menuItems = [
 
 const pharmacyViews=['pharmacy','trace'];
 const restaurantViews=['restaurant','kitchen','counter'];
-const settingsViews=['team','settings','audit','branches','operations','tax_authority'];
+// The simulator opens over the current view and is never a saved start page.
+const settingsViews=['training','team','settings','audit','branches','operations','tax_authority'];
 const validShopRole=role=>SHOP_NAVIGATION_ROLES.some(([id])=>id===role);
 
 export function canOpenShopView(view,role,businessType){
@@ -134,7 +137,8 @@ const navigationGroups = [
  ['Farmácia',['pharmacy','trace']],
  ['Produtos e stock',['products','inventory','stock_check','transfers','restock','stock_usage','alerts']],
  ['Compras e finanças',['suppliers','purchases','shopping_list','expenses','reports']],
- ['Administração',['team','branches','settings','audit','assistant','tax_authority']]
+ ['Administração',['team','branches','settings','audit','assistant','tax_authority']],
+ ['Aprendizagem',['training']]
 ];
 export function groupShopNavigation(items){
  const remaining=new Map(items);

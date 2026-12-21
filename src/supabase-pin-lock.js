@@ -1,3 +1,4 @@
+import {clearTraining,closeTraining} from './training-entry.js';
 import {clearCustomerDisplay} from './ui/pronto-customer-display.js';
 import {setSupportChatIdentity} from './ui/pronto-support-chat.js';
 // Trusted-screen PIN gate for sessions already authenticated with Supabase Auth.
@@ -107,7 +108,7 @@ export async function mountProntoPinGate({
   }
  };
  const cleanup=()=>{
-  destroyed=true;controller.abort();
+  destroyed=true;controller.abort();clearTraining(doc);
   setSupportChatIdentity(doc);
   clearCustomerDisplay(win);
   if(timer!==null)win.clearTimeout(timer);
@@ -129,7 +130,7 @@ export async function mountProntoPinGate({
  const show=mode=>{
   if(destroyed||processing&&mode==='unlock')return;
   if(mode==='unlock')dismissUnlockSoftKeyboard({doc,win});
-  locking=true;forget();client.lockScreen();
+  locking=true;forget();client.lockScreen();closeTraining(doc);
   root.querySelector('[data-personal-profile-dialog]')?.close();
   root.querySelector('.sale-extras[open]')?.close();
   root.querySelectorAll?.('dialog.sale-dialog[open]')?.forEach(dialog=>dialog.close());

@@ -1,3 +1,4 @@
+import {bindTraining,openTraining,closeTraining} from './training-entry.js';
 import {cartQuotationHTML} from './cart-quotation.js';
 import {bindSearch} from './ui/workspace.js';
 import {captureSaleView,showSaleStage,openSaleDialog} from './sale-workspace.js';
@@ -221,6 +222,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   document.body.appendChild(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
+ bindTraining(root,client,()=>accessBlocked?null:grant,signal,account.displayName||account.email);
  const authorizedView=target=>canOpenShopView(target,grant.role,grant.businessType)&&showBusinessMenuItem(target,enabledModules);
  const disconnected=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
  const leave=async()=>{
@@ -654,6 +656,7 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
 
   operationsSequence++;operations=initialOperations();resetBranchNotices();
   resetCustomer();
+  closeTraining(root.ownerDocument);
   accessBlocked=true;notificationsOpen=false;data=null;resetRestaurantEta();restaurant=null;pendingRestaurant=null;restaurantSelection='';shiftHandover=null;restock=null;pendingRestock=null;stockUsage=null;pendingStockUsage=null;stockUsageShift='';cart=[];pending=null;credit=null;finance=null;returns=null;inventory=null;branding=null;brandLogoUrl='';photoCache.clear();
   operationsCharts.clear();
   root.innerHTML='<section class="login-shell pronto-auth-test"><div class="panel login-panel">'+
@@ -1556,6 +1559,11 @@ export async function mountSupabaseMerchantPilot({root,client,account,onLogout})
   const requested=target;
   target=shopDestination(target,grant,enabledModules);
   if(!target||accessBlocked||client.isScreenLocked?.())return;
+  if(target==='training'){
+   if(menuOpen)setShopMenuOpen(false);
+   void openTraining(root.ownerDocument);
+   return;
+  }
   if(requested==='sell'&&target==='restaurant'){
    serviceMode=branches.find(b=>b.id===branchId)?.service||'tables';
    restaurantSelection='';

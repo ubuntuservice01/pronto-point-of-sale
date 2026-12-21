@@ -223,6 +223,27 @@ test('Chrome merchant pilot: stable search, split payment and live customer disp
    'return {closed:!document.querySelector(".shop-scan-dialog"),cart:document.querySelectorAll(".shop-cart-row").length};})()'
   ].join(''));
   assert.deepEqual(scannedManually,{closed:true,cart:1});
+  const practice=await js(`(async()=>{
+   const get=s=>document.querySelector(s),test=window.__merchantTest;
+   const requests=[],cart=get('.shop-cart-row'),calls=test.calls.length;
+   test.client.trainingProgress=async(b,r)=>{
+    requests.push(r);
+    return {role:'cashier',sector:'general',completed:[],team:null};
+   };
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));
+   const input=get('.ui-palette[open] input');
+   input.value='Treinamento';input.dispatchEvent(new Event('input'));
+   input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+   for(let i=0;i<100&&!get('dialog.training [data-lesson="sale"]:enabled');i++)await new Promise(ok=>setTimeout(ok,30));
+   const dialog=get('dialog.training[open]');
+   if(!dialog||dialog.querySelector('[data-tr="team"],[data-tr-sector]'))throw Error('incorrect training role');
+   dialog.querySelector('[data-lesson="sale"]').click();
+   for(const i of [0,1])dialog.querySelector('[data-plus="'+i+'"]').click();
+   const total=dialog.querySelector('.tr-total strong').textContent;
+   dialog.querySelector('[data-tr="exit"]').click();
+   return {total,requests,closed:!dialog.open,sameCart:cart===get('.shop-cart-row'),operations:test.calls.length-calls};
+  })()`);
+  assert.deepEqual(practice,{total:'75 MT',requests:[{}],closed:true,sameCart:true,operations:0});
   const cartSteps=await js(`(()=>{
    const get=s=>document.querySelector(s),visible=s=>get(s).getClientRects().length>0;
    get('[data-sale-cart]').click();
