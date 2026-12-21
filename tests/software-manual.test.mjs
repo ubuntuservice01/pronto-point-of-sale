@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeManualChapter,normalizeManualList,filterManual,renderManualEditor,manualCollection} from '../src/software-manual.js';
+import {normalizeManualChapter,normalizeManualList,filterManual,renderManualEditor,manualCollection,manualDocument} from '../src/software-manual.js';
 const c={chapter_key:'caixa',position:1,revision:1,published_revision:1,state:'published',title:'Caixa e turno',audience:'Caixa',body:'Instruções para abertura e transferência',created_at:'2026-12-02T00:00:00Z'};
 test('published only for normal reader',()=>{assert.equal(normalizeManualChapter(c).state,'published');const d={...c,state:'draft',revision:2};assert.throws(()=>normalizeManualChapter(d));assert.equal(normalizeManualChapter(d,true).revision,2);});
 test('reject invalid revisions and duplicate chapter',()=>{assert.throws(()=>normalizeManualChapter({...c,revision:2}));assert.throws(()=>normalizeManualList([c,c]));});

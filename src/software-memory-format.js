@@ -12,14 +12,17 @@ export function memoryDocument(raw){
  const r=normalizeSoftwareMemory(raw);
  const lines=r.body.replace(/\r\n?/g,'\n').split('\n');
  const index=lines.filter(s=>/^\d+\.\s+\S/.test(s.trim())).map(s=>s.trim());
- const revision='Revisão '+r.revision+' · '+new Date(r.created_at).toLocaleDateString('pt-PT',{timeZone:'Africa/Maputo'});
+ const revisionDate=new Date(r.created_at).toLocaleDateString('pt-PT',{timeZone:'Africa/Maputo'});
+ const revision='Revisão '+r.revision+' · '+revisionDate;
  const paragraphs=[];
  // Only promote a complete identification block. Preserve free-form revisions verbatim.
  const end=lines.findIndex(s=>!s.trim());
  const details=lines[0]==='IDENTIFICAÇÃO'&&end>1?lines.slice(1,end):[];
+ let reference='MD-PPOS-001';
  if(details.length&&details.every(s=>/^[^:]+:\s*\S/.test(s))){
   const rows=details.map(s=>[s.slice(0,s.indexOf(':')).trim(),s.slice(s.indexOf(':')+1).trim()]);
-  paragraphs.push({table:{columns:['Identificação','Dados do produto'],rows,widths:[.4,.6]}});
+  reference=rows.find(([label])=>label==='Documento')?.[1]||reference;
+  paragraphs.push({table:{columns:['Identificação','Dados do produto'],rows:rows.filter(([label])=>label!=='Documento'),widths:[.4,.6]}},{pageBreak:true});
   lines.splice(0,end+1);
  }else{
   paragraphs.push({text:'Ubuntu Service, Lda.',bold:true},'Moçambique',{pageBreak:true});
@@ -40,5 +43,8 @@ export function memoryDocument(raw){
   }
   paragraphs.push(heading(s)?{text:s,bold:true}:s);
  }
- return {title:r.title,subtitle:'Pronto POS · '+revision,compact:true,paragraphs};
+ return {title:r.title,subtitle:'Pronto POS · '+revision,signature:true,paragraphs,
+  cover:{organisation:'Ubuntu Service, Lda.',product:'Pronto POS',title:r.title,subtitle:'Memória descritiva do software',
+   recipient:'Autoridade Tributária de Moçambique',reference,revision:'Revisão '+r.revision,date:revisionDate,
+   notice:'Documento técnico institucional. Não constitui certificação, homologação ou autorização fiscal.'}};
 }

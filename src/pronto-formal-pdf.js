@@ -29,7 +29,7 @@ function wrap(text,width,size=12,bold=false){
  }
  return result;
 }
-export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false,compact=false,watermark=''}){
+export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false,compact=false,watermark='',cover=null}){
  const pages=[];let page=[],y=H-M-36;
  const ink='0.09 0.16 0.14 rg',green='0.00 0.35 0.27 rg',muted='0.26 0.34 0.31 rg';
  const leftEdge=M+13,rightEdge=W-M-13;
@@ -79,6 +79,22 @@ export function textDocumentPDF({title,subtitle='',paragraphs=[],signature=false
   };
   if(y<M+105)next();draw(columns,true);rows.forEach(row=>draw(row));y-=compact?15:18;
  };
+ if(cover){
+  const centred=(value,size=12,bold=false,color=ink,space=size+7)=>{
+   for(const s of wrap(value,W-2*M-40,size,bold))line(s,{size,bold,color,center:true,space});
+  };
+  line(cover.organisation||'Ubuntu Service, Lda.',{size:16,bold:true,color:green,space:24});
+  if(cover.product)line(cover.product,{size:12,color:muted,space:20});
+  page.push(rule(y+2,1.4,'0 0.41 0.32'));y-=105;
+  centred(cover.title||title,24,true,green,31);
+  if(cover.subtitle||subtitle)centred(cover.subtitle||subtitle,12,false,muted,19);
+  if(cover.recipient){y-=16;centred(cover.recipient,12,true,ink,20);}
+  y-=42;
+  for(const value of [cover.reference,cover.revision,cover.date].filter(Boolean))centred(value,11,false,muted,18);
+  y=M+76;
+  if(cover.notice)centred(cover.notice,9,false,muted,13);
+  next();
+ }
  wrap(title,W-2*M-26,18,true).forEach(s=>line(s,{size:18,bold:true,space:23}));
  if(subtitle)wrap(subtitle,W-2*M-26,10,!!watermark).forEach(s=>line(s,{size:10,bold:!!watermark,color:watermark?green:muted,space:15}));
  page.push(rule(y+4,.6,'0.72 0.79 0.76'));y-=14;

@@ -16,7 +16,7 @@ insert into pronto_private.software_memory_revisions(state,title,body) values('p
 Produto: Pronto POS
 Entidade desenvolvedora: Ubuntu Service, Lda.
 Documento: MD-PPOS-001
-Versão de referência do software: 0.13.0
+Versão de referência do software: 0.13.1
 País: Moçambique
 
 1. Finalidade e âmbito
@@ -42,6 +42,9 @@ Uma empresa pode possuir uma ou várias filiais, balcões e armazéns. Os dados 
 A loja gere produtos, categorias, lotes, vendas, sessões de caixa, compras, fornecedores, despesas, cobranças, devoluções e transferências. Na restauração, o operador dispõe de mesas, comandas e pedidos à cozinha. Na farmácia, consulta os dados dos medicamentos, lotes, validades e receitas, de acordo com o seu perfil.
 2.3. Continuidade da operação
 Quando a ligação falha, o operador pode guardar o carrinho como rascunho nas funções que admitem trabalho local. Ao recuperar a ligação, consulta as vendas recentes e sincroniza os movimentos pendentes antes de repetir um pedido. A emissão fiscal requer ligação ao servidor.
+2.4. Treinamento e simulação
+O módulo «Treinamento» apresenta percursos por perfil e tipo de estabelecimento, com exercícios de vendas, caixa, produtos, crédito, inventário, documentos, relatórios, restauração, cozinha e lotes, conforme o percurso atribuído. Os artigos, valores e operações são fictícios e ficam fora do carrinho, do catálogo e dos movimentos comerciais da loja.
+O visitante pratica sem conservar progresso. Na conta autenticada, o código prevê validação e gravação do progresso pela função própria do servidor, consulta da equipa pelo proprietário e certificado apenas após confirmação integral do percurso e da avaliação. A disponibilidade desta gravação na instalação e a emissão do certificado com uma conta real exigem verificação própria; a abertura do simulador não comprova essa configuração.
 
 3. Gestão e emissão de documentos fiscais
 A venda e a emissão fiscal têm registos distintos. O comprovativo comercial identifica a venda. Para emitir um documento fiscal, o servidor verifica a autorização de emissão da empresa, as permissões do utilizador, a série activa e os dados da operação. A numeração é atribuída pelo servidor.
@@ -90,6 +93,8 @@ O responsável pela comunicação fiscal confere os dados do período, utiliza o
 O XML de referência permite conferir totais, linhas, séries, referências e lançamentos. A sua estrutura destina-se à análise interna. O ficheiro não deve ser submetido como SAF-T (Moz). A geração do ficheiro e a entrega à AT são operações distintas.
 5.2. Integridade e rastreabilidade
 Os ficheiros fiscais XML, JSON, CSV e Excel podem ser acompanhados por comprovativo SHA-256 dos bytes gerados. O histórico de preparação conserva empresa, utilizador, instante do servidor, período, formato, nome, hash e tamanho quando aplicável. O hash é calculado no cliente e não prova a conclusão da descarga ou a entrega à AT. O comprovativo deve ser conservado separadamente.
+5.3. Apresentação dos documentos institucionais
+A memória e os manuais descarregados usam capa institucional Ubuntu Service, Lda., formato A4, margens de 25,4 mm, tipografia legível, títulos hierarquizados, índice e paginação. As tabelas repetem o cabeçalho quando mudam de página e as linhas comuns são mantidas inteiras; os campos de assinatura são preservados num único bloco. A impressão a partir do navegador utiliza o mesmo modelo de conteúdo. A apresentação editorial é inspirada na APA 7 e não representa uma exigência ou certificação da AT.
 
 6. Segurança, auditoria e conservação
 6.1. Acesso e isolamento
@@ -113,13 +118,22 @@ O dossier inclui o requerimento do contribuinte e seis exemplares com dados fict
 7.3. Processo fiscal da empresa
 Em «Meu Processo Fiscal», o responsável acompanha o requerimento da empresa, o comprovativo de entrega e a resposta da AT. O arquivo conserva o histórico de revisões. O utilizador pode comparar o seu original com a referência de integridade registada.
 O arquivo dos comprovativos preserva a autorização de emissão da empresa, as séries e a numeração dos documentos.
+7.4. Verificação e pendências
+Os testes automatizados verificam regras e modelos isolados; os testes de navegador com respostas simuladas verificam a interação sem utilizar contas ou dados reais. Estas evidências não substituem a validação com a instalação activa, contas autorizadas, impressoras e dispositivos, nem a confirmação das migrações e funções do servidor.
+Permanecem externos a esta documentação a certificação ou homologação fiscal, a conformidade do XML com especificação oficial moçambicana, a autorização de emissão de cada empresa, a submissão à AT e os ensaios operacionais de recuperação. Nenhuma destas pendências deve ser apresentada como concluída pela existência do código ou pela geração de um PDF.
 
 8. Referências
 • Decreto n.º 70/2009, de 22 de Dezembro — Sistema de Contabilidade para o Sector Empresarial em Moçambique (PGC-PE e PGC-NIRF).
 • Despacho de 22 de Dezembro de 2011, publicado no Boletim da República de 29 de Fevereiro de 2012, I Série, n.º 9.
 • Aviso n.º 40/AT/DGI/2025, de 27 de Março de 2025 — comunicação electrónica de dados de facturação.
 • OCAM, Perguntas frequentes sobre a facturação electrónica, Junho de 2025.
-• SAF-T (PT) 1.04_01 — Portaria n.º 302/2016, utilizada exclusivamente como referência de estrutura técnica.$memory$);
+• SAF-T (PT) 1.04_01 — Portaria n.º 302/2016, utilizada exclusivamente como referência de estrutura técnica.
+
+9. Formalização
+A Ubuntu Service, Lda. apresenta esta memória como descrição técnica da revisão identificada do Pronto POS, sem declarar certificação, homologação ou autorização fiscal inexistente. Antes da entrega, o representante deve confirmar os dados legais, a versão instalada e os anexos aplicáveis.
+Local e data: ____________________________________________________
+Nome e cargo do representante: _____________________________________
+NUIT e sede da entidade: ___________________________________________$memory$);
 create function pronto_private.software_memory_read(p_admin boolean default false) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare r pronto_private.software_memory_revisions%rowtype; pub bigint;

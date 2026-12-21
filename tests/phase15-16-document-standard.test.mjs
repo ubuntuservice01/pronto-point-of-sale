@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {A4_MARGIN,A4_CONTENT_WIDTH,FORMAL_PRINT_CSS} from '../src/pronto-document-format.js';
 import {brandedDocumentHTML} from '../src/supabase-document-branding.js';
+import {formalDocumentHTML} from '../src/pronto-formal-html.js';
 const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('shared A4 and formal prose standard, closed grids and separate thermal rule',()=>{
  assert.equal(A4_MARGIN,'25.4mm');assert.equal(A4_CONTENT_WIDTH,'159.2mm');

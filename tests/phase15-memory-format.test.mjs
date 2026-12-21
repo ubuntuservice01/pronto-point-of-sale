@@ -10,8 +10,11 @@ test('memory keeps original content and revision, generates index and closed gri
  assert.ok(doc.paragraphs.includes('Texto da revisão original.'));
  assert.ok(doc.paragraphs.some(p=>p.text==='ÍNDICE GERAL'));
  assert.throws(()=>memoryDocument({...r,state:'draft'}));
+ assert.equal(doc.cover.organisation,'Ubuntu Service, Lda.');
+ assert.equal(doc.cover.recipient,'Autoridade Tributária de Moçambique');
+ assert.equal(doc.signature,true);
  const pdf=new TextDecoder().decode(textDocumentPDF(doc));
- assert.match(pdf,/\/Count 3/);assert.match(pdf,/ re f/);assert.match(pdf,/ l S/);
+ assert.match(pdf,/\/Count 4/);assert.match(pdf,/ re f/);assert.match(pdf,/ l S/);
 });
 test('fiscal print contains closed party, line and total tables; retains non-fiscal warning',()=>{
  const doc={document_type:'FR',preview:true,document_date:'2026-12-10',seller_snapshot:{name:'Emitente & Filhos'},customer_snapshot:{name:'Cliente'},payment_snapshot:{method:'cash',amount_cents:11600},lines_snapshot:[{description:'Artigo',qty:1,unit_net_price_cents:10000,net_cents:10000,vat_cents:1600,rate_bps:1600,total_cents:11600}],net_cents:10000,vat_cents:1600,total_cents:11600};

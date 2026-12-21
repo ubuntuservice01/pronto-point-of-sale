@@ -115,3 +115,14 @@ Em cada execução, registar data, perfil, dispositivo, browser, ID do cenário,
 | QA-65 | Responsável de stock consultar alertas | Vê agregados de quantidades, sem recibos ou informação de clientes | Pendente |
 | QA-66 | Mudança de negócio na demonstração | Pesquisa e filtros de alertas são reiniciados | Pendente |
 | QA-67 | Comprovar cálculo em telemóvel Android e desktop | Cartões, filtros e botões funcionam sem sobreposição visual | Pendente |
+
+## Planos, Treinamento e documentos institucionais — 21/12/2026
+| ID | Cenário | Critério de aprovação | Resultado |
+|---|---|---|---|
+| QA-68 | Consultar planos no computador e telemóvel | Básico: 700 MT mensal, 4.400 MT trimestral, 8.150 MT semestral e 14.900 MT anual; Comercial: indisponível no mensal, 8.900 MT trimestral, 17.400 MT semestral e 34.900 MT anual; cada ligação abre o plano correcto no WhatsApp | Verificação automatizada e navegador local; sem alteração de licenças |
+| QA-69 | Treinamento como visitante | Percursos abrem, respostas incorrectas orientam, carrinho simulado calcula o total e nenhuma operação comercial é registada | Verificar em navegador local |
+| QA-70 | Progresso e certificado com conta real | Servidor instalado valida cada passo, progresso sobrevive a nova sessão, proprietário vê a equipa e certificado só após conclusão integral | Pendente de conta e instalação autorizadas |
+| QA-71 | Memória e manuais em PDF | Capa Ubuntu Service, A4 25,4 mm, índice, paginação, tabelas, últimos registos e assinatura sem cortes | Verificação automatizada e inspecção visual local |
+| QA-72 | Impressão física A4 e pré-visualização do navegador | Todas as páginas saem completas, sem tabela/título isolado ou margem cortada; assinatura permanece legível | Pendente de dispositivo e impressora |
+
+A configuração de preços usada na QA-68 corresponde ao commit `140bf98d4fe712d8099a988b31077827098ebae6`. Os valores são conteúdo comercial da página pública, não uma alteração de planos, licenças ou cobranças na base de dados.

@@ -22,6 +22,8 @@ insert into pronto_private.software_manual_revisions(chapter_key,position,state,
 3. Seleccione o negócio e, quando disponível, a filial onde vai trabalhar. Os menus dependem do perfil e dos módulos activos.
 4. Para recuperação de acesso, use «Esqueceu-se da palavra-passe?» no ecrã de entrada. Para recuperar o PIN, utilize a opção do ecrã bloqueado.
 5. Proprietários sem negócio podem usar o registo de negócio e o período de teste disponível. Colaboradores devem entrar com a conta que lhes foi atribuída, sem criar outro negócio.
+6. Abra «Treinamento» para praticar com dados fictícios, sem registar vendas, movimentos de stock ou documentos fiscais. O visitante pode conhecer os exercícios sem guardar progresso. Com uma conta, o percurso depende do perfil e do estabelecimento; o certificado só fica disponível depois de o servidor confirmar todos os exercícios e a avaliação atribuídos.
+Se o servidor não confirmar o progresso, utilize «Tentar novamente» e não apresente a simulação como conclusão certificada. O proprietário pode consultar o progresso da equipa activa dentro das permissões previstas.
 Se o acesso estiver suspenso ou fora de horário, contacte o responsável. Não utilize credenciais de outra pessoa.'),
 ('empresa',2,'published','Empresa, filiais e colaboradores','Proprietário / gerente autorizado','1. Em «Definições → Filiais», organize balcões, armazéns e respectivas localizações; indique o armazém principal quando aplicável.
 2. Em «Colaboradores» ou «Equipa e acessos», crie a conta, escolha o perfil, atribua as filiais e configure as restrições de acesso.

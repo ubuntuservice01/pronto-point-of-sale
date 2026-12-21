@@ -45,9 +45,31 @@ export const FORMAL_PRINT_CSS=`@page{size:A4;margin:${A4_MARGIN}}${PAPER_CSS}
 body{font:12pt/2 ${FORMAL_FONT}}
 h1,h2,h3,.formal-frame p{font-family:var(--sans)}
 h1{border-top:2pt solid var(--brand);padding:12pt 0;font-size:17pt}
-h2{font-size:14pt;margin:16pt 0 4pt}
-.formal-frame p{font-size:10pt;color:var(--muted);margin:0 0 12pt;padding-bottom:8pt;border-bottom:1px solid var(--line);break-after:avoid}
-article{white-space:pre-wrap;overflow-wrap:anywhere;orphans:3;widows:3}
+h2{font-size:14pt;margin:16pt 0 4pt;break-after:avoid-page}
+.formal-subtitle{font-size:10pt;color:var(--muted);margin:0 0 12pt;padding-bottom:8pt;border-bottom:1px solid var(--line);break-after:avoid}
+article{overflow-wrap:anywhere;orphans:3;widows:3}
+.formal-paragraph{margin:0 0 10pt;white-space:pre-wrap;orphans:3;widows:3}
 .formal-frame{border:1px solid #a1b3ac;padding:18pt;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-@media screen and (max-width:600px){.formal-frame{padding:16px;border:0}article{line-height:1.6}}
+.formal-frame table{margin:8pt 0 16pt;font-size:10pt;line-height:1.45}
+.formal-cover{min-height:215mm;display:flex;flex-direction:column;break-after:page;position:relative}
+.formal-cover header{border-top:3pt solid var(--brand);padding-top:14pt}
+.formal-cover-org{font-size:16pt;font-weight:600;color:var(--deep);margin:0}
+.formal-cover-product{font-size:12pt;color:var(--muted);margin:2pt 0 0}
+.formal-cover-main{margin:auto 0;text-align:center;padding:30pt 0}
+.formal-cover-kicker{font-size:9pt;letter-spacing:1.4pt;text-transform:uppercase;color:var(--muted);margin:0 0 16pt}
+.formal-cover h1{border:0;padding:0;font-size:26pt;line-height:1.25;color:var(--deep)}
+.formal-cover-subtitle{font-size:13pt;margin:12pt 0 0;color:var(--muted)}
+.formal-cover-recipient{font-size:12pt;margin:24pt 0 0;color:var(--ink)}
+.formal-cover-details{margin:0 0 28pt;border-top:1px solid var(--line)}
+.formal-cover-details>div{display:grid;grid-template-columns:35% 65%;gap:8pt;padding:6pt 0;border-bottom:1px solid var(--line);break-inside:avoid}
+.formal-cover-details dt{font-size:10pt;color:var(--muted)}
+.formal-cover-details dd{margin:0;font-size:10pt;text-align:right;overflow-wrap:anywhere}
+.formal-cover-notice{font-size:9pt;line-height:1.5;color:var(--muted);border-top:1px solid var(--line);padding-top:10pt;margin:0}
+.formal-page-break{break-after:page;height:0}
+.formal-signature{break-inside:avoid;text-align:center;margin-top:42pt}
+.formal-signature span{display:block;width:80mm;border-top:1px solid var(--ink);margin:0 auto 4pt}
+.formal-signature p{font-size:10pt;margin:0}
+.formal-footer{font:9pt/1.5 var(--sans);color:var(--muted);border-top:1px solid var(--line);margin-top:24pt;padding-top:8pt;break-inside:avoid}
+@media screen and (max-width:600px){.formal-frame{padding:16px;border:0}.formal-paragraph{line-height:1.6}.formal-cover{min-height:80vh}.formal-cover h1{font-size:23pt}}
+@media print{.formal-document-head{break-inside:avoid}.formal-cover{min-height:220mm}.formal-frame{border-color:#a1b3ac}}
 `;
