@@ -17,7 +17,7 @@ const translations = {
   "Sem cartão bancário": "No card required",
   "Apoio local": "Local support",
   "Venda registada": "Sale recorded",
-  "120,00 MT": "120.00 MT",
+  "165,00 MT": "165.00 MT",
   "Mercearias": "Grocery stores",
   "Restaurantes": "Restaurants",
   "Farmácias": "Pharmacies",
@@ -135,6 +135,7 @@ const offers=all('a[href*="wa.me/"][href*="text="]').map(a=>[a,a.href,a.ariaLabe
 let english=false;
 function language(en){
   english=en;
+  motionLabel();
   document.documentElement.lang=en?'en':'pt-MZ';
   for(const [node,pt,eng] of copy)node.data=en?eng:pt;
   photo.alt=en?'Shopkeeper using her phone at a grocery counter':alt;
@@ -161,6 +162,32 @@ all('.langs button').forEach(b=>b.onclick=()=>{
   language(b.lang==='en');
   try{localStorage.setItem('pronto.landing.lang',b.lang)}catch{}
 });
+// Start the sequence only once both the phone and the products are visible.
+const portrait=one('.portrait'), motion=one('.motion');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let paused=false;
+function motionLabel(){
+  motion.ariaLabel=paused ? (english?'Play sales animation':'Reproduzir animação da venda')
+    : (english?'Pause sales animation':'Pausar animação da venda');
+}
+motion.onclick=()=>{
+  paused=!paused;
+  portrait.classList.toggle('paused',paused);
+  motionLabel();
+};
+function enableMotion(){
+  motion.hidden=reduced.matches;
+  portrait.classList.toggle('animated',!reduced.matches);
+}
+Promise.all([...portrait.querySelectorAll('img')].map(img=>img.decode())).then(()=>{
+  enableMotion();
+  reduced.addEventListener('change',enableMotion);
+}).catch(()=>{}); // Keep the static receipt if an asset is unavailable.
+if('IntersectionObserver' in window){
+  new IntersectionObserver(([entry])=>{
+    portrait.classList.toggle('offscreen',entry.intersectionRatio<0.35);
+  },{threshold:0.35}).observe(portrait);
+}
 let preferred;
 try{preferred=localStorage.getItem('pronto.landing.lang')}catch{}
 language(preferred==='en');

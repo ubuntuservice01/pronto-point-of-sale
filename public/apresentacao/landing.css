@@ -42,10 +42,10 @@ small{gap:6px;font-size:14px;color:var(--gray)}
 small svg{width:17px;color:var(--green);stroke-width:2.2}
 small svg+svg,small svg:nth-of-type(2){margin-left:12px}
 .portrait{position:relative}
-.portrait img{display:block;width:100%;height:auto;border-radius:28px}
+.portrait>img{display:block;width:100%;height:auto;border-radius:28px}
 .ticket{position:absolute;left:-7%;bottom:8%;width:clamp(196px,19vw,244px);border-radius:16px;padding:18px 22px;background:#fff;box-shadow:0 10px 34px #102e2524;font-size:14px}
 .paid{color:var(--green);font-weight:700;gap:9px}
-.paid svg{border-radius:50%;background:var(--green);color:white;stroke-width:2.5;padding:4px;width:25px;height:25px;animation:stamp .45s .35s both}
+.paid svg{border-radius:50%;background:var(--green);color:white;stroke-width:2.5;padding:4px;width:25px;height:25px;}
 .amount{font-size:30px;font-weight:750;letter-spacing:-1px;margin:5px 0 8px}
 .payment{padding-top:10px;border-top:1px dashed #bccfc8;color:var(--gray)}
 @keyframes stamp{from{transform:scale(.3);opacity:0}70%{transform:scale(1.14)}}
@@ -149,7 +149,7 @@ footer .bar{min-height:105px;height:auto;padding-block:22px;color:var(--gray);fl
  .cta .btn{min-height:48px;padding-inline:12px;gap:6px}
  .play{gap:5px}
  small,.eyebrow{font-size:13px}
- .portrait img{border-radius:18px}
+ .portrait>img{border-radius:18px}
  .ticket{font-size:12px;width:158px;padding:12px}
  .paid{gap:5px}
  .paid svg{width:20px;height:20px}
@@ -178,10 +178,56 @@ footer .bar{min-height:105px;height:auto;padding-block:22px;color:var(--gray);fl
 @media(max-width:1100px){.payment img{width:18px}}
 @media(max-width:640px){.payment img{width:15px}.ticket{width:165px}}
 @media(prefers-reduced-motion:no-preference){
- .ticket{animation:print .35s ease-out}
- .payment img{animation:stamp .36s .25s both}
- .amount{animation:print .35s .46s both}
- .paid svg{animation-delay:.75s}
  .goods button:hover img{transform:translateY(-3px)}
  .goods img{transition:transform .16s}
 }
+
+/* All paths share the same origin on the handset, even when the photo scales. */
+.exchange{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}
+.exchange>div{position:absolute;inset:0;opacity:0;transform-origin:84% 52%}
+.incoming svg,.outgoing img,.pulse:after{position:absolute;left:84%;top:52%;transform:translate(-50%,-50%)}
+.incoming svg{width:17%;height:auto;stroke:none;filter:drop-shadow(0 3px 4px #102f2855)}
+.outgoing img{width:15%;aspect-ratio:1;object-fit:contain;background:white;padding:1.25%;border-radius:50%;box-shadow:0 4px 14px #102f2838}
+.pulse:after{content:"";width:12%;aspect-ratio:1;border:3px solid white;border-radius:50%}
+.motion{position:absolute;right:12px;top:12px;width:44px;border-radius:50%;color:white;background:#102f28bf}
+.motion:hover{background:var(--ink)}
+.motion svg{vertical-align:middle}
+.paused .motion svg:first-child,.portrait:not(.paused) .motion svg:last-child{display:none}
+.payment img{height:auto;aspect-ratio:1}
+.incoming:nth-of-type(2){--lag:.32s}
+.incoming:nth-of-type(3){--lag:.64s}
+.outgoing:nth-of-type(5){--x:-70%;--y:-25%;--lag:2.15s}
+.outgoing:nth-of-type(6){--x:-52%;--y:-31%;--lag:2.42s}
+.outgoing:nth-of-type(7){--x:-34%;--y:-24%;--lag:2.69s}
+@keyframes deposit{
+ 0%{opacity:0;transform:translate(-73%,-15%) rotate(-20deg) scale(.65)}
+ 4%{opacity:1;transform:translate(-61%,-18%) rotate(-12deg)}
+ 12%{opacity:1;transform:translate(-29%,-10%) rotate(14deg)}
+ 17%{opacity:1;transform:translate(-7%,-1%) rotate(-6deg) scale(.78)}
+ 20%,100%{opacity:0;transform:scale(.08)}
+}
+@keyframes handoff{
+ 0%{opacity:0;transform:scale(.06)}
+ 4%{opacity:1;transform:translate(-11%,-5%) scale(.62)}
+ 13%{opacity:1;transform:translate(var(--x),calc(var(--y) - 3%)) scale(1.04)}
+ 17%,29%{opacity:1;transform:translate(var(--x),var(--y))}
+ 36%,100%{opacity:0;transform:translate(var(--x),calc(var(--y) - 5%)) scale(.82)}
+}
+@keyframes received{
+ 0%{opacity:1;transform:scale(.15)}
+ 9%,100%{opacity:0;transform:scale(1.5)}
+}
+@keyframes confirm-sale{
+ 0%,51%{opacity:0;transform:translateY(12px)}
+ 57%,94%{opacity:1;transform:none}
+ 100%{opacity:0;transform:translateY(-6px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .animated .exchange>div,.animated .ticket{animation-duration:8s;animation-iteration-count:infinite;animation-delay:var(--lag,0s)}
+ .animated .incoming{animation-name:deposit;animation-timing-function:linear}
+ .animated .pulse{animation-name:received;--lag:2s}
+ .animated .outgoing{animation-name:handoff}
+ .animated .ticket{animation-name:confirm-sale}
+ .portrait:is(.offscreen,.paused) :is(.exchange>div,.ticket){animation-play-state:paused}
+}
+@media(prefers-reduced-motion:reduce){.motion{display:none}}

@@ -75,8 +75,8 @@ test('Local demo matches the sale pictured and does not call a payment API',()=>
  const script=readFileSync(asset('public/apresentacao/landing.js'),'utf8');
  assert.match(html,/lang="en" aria-label="English"/);
  assert.match(html,/data-price="60"/);
- assert.match(html,/2 kg × 60 MT/);
- assert.match(html,/120,00 MT/);
+ const prices=[...html.matchAll(/data-price="(\d+)"/g)].map(m=>Number(m[1]));
+ assert.ok(html.includes('class="amount">'+prices.reduce((a,b)=>a+b,0)+',00 MT'));
  assert.match(script,/"Venda registada": "Sale recorded"/);
  assert.match(script,/pronto\.landing\.lang/);
  assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|sendBeacon\(/);
@@ -90,5 +90,9 @@ test('The demo includes locally cached product images and reuses the orange on t
   assert.ok(demo.includes('<img src="'+path+'"'));
   assert.ok(sw.includes(path));
  }
- assert.equal(html.split('/apresentacao/laranja.webp').length-1,2);
+ const hero=html.split('class="portrait"')[1].split('</section>')[0];
+ for(const name of ['laranja','pao','leite']){
+  assert.ok(hero.includes('class="outgoing"><img src="/apresentacao/'+name+'.webp"'));
+  assert.ok(hero.split('class="payment"')[1].includes('/apresentacao/'+name+'.webp'));
+ }
 });
