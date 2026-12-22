@@ -67,7 +67,7 @@ h3{font-size:21px;letter-spacing:-.035em;line-height:1.25}
 .goods button{position:relative;background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:12px 3px;font-size:14px}
 .goods button:hover,.goods button[data-count]{border-color:var(--green);background:var(--mint)}
 .goods button[data-count]:after{content:attr(data-count);position:absolute;right:4px;top:4px;background:var(--green);color:white;min-width:23px;line-height:23px;border-radius:20px;animation:stamp .25s}
-.goods svg{display:block;width:80%;height:76px;margin:auto auto 8px;stroke:none}
+.goods img{display:block;width:92%;height:98px;margin:auto auto 8px;object-fit:contain;mix-blend-mode:multiply}
 .goods b{display:block;font-size:16px}
 .total{font-size:22px;font-weight:700;padding:8px 0 18px;font-variant-numeric:tabular-nums}
 .methods{gap:8px}
@@ -161,7 +161,7 @@ footer .bar{min-height:105px;height:auto;padding-block:22px;color:var(--gray);fl
  .pos h3{font-size:16px}
  .goods{gap:5px}
  .goods button{font-size:12px}
- .goods svg{height:56px}
+ .goods img{height:68px}
  .methods button{font-size:14px}
  th,td,th small{font-size:clamp(11px,3.5vw,15px)}
  td a{padding-inline:1px;white-space:nowrap;min-height:44px}
@@ -174,14 +174,14 @@ footer .bar{min-height:105px;height:auto;padding-block:22px;color:var(--gray);fl
  *,*:after{animation:none!important;transition:none!important}
 }
 .payment span{display:flex;align-items:center;gap:3px}
-.payment svg{stroke:none;width:26px;height:24px}
-@media(max-width:1100px){.payment svg{width:18px}}
-@media(max-width:640px){.payment svg{width:15px}.ticket{width:165px}}
+.payment img{object-fit:contain;width:26px;height:24px}
+@media(max-width:1100px){.payment img{width:18px}}
+@media(max-width:640px){.payment img{width:15px}.ticket{width:165px}}
 @media(prefers-reduced-motion:no-preference){
  .ticket{animation:print .35s ease-out}
- .payment svg{animation:stamp .36s .25s both}
+ .payment img{animation:stamp .36s .25s both}
  .amount{animation:print .35s .46s both}
  .paid svg{animation-delay:.75s}
- .goods button:hover svg{transform:translateY(-3px)}
- .goods svg{transition:transform .16s}
+ .goods button:hover img{transform:translateY(-3px)}
+ .goods img{transition:transform .16s}
 }

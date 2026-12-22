@@ -81,3 +81,14 @@ test('Local demo matches the sale pictured and does not call a payment API',()=>
  assert.match(script,/pronto\.landing\.lang/);
  assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|sendBeacon\(/);
 });
+
+test('The demo includes locally cached product images and reuses the orange on the ticket',()=>{
+ const demo=html.split('<div class="goods">')[1].split('</div>')[0];
+ for(const name of ['laranja','pao','leite']){
+  const path='/apresentacao/'+name+'.webp';
+  assert.ok(existsSync(asset('public'+path)));
+  assert.ok(demo.includes('<img src="'+path+'"'));
+  assert.ok(sw.includes(path));
+ }
+ assert.equal(html.split('/apresentacao/laranja.webp').length-1,2);
+});
