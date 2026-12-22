@@ -7,12 +7,12 @@ const css=readFileSync(asset('public/apresentacao/landing.css'),'utf8');
 const app=readFileSync(asset('src/supabase-auth-check-ui.js'),'utf8');
 const sw=readFileSync(asset('public/sw.js'),'utf8');
 test('Marketing landing has a standalone static route with local assets',()=>{
- for(const p of ['public/icon.svg','public/login-antes-depois.webp','public/patterns/pronto-commerce-pattern.svg'])assert.ok(existsSync(asset(p)),p);
+ for(const p of ['public/icon.svg','public/apresentacao/balcao.webp','public/patterns/pronto-commerce-pattern.svg'])assert.ok(existsSync(asset(p)),p);
  assert.match(html,/<html lang="pt-MZ">/);
  assert.match(html,/\/apresentacao\/landing.css/);
  assert.match(html,/\/apresentacao\/landing.js/);
- assert.match(html,/\/login-antes-depois.webp/);
- assert.match(css,/\/patterns\/pronto-commerce-pattern.svg/);
+ assert.match(html,/\/apresentacao\/balcao.webp/);
+ assert.match(css,/dm-sans-latin.woff2/);
 });
 test('Visitors can reach login, self-service registration and WhatsApp',()=>{
  assert.match(html,/href="\/\?register=1"/);
@@ -69,4 +69,15 @@ test('Marketing screen is mobile-friendly and has navigation accessibility',()=>
  assert.match(css,/@media\(max-width:640px\)/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(sw,/\/apresentacao\/index.html/);
+});
+
+test('Local demo matches the sale pictured and does not call a payment API',()=>{
+ const script=readFileSync(asset('public/apresentacao/landing.js'),'utf8');
+ assert.match(html,/lang="en" aria-label="English"/);
+ assert.match(html,/data-price="60"/);
+ assert.match(html,/2 kg × 60 MT/);
+ assert.match(html,/120,00 MT/);
+ assert.match(script,/"Venda registada": "Sale recorded"/);
+ assert.match(script,/pronto\.landing\.lang/);
+ assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|sendBeacon\(/);
 });
